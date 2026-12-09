@@ -31,11 +31,13 @@ import React, {
 } from 'react';
 import type { Project } from '@utrad-ical/circus-api-schema';
 import type { Series } from '@utrad-ical/circus-api-schema';
-import { api } from '#utils/api.ts';
 import isTouchDevice from '#utils/isTouchDevice.ts';
 import useEffectEvent from '#utils/useEffectEvent.ts';
 import { useUserPreferences } from '#utils/useLoginUser.ts';
 import Dialog from '#components/Dialog.tsx';
+import { alert } from '#components/dialogs.tsx';
+import { seriesQuery } from '../../queries.ts';
+import { queryClient } from '../../queryClient.ts';
 import type { UserPreferences } from '@utrad-ical/circus-api-schema';
 import * as c from './caseStore.ts';
 import type { InternalLabel, InternalLabelDataOf } from './labelData.ts';
@@ -683,19 +685,23 @@ const RevisionEditor: React.FC<{
     const seriesUids = Array.from(
       new Set(result.map((s: any) => s.seriesUid)).values()
     ) as string[];
-    const targetSeriesUids = seriesUids.filter(uid =>
-      Object.keys(seriesData).some(key => key !== uid)
-    );
+    const targetSeriesUids = seriesUids.filter(uid => !(uid in seriesData));
 
     if (0 < targetSeriesUids.length) {
-      const newSeriesData = Object.fromEntries(
-        await Promise.all(
-          targetSeriesUids.map(async seriesUid => [
-            seriesUid,
-            await api<Series>('series/' + seriesUid)
-          ])
-        )
-      );
+      let newSeriesData: Record<string, Series>;
+      try {
+        newSeriesData = Object.fromEntries(
+          await Promise.all(
+            targetSeriesUids.map(async seriesUid => [
+              seriesUid,
+              await queryClient.fetchQuery(seriesQuery(seriesUid))
+            ])
+          )
+        );
+      } catch (err: any) {
+        await alert('Error: ' + err.message);
+        return;
+      }
       caseDispatch(
         c.updateSeriesData({
           seriesData: { ...seriesData, ...newSeriesData }

@@ -2,6 +2,7 @@
 // Errors are shown by the pages or the router, not by `api()`.
 import { queryOptions } from '@tanstack/react-query';
 import type {
+  CaseDetail,
   Plugin,
   PluginJob,
   Series,
@@ -16,6 +17,13 @@ export const seriesQuery = (seriesUid: string) =>
   queryOptions({
     queryKey: ['series', seriesUid],
     queryFn: ({ signal }) => get<Series>(`series/${seriesUid}`, signal)
+  });
+
+/** A case with all its revisions */
+export const caseQuery = (caseId: string) =>
+  queryOptions({
+    queryKey: ['cases', caseId],
+    queryFn: ({ signal }) => get<CaseDetail>(`cases/${caseId}`, signal)
   });
 
 /** A plug-in job with its feedback */

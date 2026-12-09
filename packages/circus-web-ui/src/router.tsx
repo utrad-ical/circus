@@ -44,7 +44,12 @@ import TokenManagement from '#pages/TokenManagement.tsx';
 import { dismissMessageOnPageChange } from '#store/messages.ts';
 import { store } from '#store/index.ts';
 import { queryClient } from './queryClient.ts';
-import { pluginJobQuery, pluginQuery, seriesQuery } from './queries.ts';
+import {
+  caseQuery,
+  pluginJobQuery,
+  pluginQuery,
+  seriesQuery
+} from './queries.ts';
 import { appLoginManager } from './session.ts';
 
 const optionalString = (value: unknown) =>
@@ -129,6 +134,31 @@ const seriesDetailRoute = createRoute({
   component: SeriesDetail
 });
 
+const caseDetailRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'case/$caseId',
+  loader: async ({ context: { queryClient }, params }) => {
+    // Always fresh, as the page edits the latest revision
+    const caseData = await queryClient.fetchQuery(caseQuery(params.caseId));
+    const projects = store.getState().loginUser.data?.accessibleProjects ?? [];
+    if (!projects.some(p => p.projectId === caseData.projectId)) {
+      throw new Error('You do not have access to this project.');
+    }
+    const latest = caseData.revisions[caseData.revisions.length - 1];
+    const seriesUids = new Set(latest.series.map(s => s.seriesUid));
+    await Promise.all(
+      Array.from(seriesUids, uid =>
+        queryClient.ensureQueryData(seriesQuery(uid))
+      )
+    );
+  },
+  // A new store for each case
+  component: () => {
+    const { caseId } = caseDetailRoute.useParams();
+    return <CaseDetail key={caseId} />;
+  }
+});
+
 const pluginJobDetailRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'plugin-job/$jobId',
@@ -179,7 +209,7 @@ const routeTree = rootRoute.addChildren([
     page('browse/plugin-jobs/preset/$presetName', PluginJobSearch),
     page('browse/plugin-jobs/mylist/{-$myListId}', MyPluginJobList),
     seriesDetailRoute,
-    page('case/$caseId', CaseDetail),
+    caseDetailRoute,
     pluginJobDetailRoute,
     page('preference', Preferences),
     page('tokens', TokenManagement)

@@ -1,7 +1,4 @@
-import type {
-  CaseDetail as CaseDetailData,
-  CaseTags
-} from '@utrad-ical/circus-api-schema';
+import type { CaseTags } from '@utrad-ical/circus-api-schema';
 import Button from '#components/Button.tsx';
 import LoadingIndicator from '#components/LoadingIndicator.tsx';
 import { alert, confirm } from '#components/dialogs.tsx';
@@ -20,22 +17,21 @@ import Tag from '#components/Tag.tsx';
 import TimeDisplay from '#components/TimeDisplay.tsx';
 import Dialog from '#components/Dialog.tsx';
 import { produce } from 'immer';
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useReducer,
-  useState
-} from 'react';
+import React, { useCallback, useEffect, useReducer, useState } from 'react';
+import {
+  useQueryClient,
+  useSuspenseQueries,
+  useSuspenseQuery
+} from '@tanstack/react-query';
 import { useAppDispatch } from '#store/index.ts';
 import { Link, useBlocker, useParams } from '@tanstack/react-router';
 import { showMessage } from '#store/messages.ts';
 import { newSearch } from '#store/searches.ts';
-import type { Series } from '@utrad-ical/circus-api-schema';
 import { api } from '#utils/api.ts';
 import useKeyboardShortcut from '#utils/useKeyboardShortcut.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
 import { Project, Tags, Times } from '../search/SearchResultRenderer.tsx';
+import { caseQuery, seriesQuery } from '../../queries.ts';
 import RevisionEditor from './RevisionEditor.tsx';
 import RevisionSelector from './RevisionSelector.tsx';
 import SaveModal from './SaveModal.tsx';
@@ -50,24 +46,69 @@ import styles from './CaseDetail.module.css';
 
 const pageTransitionMessage = `Are you sure you want to leave?\nIf you leave before saving, your changes will be lost.`;
 
+const dataOf = <T,>(results: { data: T }[]) => results.map(r => r.data);
+
 const CaseDetail: React.FC<{}> = () => {
   const { caseId } = useParams({ from: '/app/case/$caseId' });
+  const user = useLoginUser();
+  const queryClient = useQueryClient();
+
+  // Loaded by the route; not reloaded while the case is being edited
+  const { data: initialCaseData } = useSuspenseQuery({
+    ...caseQuery(caseId),
+    refetchOnMount: false
+  });
+  const latestRevision =
+    initialCaseData.revisions[initialCaseData.revisions.length - 1];
+  const initialSeries = useSuspenseQueries({
+    queries: Array.from(
+      new Set(latestRevision.series.map(s => s.seriesUid)),
+      uid => seriesQuery(uid)
+    ),
+    combine: dataOf
+  });
+
+  // The page is created for each case, so the store is initialized once
   const [caseStore, caseDispatch] = useReducer(
     caseStoreReducer,
-    caseStoreReducer(undefined as any, { type: 'dummy' }) // gets initial state
+    undefined,
+    () => {
+      const project = user.accessibleProjects.find(
+        p => p.projectId === initialCaseData.projectId
+      )!;
+      const seriesData = Object.fromEntries(
+        initialSeries.map(series => [series.seriesUid, series])
+      );
+      const patientInfo = project.roles.includes('viewPersonalInfo')
+        ? seriesData[latestRevision.series[0].seriesUid].patientInfo
+        : undefined;
+      return [
+        c.loadInitialCaseData({
+          caseData: initialCaseData,
+          patientInfo,
+          seriesData,
+          projectData: project.project
+        }),
+        c.startLoadRevision({
+          revisionIndex: initialCaseData.revisions.length - 1
+        })
+      ].reduce(
+        caseStoreReducer,
+        caseStoreReducer(undefined as any, { type: 'dummy' }) // initial state
+      );
+    }
   );
   const dispatch = useAppDispatch();
 
   const { busy, caseData, seriesData, projectData, refreshCounter } = caseStore;
   const editingData = c.current(caseStore);
 
-  const [tags, setTags] = useState<string[]>([]);
+  const [tags, setTags] = useState<string[]>(initialCaseData.tags ?? []);
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
-  const [activeRelevantCases, setActiveRelevantCases] = useState(false);
-
-  const user = useLoginUser();
-  const accessibleProjects = useMemo(() => user.accessibleProjects, [user]);
+  const [activeRelevantCases, setActiveRelevantCases] = useState(
+    () => !!caseStore.patientInfo
+  );
   const isUpdated = caseStore.currentHistoryIndex > 0;
 
   // Also warns before reloading or closing the page
@@ -75,60 +116,6 @@ const CaseDetail: React.FC<{}> = () => {
     shouldBlockFn: () => isUpdated && !window.confirm(pageTransitionMessage),
     enableBeforeUnload: () => isUpdated
   });
-
-  useEffect(() => {
-    let isMounted = true;
-    if (!caseId) {
-      throw new Error('caseId is missing.');
-    }
-    const loadCase = async () => {
-      const caseData = await api<CaseDetailData>('cases/' + caseId);
-      if (!isMounted) return;
-      setTags(caseData.tags ?? []);
-      const project = accessibleProjects.find(
-        (p: { projectId: string }) => p.projectId === caseData.projectId
-      );
-      const latestRevision = caseData.revisions[caseData.revisions.length - 1];
-      const seriesUids = Array.from(
-        new Set(latestRevision.series.map((s: any) => s.seriesUid)).values()
-      ) as string[]; // holds unique series uids
-      const seriesData = Object.fromEntries(
-        await Promise.all(
-          seriesUids.map(async seriesUid => [
-            seriesUid,
-            await api<Series>('series/' + seriesUid)
-          ])
-        )
-      );
-
-      const viewPersonalInfoFlag = accessibleProjects
-        .filter(p => p.roles.includes('viewPersonalInfo'))
-        .some(p => p.projectId === caseData.projectId);
-      const patientInfo = viewPersonalInfoFlag
-        ? seriesData[latestRevision.series[0].seriesUid].patientInfo
-        : undefined;
-      patientInfo && setActiveRelevantCases(true);
-
-      if (!project) {
-        throw new Error('You do not have access to this project.');
-      }
-      caseDispatch(
-        c.loadInitialCaseData({
-          caseData,
-          patientInfo,
-          seriesData,
-          projectData: project.project
-        })
-      );
-      caseDispatch(
-        c.startLoadRevision({ revisionIndex: caseData.revisions.length - 1 })
-      );
-    };
-    loadCase();
-    return () => {
-      isMounted = false;
-    };
-  }, [accessibleProjects, caseId]); // should not re-render after mount
 
   const [f, forceLoadRevision] = useReducer(x => x + 1, 0);
   useEffect(() => {
@@ -213,7 +200,7 @@ const CaseDetail: React.FC<{}> = () => {
           short: true
         })
       );
-      const caseData = await api<CaseDetailData>('cases/' + caseId);
+      const caseData = await queryClient.fetchQuery(caseQuery(caseId));
       caseDispatch(
         c.loadRevisions({
           revisions: caseData.revisions,

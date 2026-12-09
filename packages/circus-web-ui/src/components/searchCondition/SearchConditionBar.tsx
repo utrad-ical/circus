@@ -341,7 +341,7 @@ const SearchConditionBar: FC<{
             title="Edit the condition as text"
             onClick={startText}
           >
-            Text
+            Edit
           </Button>
           {actions}
         </span>

@@ -173,7 +173,11 @@ const seriesDetailRoute = createRoute({
   path: 'series/$uid',
   loader: ({ context, params }) =>
     context.queryClient.ensureQueryData(seriesQuery(params.uid)),
-  component: SeriesDetail
+  // A new viewer for each series
+  component: () => {
+    const { uid } = seriesDetailRoute.useParams();
+    return <SeriesDetail key={uid} />;
+  }
 });
 
 /** The page and the number of items per page of a list */

@@ -148,6 +148,7 @@ const SearchPanel: FC<{
       <Button
         size="small"
         variant="link"
+        className={styles.save}
         icon="material-bookmark"
         disabled={!query || !!error}
         title="Save this condition as a preset"

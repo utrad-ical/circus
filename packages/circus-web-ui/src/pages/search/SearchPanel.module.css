@@ -17,3 +17,7 @@
   margin-top: 0.35em;
   color: var(--danger);
 }
+
+.save:disabled {
+  color: var(--muted);
+}

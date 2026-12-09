@@ -39,6 +39,8 @@ const RouteError: FC<ErrorComponentProps> = props => {
   const { error } = props;
   // `Application` asks the user to log in
   if (error instanceof NotLoggedInError) return null;
+  // The message asking to reload the page stays on page changes
+  if (error instanceof SessionUserChangedError) return null;
   return <Alert variant="danger">{messageOf(error)}</Alert>;
 };
 

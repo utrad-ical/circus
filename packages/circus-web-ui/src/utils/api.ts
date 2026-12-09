@@ -212,12 +212,7 @@ const showErrorMessage = (status?: number) => {
       ? 'The server did not respond.'
       : (messages[status] ??
         `Unknown server error (${status}). Please consult the administrator.`);
-  getStore().dispatch(
-    showMessage(message, 'danger', {
-      tag: 'apiResult',
-      dismissOnPageChange: true
-    })
-  );
+  getStore().dispatch(showMessage(message, 'danger', { tag: 'apiResult' }));
 };
 
 /** The CIRCUS API accessor, authenticated with the HttpOnly session cookie. */

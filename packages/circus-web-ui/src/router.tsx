@@ -99,17 +99,24 @@ type QueryToLoad = EnsureQueryDataOptions<any, Error, any, any>;
 /**
  * A page in the app.
  * @param queries The data to load before showing the page.
+ * @param fresh Always reads the data from the server, not from the cache.
+ *   Needed when the page copies the data into a form.
  */
 const page = <TPath extends string>(
   path: TPath,
   component: FC,
-  queries: (() => QueryToLoad)[] = []
+  queries: (() => QueryToLoad)[] = [],
+  fresh = false
 ) =>
   createRoute({
     getParentRoute: () => appRoute,
     path,
     loader: ({ context: { queryClient } }) =>
-      Promise.all(queries.map(q => queryClient.ensureQueryData(q()))),
+      Promise.all(
+        queries.map(q =>
+          fresh ? queryClient.fetchQuery(q()) : queryClient.ensureQueryData(q())
+        )
+      ),
     component
   });
 
@@ -263,7 +270,7 @@ const routeTree = rootRoute.addChildren([
     page('new-case/$seriesUid', CreateNewCase),
     page('new-job/$seriesUid', CreateNewJob),
     page('admin', AdminIndex),
-    page('admin/general', GeneralAdmin, [serverParamsQuery]),
+    page('admin/general', GeneralAdmin, [serverParamsQuery], true),
     adminListPage('admin/group', GroupAdmin, 'admin/groups', [
       domainsQuery,
       globalPrivilegesQuery,
@@ -289,7 +296,7 @@ const routeTree = rootRoute.addChildren([
     seriesDetailRoute,
     caseDetailRoute,
     pluginJobDetailRoute,
-    page('preference', Preferences, [preferencesQuery]),
+    page('preference', Preferences, [preferencesQuery], true),
     page('tokens', TokenManagement, [tokensQuery])
   ])
 ]);

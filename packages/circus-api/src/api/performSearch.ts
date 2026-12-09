@@ -15,7 +15,7 @@ interface SearchQuery {
 
 export const isPatientInfoInFilter = (filter: { [key: string]: any }) => {
   const checkKeyVal = (key: string, value: any) => {
-    if (key === '$and' || key === '$or') {
+    if (key === '$and' || key === '$or' || key === '$nor') {
       return value.some((item: object) => isPatientInfoInFilter(item));
     } else {
       return /^patientInfo/.test(key);

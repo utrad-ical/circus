@@ -60,9 +60,8 @@ const slice = createSlice({
       }>
     ) => {
       const { feedbacks, myUserEmail, preferMode } = action.payload;
-      state.feedbacks = feedbacks;
-      state.myUserEmail = myUserEmail;
-      state.actionLog = [];
+      // Nothing is kept from the previous job or feedback
+      Object.assign(state, initialState, { feedbacks, myUserEmail });
       const consensual = action.payload.feedbacks.find(f => f.isConsensual);
       const myPersonal = feedbacks.find(
         f => !f.isConsensual && f.userEmail === myUserEmail

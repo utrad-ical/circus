@@ -190,6 +190,8 @@ const PluginJobDetail: React.FC<{}> = props => {
 
   // The job whose feedback is in `feedbackState`
   const [feedbackJobId, setFeedbackJobId] = useState<string>();
+  // Recreates the display, which keeps the feedback being entered
+  const [resetCount, setResetCount] = useState(0);
   useEffect(() => {
     dispatch(
       actions.reset({
@@ -201,6 +203,7 @@ const PluginJobDetail: React.FC<{}> = props => {
       })
     );
     setFeedbackJobId(job.jobId);
+    setResetCount(c => c + 1);
   }, [dispatch, job, user.userEmail, initialMode]);
 
   useEffect(() => {
@@ -380,7 +383,7 @@ const PluginJobDetail: React.FC<{}> = props => {
         </div>
         <CsResultsContext.Provider value={resultsContext}>
           <MainDisplay
-            key={feedbackState.isConsensual ? 'consensual' : 'personal'}
+            key={`${feedbackState.isConsensual ? 'consensual' : 'personal'}-${resetCount}`}
             initialFeedbackValue={feedbackState.currentData}
             options={resultsContext.plugin.displayStrategy}
             personalOpinions={

@@ -1,15 +1,13 @@
 import Badge from '#components/Badge.tsx';
-import React, { useState, useEffect } from 'react';
+import React, { useMemo } from 'react';
+import { useSuspenseQuery } from '@tanstack/react-query';
 import EditorPage from './EditorPage.tsx';
-import { api } from '#utils/api.ts';
-import LoadingIndicator from '#components/LoadingIndicator.tsx';
+import { allGroupsQuery } from '../../queries.ts';
 import MultiSelect from '#components/MultiSelect.tsx';
 import Select from '#components/Select.tsx';
 import * as et from '#components/editorTypes.tsx';
 import type { DataGridColumnDefinition } from '#components/DataGrid.tsx';
 import type {
-  Group,
-  SearchResponse,
   UserCreate,
   UserForAdmin,
   UserPreferences
@@ -66,79 +64,67 @@ const PreferenceEditor: React.FC<{
 };
 
 const UserAdmin: React.FC<any> = props => {
-  const [editorProperties, setEditorProperties] = useState<any>(null);
-  const [listColumns, setListColumns] = useState<
-    DataGridColumnDefinition<UserForAdmin>[]
-  >([]);
+  const { data: groups } = useSuspenseQuery(allGroupsQuery());
 
-  useEffect(() => {
-    let isMounted = true;
-    const load = async () => {
-      const { items: groups } = await api<SearchResponse<Group>>(
-        'admin/groups?unlimited=1'
-      );
-      const groupIdMap: Record<number, string> = {};
-      groups.forEach(g => (groupIdMap[g.groupId] = g.groupName));
-      if (!isMounted) return;
-      setEditorProperties([
-        { caption: 'User Email', key: 'userEmail', editor: et.text() },
-        { caption: 'Login Name', key: 'loginId', editor: et.text() },
-        { caption: 'Description', key: 'description', editor: et.text() },
-        { caption: 'Password', key: 'password', editor: et.password() },
-        {
-          caption: 'Groups',
-          key: 'groups',
-          editor: (props: any) => (
-            <MultiSelect options={groupIdMap} numericalValue {...props} />
-          )
+  const editorProperties = useMemo<any>(() => {
+    const groupIdMap: Record<number, string> = {};
+    groups.forEach(g => (groupIdMap[g.groupId] = g.groupName));
+    return [
+      { caption: 'User Email', key: 'userEmail', editor: et.text() },
+      { caption: 'Login Name', key: 'loginId', editor: et.text() },
+      { caption: 'Description', key: 'description', editor: et.text() },
+      { caption: 'Password', key: 'password', editor: et.password() },
+      {
+        caption: 'Groups',
+        key: 'groups',
+        editor: (props: any) => (
+          <MultiSelect options={groupIdMap} numericalValue {...props} />
+        )
+      },
+      {
+        caption: 'Preferences',
+        key: 'preferences',
+        editor: PreferenceEditor
+      },
+      {
+        caption: 'Login Enabled',
+        key: 'loginEnabled',
+        editor: et.checkbox({ label: 'enabled' })
+      }
+    ];
+  }, [groups]);
+
+  const listColumns = useMemo<DataGridColumnDefinition<UserForAdmin>[]>(
+    () => [
+      { key: 'userEmail', caption: 'User ID (E-mail)' },
+      { key: 'loginId', caption: 'Login Name' },
+      { key: 'description', caption: 'Description' },
+      {
+        key: 'groups',
+        renderer: ({ value: item }) => {
+          return (
+            <>
+              {item.groups.map(groupId => {
+                const group = groups.find(g => g.groupId === groupId);
+                if (!group) return null;
+                const style = group.privileges.includes('manageServer')
+                  ? 'danger'
+                  : 'default';
+                return (
+                  <Badge variant={style} key={groupId}>
+                    {group.groupName}
+                  </Badge>
+                );
+              })}
+            </>
+          );
         },
-        {
-          caption: 'Preferences',
-          key: 'preferences',
-          editor: PreferenceEditor
-        },
-        {
-          caption: 'Login Enabled',
-          key: 'loginEnabled',
-          editor: et.checkbox({ label: 'enabled' })
-        }
-      ]);
+        caption: 'Groups'
+      }
+    ],
+    [groups]
+  );
 
-      setListColumns([
-        { key: 'userEmail', caption: 'User ID (E-mail)' },
-        { key: 'loginId', caption: 'Login Name' },
-        { key: 'description', caption: 'Description' },
-        {
-          key: 'groups',
-          renderer: ({ value: item }) => {
-            return (
-              <>
-                {item.groups.map(groupId => {
-                  const group = groups.find(g => g.groupId === groupId);
-                  if (!group) return null;
-                  const style = group.privileges.includes('manageServer')
-                    ? 'danger'
-                    : 'default';
-                  return (
-                    <Badge variant={style} key={groupId}>
-                      {group.groupName}
-                    </Badge>
-                  );
-                })}
-              </>
-            );
-          },
-          caption: 'Groups'
-        }
-      ]);
-    };
-    load();
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  if (!editorProperties || !listColumns) return <LoadingIndicator />;
   return (
     <EditorPage
       title="Users"

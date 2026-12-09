@@ -1,6 +1,9 @@
 import type { FC } from 'react';
 import React, { useEffect } from 'react';
-import type { QueryClient } from '@tanstack/react-query';
+import type {
+  EnsureQueryDataOptions,
+  QueryClient
+} from '@tanstack/react-query';
 import {
   createRootRouteWithContext,
   createRoute,
@@ -45,10 +48,19 @@ import { dismissMessageOnPageChange } from '#store/messages.ts';
 import { store } from '#store/index.ts';
 import { queryClient } from './queryClient.ts';
 import {
+  allGroupsQuery,
+  allPluginsQuery,
+  allProjectsQuery,
   caseQuery,
+  domainsQuery,
+  globalPrivilegesQuery,
+  pluginJobManagerQuery,
   pluginJobQuery,
   pluginQuery,
-  seriesQuery
+  preferencesQuery,
+  seriesQuery,
+  serverParamsQuery,
+  tokensQuery
 } from './queries.ts';
 import { appLoginManager } from './session.ts';
 
@@ -80,8 +92,24 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
   notFoundComponent: NotFound
 });
 
-const page = <TPath extends string>(path: TPath, component: FC) =>
-  createRoute({ getParentRoute: () => appRoute, path, component });
+type QueryToLoad = EnsureQueryDataOptions<any, Error, any, any>;
+
+/**
+ * A page in the app.
+ * @param queries The data to load before showing the page.
+ */
+const page = <TPath extends string>(
+  path: TPath,
+  component: FC,
+  queries: (() => QueryToLoad)[] = []
+) =>
+  createRoute({
+    getParentRoute: () => appRoute,
+    path,
+    loader: ({ context: { queryClient } }) =>
+      Promise.all(queries.map(q => queryClient.ensureQueryData(q()))),
+    component
+  });
 
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -192,11 +220,18 @@ const routeTree = rootRoute.addChildren([
     page('new-case/$seriesUid', CreateNewCase),
     page('new-job/$seriesUid', CreateNewJob),
     page('admin', AdminIndex),
-    page('admin/general', GeneralAdmin),
-    page('admin/group', GroupAdmin),
-    page('admin/user', UserAdmin),
+    page('admin/general', GeneralAdmin, [serverParamsQuery]),
+    page('admin/group', GroupAdmin, [
+      domainsQuery,
+      globalPrivilegesQuery,
+      allProjectsQuery,
+      allPluginsQuery
+    ]),
+    page('admin/user', UserAdmin, [allGroupsQuery]),
     page('admin/project', ProjectAdmin),
-    page('admin/plugin-job-manager', PluginJobManagerAdmin),
+    page('admin/plugin-job-manager', PluginJobManagerAdmin, [
+      pluginJobManagerQuery
+    ]),
     page('admin/plugins', PluginAdmin),
     page('admin/plugin-job-queue', PluginJobQueueAdmin),
     page('browse/series', SeriesSearch),
@@ -211,8 +246,8 @@ const routeTree = rootRoute.addChildren([
     seriesDetailRoute,
     caseDetailRoute,
     pluginJobDetailRoute,
-    page('preference', Preferences),
-    page('tokens', TokenManagement)
+    page('preference', Preferences, [preferencesQuery]),
+    page('tokens', TokenManagement, [tokensQuery])
   ])
 ]);
 

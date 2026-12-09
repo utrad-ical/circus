@@ -1,20 +1,15 @@
-import type {
-  PermanentToken,
-  SearchResponse,
-  TokenCreate,
-  TokenCreated
-} from '@utrad-ical/circus-api-schema';
+import type { TokenCreate, TokenCreated } from '@utrad-ical/circus-api-schema';
 import Input from '#components/Input.tsx';
 import Alert from '#components/Alert.tsx';
 import Panel, { PanelList, PanelListItem } from '#components/Panel.tsx';
 import Button from '#components/Button.tsx';
-import LoadingIndicator from '#components/LoadingIndicator.tsx';
 import { confirm } from '#components/dialogs.tsx';
 import Icon from '#components/Icon.tsx';
 import TimeDisplay from '#components/TimeDisplay.tsx';
-import React, { useCallback, useState } from 'react';
+import React, { useState } from 'react';
+import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { api } from '#utils/api.ts';
-import useLoadData from '#utils/useLoadData.ts';
+import { tokensQuery } from '../queries.ts';
 import CopyToClipboardButton from '#components/CopyToClipboardButton.tsx';
 import styles from './TokenManagement.module.css';
 
@@ -36,15 +31,9 @@ const AccessToken: React.FC<{ accessToken: string }> = props => {
 };
 
 const TokenManagement: React.FC<{}> = props => {
-  const load = useCallback(async (signal: AbortSignal) => {
-    const { items } = await api<SearchResponse<PermanentToken>>(
-      '/tokens',
-      {},
-      signal
-    );
-    return items;
-  }, []);
-  const [data, isLoading, reload] = useLoadData(load);
+  const { data } = useSuspenseQuery(tokensQuery());
+  const queryClient = useQueryClient();
+  const reload = () => queryClient.invalidateQueries(tokensQuery());
 
   const [accessTokens, setAccessTokens] = useState<{
     [tokenId: string]: string;
@@ -84,40 +73,37 @@ const TokenManagement: React.FC<{}> = props => {
         API tokens can be used to access CIRCUS Rest API programmatically.
         Tokens are bound to your user account.
       </p>
-      {data === undefined && <LoadingIndicator delay={300} />}
-      {data instanceof Error && <Alert variant="danger">Load error</Alert>}
 
       <Panel>
         <PanelList>
-          {Array.isArray(data) &&
-            data.map((token, i) => (
-              <PanelListItem
-                key={token.tokenId}
-                className={styles.item}
-                variant={accessTokens[token.tokenId] ? 'info' : undefined}
-              >
-                <div>
-                  <div className={styles.description}>
-                    <Icon icon="material-bookmark" />
-                    &ensp;
-                    {token.description}
-                  </div>
-                  <div>
-                    Created at: <TimeDisplay value={token.createdAt} />
-                  </div>
-                  {accessTokens[token.tokenId] && (
-                    <AccessToken accessToken={accessTokens[token.tokenId]} />
-                  )}
+          {data.map((token, i) => (
+            <PanelListItem
+              key={token.tokenId}
+              className={styles.item}
+              variant={accessTokens[token.tokenId] ? 'info' : undefined}
+            >
+              <div>
+                <div className={styles.description}>
+                  <Icon icon="material-bookmark" />
+                  &ensp;
+                  {token.description}
                 </div>
-                <Button
-                  variant="danger"
-                  icon="material-close"
-                  onClick={() => handleRemove(token.tokenId)}
-                >
-                  Remove
-                </Button>
-              </PanelListItem>
-            ))}
+                <div>
+                  Created at: <TimeDisplay value={token.createdAt} />
+                </div>
+                {accessTokens[token.tokenId] && (
+                  <AccessToken accessToken={accessTokens[token.tokenId]} />
+                )}
+              </div>
+              <Button
+                variant="danger"
+                icon="material-close"
+                onClick={() => handleRemove(token.tokenId)}
+              >
+                Remove
+              </Button>
+            </PanelListItem>
+          ))}
           {Array.isArray(data) && data.length === 0 && (
             <PanelListItem>
               You have not created any permanent access tokens.

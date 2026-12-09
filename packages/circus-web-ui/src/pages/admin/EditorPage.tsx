@@ -197,7 +197,9 @@ const pickProperties = (
  * Issues not tied to a property (e.g., an unknown property)
  * are omitted; they are shown via the error message.
  */
-const complaintsFromIssues = (issues: unknown): { [key: string]: string } => {
+export const complaintsFromIssues = (
+  issues: unknown
+): { [key: string]: string } => {
   const result: { [key: string]: string } = {};
   if (!Array.isArray(issues)) return result;
   for (const issue of issues) {

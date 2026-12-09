@@ -1,6 +1,7 @@
 import type { Plugin } from '@utrad-ical/circus-api-schema';
+import { useQuery } from '@tanstack/react-query';
 import { selectEditor } from '#components/Select.tsx';
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { modalities } from '../../modalities.ts';
 import type { Condition } from './ConditionFrame.tsx';
 import ConditionFrame from './ConditionFrame.tsx';
@@ -13,7 +14,7 @@ import DateRangePicker, {
 import AgeMinMax from '#components/AgeMinMax.tsx';
 import { conditionToMongoQuery } from '#components/ConditionEditor.tsx';
 import SearchPanel from '#pages/search/SearchPanel.tsx';
-import { api } from '#utils/api.ts';
+import { pluginsQuery } from '../../queries.ts';
 import PluginDisplay from '#components/PluginDisplay.tsx';
 import type { PropertyEditorProperties } from '#components/PropertyEditor.tsx';
 
@@ -97,27 +98,14 @@ const PluginRenderer: React.FC<any> = props => {
   return <PluginDisplay pluginId={props.caption} />;
 };
 
+const noPlugins: Plugin[] = [];
+
 const ConditionEditor: React.FC<{
   value: Condition;
   onChange: (value: Condition) => void;
 }> = props => {
   const { value, onChange } = props;
-  const [plugins, setPlugins] = useState<any[]>([]);
-
-  useEffect(() => {
-    let isMounted = true;
-
-    const load = async () => {
-      const data = await api<Plugin[]>('/plugins');
-      if (!isMounted) return;
-      setPlugins(data);
-    };
-    load();
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+  const { data: plugins = noPlugins } = useQuery(pluginsQuery());
 
   const basicConditionProperties = useMemo<
     PropertyEditorProperties<any>

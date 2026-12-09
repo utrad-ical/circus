@@ -3,9 +3,16 @@
 import { queryOptions } from '@tanstack/react-query';
 import type {
   CaseDetail,
+  GlobalPrivileges,
+  Group,
+  PermanentToken,
   Plugin,
   PluginJob,
+  PluginJobManager,
+  Project,
+  SearchResponse,
   Series,
+  UserPreferences,
   UserPublic
 } from '@utrad-ical/circus-api-schema';
 import { api } from '#utils/api.ts';
@@ -47,4 +54,69 @@ export const userQuery = (userEmail: string) =>
     queryKey: ['users', userEmail],
     queryFn: ({ signal }) => get<UserPublic>(`users/${userEmail}`, signal),
     staleTime: Infinity
+  });
+
+/** The plug-ins that the user can see */
+export const pluginsQuery = () =>
+  queryOptions({
+    queryKey: ['plugins'],
+    queryFn: ({ signal }) => get<Plugin[]>('plugins', signal)
+  });
+
+export const tokensQuery = () =>
+  queryOptions({
+    queryKey: ['tokens'],
+    queryFn: async ({ signal }) =>
+      (await get<SearchResponse<PermanentToken>>('tokens', signal)).items
+  });
+
+export const preferencesQuery = () =>
+  queryOptions({
+    queryKey: ['preferences'],
+    queryFn: ({ signal }) => get<UserPreferences>('preferences', signal)
+  });
+
+export interface ServerParams {
+  domains: string[];
+  defaultDomain: string;
+}
+
+export const serverParamsQuery = () =>
+  queryOptions({
+    queryKey: ['admin', 'server-params'],
+    queryFn: ({ signal }) => get<ServerParams>('admin/server-params', signal)
+  });
+
+export const pluginJobManagerQuery = () =>
+  queryOptions({
+    queryKey: ['admin', 'plugin-job-manager'],
+    queryFn: ({ signal }) =>
+      get<PluginJobManager>('admin/plugin-job-manager', signal)
+  });
+
+export const globalPrivilegesQuery = () =>
+  queryOptions({
+    queryKey: ['admin', 'global-privileges'],
+    queryFn: ({ signal }) =>
+      get<GlobalPrivileges>('admin/global-privileges', signal)
+  });
+
+/** All the items of an admin list, for choosing from them */
+const adminListQuery = <T>(endPoint: string) =>
+  queryOptions({
+    queryKey: ['admin', endPoint, 'all'],
+    queryFn: async ({ signal }) =>
+      (await get<SearchResponse<T>>(`admin/${endPoint}?unlimited=1`, signal))
+        .items
+  });
+
+export const allGroupsQuery = () => adminListQuery<Group>('groups');
+export const allProjectsQuery = () => adminListQuery<Project>('projects');
+export const allPluginsQuery = () => adminListQuery<Plugin>('plugins');
+
+export const domainsQuery = () =>
+  queryOptions({
+    queryKey: ['admin', 'domains'],
+    queryFn: ({ signal }) =>
+      get<string[]>('admin/server-params/domains', signal)
   });

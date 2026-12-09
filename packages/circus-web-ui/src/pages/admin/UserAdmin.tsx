@@ -129,7 +129,6 @@ const UserAdmin: React.FC<any> = props => {
     <EditorPage
       title="Users"
       icon="material-person"
-      searchName="admin-user"
       resource={{ endPoint: 'admin/users', primaryKey: 'userEmail' }}
       editorProperties={editorProperties}
       listColumns={listColumns}

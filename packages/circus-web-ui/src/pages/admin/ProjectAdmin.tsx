@@ -89,7 +89,6 @@ const ProjectAdmin: React.FC<{}> = props => {
     <EditorPage
       title="Projects"
       icon="material-school"
-      searchName="admin-project"
       resource={{ endPoint: 'admin/projects', primaryKey: 'projectId' }}
       editorProperties={editorProperties}
       listColumns={listColumns}

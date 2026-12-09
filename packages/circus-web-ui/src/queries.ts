@@ -101,18 +101,36 @@ export const globalPrivilegesQuery = () =>
       get<GlobalPrivileges>('admin/global-privileges', signal)
   });
 
+// The keys of admin lists start with the end point (e.g., `admin/groups`),
+// so that invalidating it refreshes everything read from it
+
 /** All the items of an admin list, for choosing from them */
 const adminListQuery = <T>(endPoint: string) =>
   queryOptions({
-    queryKey: ['admin', endPoint, 'all'],
+    queryKey: [endPoint, 'all'],
     queryFn: async ({ signal }) =>
-      (await get<SearchResponse<T>>(`admin/${endPoint}?unlimited=1`, signal))
-        .items
+      (await get<SearchResponse<T>>(`${endPoint}?unlimited=1`, signal)).items
   });
 
-export const allGroupsQuery = () => adminListQuery<Group>('groups');
-export const allProjectsQuery = () => adminListQuery<Project>('projects');
-export const allPluginsQuery = () => adminListQuery<Plugin>('plugins');
+export const allGroupsQuery = () => adminListQuery<Group>('admin/groups');
+export const allProjectsQuery = () => adminListQuery<Project>('admin/projects');
+export const allPluginsQuery = () => adminListQuery<Plugin>('admin/plugins');
+
+export interface PageParams {
+  page: number;
+  limit: number;
+}
+
+/** A page of an admin list */
+export const adminPageQuery = <T>(endPoint: string, params: PageParams) =>
+  queryOptions({
+    queryKey: [endPoint, 'page', params],
+    queryFn: ({ signal }) =>
+      get<SearchResponse<T>>(
+        `${endPoint}?page=${params.page}&limit=${params.limit}`,
+        signal
+      )
+  });
 
 export const domainsQuery = () =>
   queryOptions({

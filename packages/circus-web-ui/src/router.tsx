@@ -47,7 +47,9 @@ import TokenManagement from '#pages/TokenManagement.tsx';
 import { dismissMessageOnPageChange } from '#store/messages.ts';
 import { store } from '#store/index.ts';
 import { queryClient } from './queryClient.ts';
+import { defaultLimit, isValidLimit } from '#components/ResultsView.tsx';
 import {
+  adminPageQuery,
   allGroupsQuery,
   allPluginsQuery,
   allProjectsQuery,
@@ -162,6 +164,47 @@ const seriesDetailRoute = createRoute({
   component: SeriesDetail
 });
 
+/** The page and the number of items per page of a list */
+export interface PageSearch {
+  page?: number;
+  limit?: number;
+}
+
+const validatePageSearch = (search: Record<string, unknown>): PageSearch => {
+  const page = Number(search.page);
+  const limit = Number(search.limit);
+  return {
+    page: Number.isInteger(page) && page > 1 ? page : undefined,
+    limit: isValidLimit(limit) && limit !== defaultLimit ? limit : undefined
+  };
+};
+
+/**
+ * An admin page with a list (`EditorPage`).
+ * @param endPoint The API end point of the list.
+ */
+const adminListPage = <TPath extends string>(
+  path: TPath,
+  component: FC,
+  endPoint: string,
+  queries: (() => QueryToLoad)[] = []
+) =>
+  createRoute({
+    getParentRoute: () => appRoute,
+    path,
+    validateSearch: validatePageSearch,
+    loaderDeps: ({ search }) => ({
+      page: search.page ?? 1,
+      limit: search.limit ?? defaultLimit
+    }),
+    loader: ({ context: { queryClient }, deps }) =>
+      Promise.all([
+        queryClient.ensureQueryData(adminPageQuery(endPoint, deps)),
+        ...queries.map(q => queryClient.ensureQueryData(q()))
+      ]),
+    component
+  });
+
 const caseDetailRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'case/$caseId',
@@ -221,18 +264,18 @@ const routeTree = rootRoute.addChildren([
     page('new-job/$seriesUid', CreateNewJob),
     page('admin', AdminIndex),
     page('admin/general', GeneralAdmin, [serverParamsQuery]),
-    page('admin/group', GroupAdmin, [
+    adminListPage('admin/group', GroupAdmin, 'admin/groups', [
       domainsQuery,
       globalPrivilegesQuery,
       allProjectsQuery,
       allPluginsQuery
     ]),
-    page('admin/user', UserAdmin, [allGroupsQuery]),
-    page('admin/project', ProjectAdmin),
+    adminListPage('admin/user', UserAdmin, 'admin/users', [allGroupsQuery]),
+    adminListPage('admin/project', ProjectAdmin, 'admin/projects'),
     page('admin/plugin-job-manager', PluginJobManagerAdmin, [
       pluginJobManagerQuery
     ]),
-    page('admin/plugins', PluginAdmin),
+    adminListPage('admin/plugins', PluginAdmin, 'admin/plugins'),
     page('admin/plugin-job-queue', PluginJobQueueAdmin),
     page('browse/series', SeriesSearch),
     page('browse/series/preset/$presetName', SeriesSearch),

@@ -182,7 +182,6 @@ const GroupAdmin: React.FC<any> = props => {
     <EditorPage
       title="User Groups"
       icon="material-groups"
-      searchName="admin-group"
       resource={{ endPoint: 'admin/groups', primaryKey: 'groupId' }}
       editorProperties={editorProperties}
       listColumns={listColumns}

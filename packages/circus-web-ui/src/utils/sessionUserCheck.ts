@@ -40,11 +40,14 @@ export const sessionUserChangedMessage =
   'The login user of this browser has changed in another tab or window. ' +
   'Please reload this page.';
 
+/** The tag of the message asking to reload the page */
+export const sessionUserChangedTag = 'sessionUserChanged';
+
 export const showSessionUserChangedMessage = () => {
   sessionUserChanged = true;
   getStore().dispatch(
     showMessage(sessionUserChangedMessage, 'danger', {
-      tag: 'sessionUserChanged',
+      tag: sessionUserChangedTag,
       dismissOnPageChange: false
     })
   );

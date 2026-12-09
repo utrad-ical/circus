@@ -3,7 +3,11 @@ import React from 'react';
 import type { ErrorComponentProps } from '@tanstack/react-router';
 import Alert from '#components/Alert.tsx';
 import { ApiHttpError } from '#utils/apiHttpError.ts';
-import { sessionUserChangedMessage } from '#utils/sessionUserCheck.ts';
+import {
+  sessionUserChangedMessage,
+  sessionUserChangedTag
+} from '#utils/sessionUserCheck.ts';
+import { useAppSelector } from '#store/index.ts';
 
 /** Thrown before loading a page when the user is not logged in */
 export class NotLoggedInError extends Error {
@@ -37,10 +41,15 @@ const messageOf = (error: unknown) => {
 /** Shows an error that occurred while loading a page */
 const RouteError: FC<ErrorComponentProps> = props => {
   const { error } = props;
+  const reloadMessageShown = useAppSelector(state =>
+    state.messages.some(box => box.tag === sessionUserChangedTag)
+  );
   // `Application` asks the user to log in
   if (error instanceof NotLoggedInError) return null;
-  // The message asking to reload the page stays on page changes
-  if (error instanceof SessionUserChangedError) return null;
+  // Shown here only if the message asking to reload the page was closed
+  if (error instanceof SessionUserChangedError && reloadMessageShown) {
+    return null;
+  }
   return <Alert variant="danger">{messageOf(error)}</Alert>;
 };
 

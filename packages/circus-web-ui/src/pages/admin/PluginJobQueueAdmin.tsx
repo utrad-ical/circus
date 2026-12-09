@@ -39,7 +39,6 @@ const PluginJobQueueAdmin: React.FC<{}> = props => {
       newSearch('globalJobQueue', {
         resource: { endPoint: 'admin/plugin-job-queue', primaryKey: 'jobId' },
         filter: {},
-        condition: {},
         sort: '{ createdAt: -1 }'
       })
     );

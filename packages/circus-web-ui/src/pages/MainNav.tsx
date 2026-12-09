@@ -5,7 +5,6 @@ import React, { type FC, type MouseEvent } from 'react';
 import { useAppSelector } from '#store/index.ts';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import type { MyList, MyListResourceType } from '@utrad-ical/circus-api-schema';
-import { namedSearchPresets } from '#utils/searchPresets.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
 import styles from './MainNav.module.css';
 
@@ -119,7 +118,7 @@ const MainNav: FC<{}> = props => {
               name="Series Search"
               link="/browse/series"
             />
-            {namedSearchPresets(seriesSearchPresets).map(preset => (
+            {seriesSearchPresets.map(preset => (
               <NavSubMenu
                 key={preset.name}
                 nested
@@ -154,7 +153,7 @@ const MainNav: FC<{}> = props => {
               name="Case Search"
               link="/browse/case"
             />
-            {namedSearchPresets(caseSearchPresets).map(preset => (
+            {caseSearchPresets.map(preset => (
               <NavSubMenu
                 key={preset.name}
                 nested
@@ -183,7 +182,7 @@ const MainNav: FC<{}> = props => {
               name="Plugin Job Search"
               link="/browse/plugin-jobs"
             />
-            {namedSearchPresets(pluginJobSearchPresets).map(preset => (
+            {pluginJobSearchPresets.map(preset => (
               <NavSubMenu
                 key={preset.name}
                 nested

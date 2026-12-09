@@ -1,15 +1,16 @@
 import { z } from 'zod';
 import { num } from './formats.ts';
 
+/** A saved search condition, written as a search query */
+const searchPreset = z.strictObject({ name: z.string(), query: z.string() });
+
 export const preferences = z
   .strictObject({
     theme: z.enum(['mode_black', 'mode_white']).optional(),
     personalInfoView: z.boolean().optional(),
-    seriesSearchPresets: z.array(z.record(z.string(), z.unknown())).optional(),
-    caseSearchPresets: z.array(z.record(z.string(), z.unknown())).optional(),
-    pluginJobSearchPresets: z
-      .array(z.record(z.string(), z.unknown()))
-      .optional(),
+    seriesSearchPresets: z.array(searchPreset).optional(),
+    caseSearchPresets: z.array(searchPreset).optional(),
+    pluginJobSearchPresets: z.array(searchPreset).optional(),
     referenceLine: z.boolean().optional(),
     initailAlphaForNewLabels: num({ min: 0, max: 1 }).optional(),
     windowPropagationScope: z.enum(['all', 'series', 'viewer']).optional(),

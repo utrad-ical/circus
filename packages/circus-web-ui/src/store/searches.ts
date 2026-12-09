@@ -48,10 +48,10 @@ interface SearchParams {
    */
   filter: object;
   /**
-   * Represents a state of a search condition panel,
-   * from which `filter` is constructed.
+   * The search condition as text, from which `filter` is made.
+   * Only for the searches with a condition bar.
    */
-  condition: object;
+  query?: string;
   sort: string; // of JSON
   page: number;
   limit: number;
@@ -194,12 +194,19 @@ export const {
 
 export default slice.reducer;
 
+/** The number of the latest request of each search */
+const latestRequests: Record<string, number> = {};
+
 // internal
 const executeQuery = async (
   dispatch: AppDispatch,
   searchName: string,
   params: SearchParams
 ) => {
+  const request = (latestRequests[searchName] ?? 0) + 1;
+  latestRequests[searchName] = request;
+  // A newer search of the same name replaces this one
+  const isLatest = () => latestRequests[searchName] === request;
   try {
     dispatch(startSearch({ searchName, params }));
     const data = await api<SearchResponse<SearchItem>>(
@@ -213,9 +220,9 @@ const executeQuery = async (
         }
       }
     );
-    dispatch(searchResultLoaded({ searchName, data }));
+    if (isLatest()) dispatch(searchResultLoaded({ searchName, data }));
   } finally {
-    dispatch(setBusy({ searchName, isFetching: false }));
+    if (isLatest()) dispatch(setBusy({ searchName, isFetching: false }));
   }
 };
 
@@ -260,7 +267,7 @@ export const updateSearch = (
 
 export const savePreset = (
   searchName: PresetSearchName,
-  condition: object
+  query: string
 ): AppThunk => {
   return async (dispatch, getState) => {
     const state = getState();
@@ -278,7 +285,7 @@ export const savePreset = (
 
     dispatch(setBusy({ searchName, isFetching: true }));
     const newPresets = [
-      { name: presetName, condition: JSON.stringify(condition) },
+      { name: presetName, query },
       ...(presets ?? []).filter(preset => preset.name !== presetName)
     ];
     await api<unknown, UserPreferences>('preferences', {

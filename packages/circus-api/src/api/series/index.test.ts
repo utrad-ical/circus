@@ -138,6 +138,17 @@ describe('filters made from search conditions', () => {
     assert.ok(notCt.data.items.every((i: any) => i.modality !== 'CT'));
   });
 
+  test('exclude by a date', async () => {
+    const all = await search(ax.dave);
+    const after = await search(ax.dave, 'seriesDate:>=2020-01-01');
+    const notAfter = await search(ax.dave, '-seriesDate:>=2020-01-01');
+    assert.equal(notAfter.status, 200, JSON.stringify(notAfter.data));
+    assert.equal(
+      notAfter.data.items.length,
+      all.data.items.length - after.data.items.length
+    );
+  });
+
   test('check unknown fields in $nor', async () => {
     const res = await ax.dave.request({
       url: 'api/series',

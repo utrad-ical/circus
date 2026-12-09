@@ -36,7 +36,6 @@ const MyListPage: React.FC<{
     const params = {
       resource,
       filter: {},
-      condition: {},
       sort: JSON.stringify({ createdAt: -1 })
     };
     dispatch(s.newSearch(searchName, params, true));

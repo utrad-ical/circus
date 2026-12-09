@@ -212,7 +212,6 @@ const PluginJobDetail: React.FC<{}> = props => {
       newSearch('relevantJobs', {
         resource: { endPoint: 'plugin-jobs', primaryKey: 'jobId' },
         filter: { 'patientInfo.patientId': primaryPatientId },
-        condition: {},
         sort: '{"createdAt":-1}'
       })
     );

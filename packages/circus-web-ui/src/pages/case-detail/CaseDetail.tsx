@@ -146,7 +146,6 @@ const CaseDetail: React.FC<{}> = () => {
       newSearch('relevantCases', {
         resource: { endPoint: 'cases', primaryKey: 'caseId' },
         filter,
-        condition: {},
         sort: '{"updatedAt":-1}'
       })
     );

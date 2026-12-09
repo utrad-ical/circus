@@ -76,6 +76,7 @@ const Select = <T extends string | number = string>(
             eventKey={key}
             type="radio"
             checked={key === String(value)}
+            disabled={!!options[key].disabled}
           >
             <Renderer {...options[key]} />
           </MenuItem>

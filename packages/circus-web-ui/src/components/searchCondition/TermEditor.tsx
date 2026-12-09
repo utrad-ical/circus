@@ -35,9 +35,9 @@ const compareOps: { [op in CompareOp]: string } = {
 const datePresets: { caption: string; op: CompareOp; a: string; b?: string }[] =
   [
     { caption: 'Today', op: '=', a: 'today' },
-    { caption: 'Last 7 days', op: '>=', a: '-6d' },
-    { caption: 'Last 30 days', op: '>=', a: '-29d' },
-    { caption: 'Last year', op: '>=', a: '-1y' }
+    { caption: 'Last 7 days', op: 'between', a: '-6d', b: 'today' },
+    { caption: 'Last 30 days', op: 'between', a: '-29d', b: 'today' },
+    { caption: 'Last year', op: 'between', a: '-1y', b: 'today' }
   ];
 
 type BoxProps = {

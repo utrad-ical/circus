@@ -54,23 +54,25 @@ const SearchPanel: FC<{
   const loginManager = useLoginManager();
   const search = useAppSelector(state => state.searches.searches[searchName]);
 
-  const [query, setQuery] = useState(() => {
-    if (q !== undefined) return q;
-    if (presetName) {
-      const presets = user.preferences[`${searchName}SearchPresets`] ?? [];
-      const matched = presets.find(preset => preset.name === presetName);
-      if (matched) return matched.query;
-    }
-    // Back to the page: the condition of the last search
-    return search?.params.query ?? '';
-  });
+  /** The query of the preset in the path, if any */
+  const presetQuery = () => {
+    if (!presetName) return undefined;
+    const presets = user.preferences[`${searchName}SearchPresets`] ?? [];
+    return presets.find(preset => preset.name === presetName)?.query;
+  };
+
+  // Back to the page without a condition: that of the last search
+  const [query, setQuery] = useState(
+    () => q ?? presetQuery() ?? search?.params.query ?? ''
+  );
   const { node, error } = parse(query, schemaFields);
 
   /** The last query written to the URL */
   const written = useRef(q);
 
   const runSearch = (query: string) => {
-    const { node } = parse(query, schemaFields);
+    const { node, error } = parse(query, schemaFields);
+    if (error) return; // Shown above the bar instead
     dispatch(
       searches.newSearch(searchName, {
         resource,
@@ -84,7 +86,8 @@ const SearchPanel: FC<{
   };
 
   const writeUrl = (query: string) => {
-    written.current = query || undefined;
+    // Without `q`, a preset path would bring back the preset
+    written.current = query || (presetName ? '' : undefined);
     navigate({
       to: '.',
       search: (prev: object) => ({ ...prev, q: written.current }),
@@ -105,12 +108,17 @@ const SearchPanel: FC<{
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // The URL changed from outside (e.g., a link to this page)
+  // The URL changed from outside (e.g., a link to this page or the preset)
+  const lastQ = useRef(q);
   useEffect(() => {
+    if (q === lastQ.current) return;
+    lastQ.current = q;
     if (q === written.current) return;
-    written.current = q;
-    setQuery(q ?? '');
-    runSearch(q ?? '');
+    const next = q ?? presetQuery() ?? '';
+    setQuery(next);
+    runSearch(next);
+    if (q === undefined && next) writeUrl(next);
+    else written.current = q;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
 
@@ -141,7 +149,7 @@ const SearchPanel: FC<{
         size="small"
         variant="link"
         icon="material-bookmark"
-        disabled={!query}
+        disabled={!query || !!error}
         title="Save this condition as a preset"
         onClick={handleSavePresetClick}
       >

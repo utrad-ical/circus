@@ -194,12 +194,19 @@ export const {
 
 export default slice.reducer;
 
+/** The number of the latest request of each search */
+const latestRequests: Record<string, number> = {};
+
 // internal
 const executeQuery = async (
   dispatch: AppDispatch,
   searchName: string,
   params: SearchParams
 ) => {
+  const request = (latestRequests[searchName] ?? 0) + 1;
+  latestRequests[searchName] = request;
+  // A newer search of the same name replaces this one
+  const isLatest = () => latestRequests[searchName] === request;
   try {
     dispatch(startSearch({ searchName, params }));
     const data = await api<SearchResponse<SearchItem>>(
@@ -213,9 +220,9 @@ const executeQuery = async (
         }
       }
     );
-    dispatch(searchResultLoaded({ searchName, data }));
+    if (isLatest()) dispatch(searchResultLoaded({ searchName, data }));
   } finally {
-    dispatch(setBusy({ searchName, isFetching: false }));
+    if (isLatest()) dispatch(setBusy({ searchName, isFetching: false }));
   }
 };
 

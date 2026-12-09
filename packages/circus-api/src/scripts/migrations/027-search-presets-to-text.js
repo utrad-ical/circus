@@ -43,14 +43,17 @@ const shortKey = key => shortKeys[key] ?? key.replace(/^patientInfo\./, '');
 
 const dateKeys = ['seriesDate', 'createdAt', 'updatedAt', 'finishedAt'];
 
+const selectKeys = ['modality', 'sex', 'status', 'pluginId'];
+
 const isNumber = v => typeof v === 'number' && !Number.isNaN(v);
 
 /** The terms of the basic tab, all joined by AND */
 const basicTerms = basic => {
   const terms = [];
   for (const [key, val] of Object.entries(basic ?? {})) {
-    if (val === null || val === undefined || val === '' || val === 'all')
-      continue;
+    if (val === null || val === undefined || val === '') continue;
+    // "all" meant no condition only in the select boxes
+    if (val === 'all' && selectKeys.includes(key)) continue;
     if (key === 'age') {
       const { min, max } = val;
       if (isNumber(min) && isNumber(max))
@@ -66,7 +69,7 @@ const basicTerms = basic => {
     } else if (key === 'tags') {
       if (!Array.isArray(val)) throw new Error('invalid tags');
       for (const tag of val) terms.push(`tag:${literal(tag)}`);
-    } else if (['modality', 'sex', 'status', 'pluginId'].includes(key)) {
+    } else if (selectKeys.includes(key)) {
       if (typeof val !== 'string') throw new Error(`invalid ${key}`);
       terms.push(`${key}:${literal(val)}`);
     } else {
@@ -82,7 +85,10 @@ const basicTerms = basic => {
 const advancedNode = (node, top = false) => {
   for (const type of ['$and', '$or']) {
     if (!(type in node)) continue;
-    const members = node[type].map(m => advancedNode(m)).filter(Boolean);
+    const all = node[type].map(m => advancedNode(m));
+    // An empty member matched everything, so an OR with one did, too
+    if (type === '$or' && all.includes(null)) return null;
+    const members = all.filter(Boolean);
     if (members.length === 0) return null;
     if (members.length === 1) return members[0];
     if (type === '$and')
@@ -91,6 +97,8 @@ const advancedNode = (node, top = false) => {
   }
   const { keyName, op, value } = node;
   if (typeof keyName !== 'string') throw new Error('invalid condition');
+  // A value not chosen was left out of the JSON and matched everything
+  if (value === undefined || value === null) return null;
   const key = shortKey(keyName);
   const v = dateKeys.includes(keyName) ? date(value) : value;
   const written = dateKeys.includes(keyName) ? v : literal(v);
@@ -144,7 +152,8 @@ const presetKeys = [
 ];
 
 /**
- * Presets that cannot be converted are kept as they are, and reported.
+ * Presets that cannot be converted are removed, as they would make the
+ * preferences invalid; they are written to the log to be made again.
  * @param {mongo.Db} db
  */
 export async function up(db) {
@@ -159,21 +168,25 @@ export async function up(db) {
       const presets = user.preferences?.[key];
       if (!Array.isArray(presets)) continue;
       let changed = false;
-      const converted = presets.map(preset => {
-        if (typeof preset?.query === 'string') return preset;
+      const converted = presets.flatMap(preset => {
+        if (typeof preset?.query === 'string') return [preset];
         try {
+          if (typeof preset?.name !== 'string') throw new Error('no name');
           const condition =
             typeof preset.condition === 'string'
               ? JSON.parse(preset.condition)
               : preset.condition;
+          const query = conditionToQuery(condition);
           changed = true;
-          return { name: preset.name, query: conditionToQuery(condition) };
+          return [{ name: preset.name, query }];
         } catch (err) {
           console.warn(
-            `Could not convert the preset "${preset?.name}" (${key}) ` +
-              `of ${user.userEmail}: ${err.message}`
+            `Removed the preset "${preset?.name}" (${key}) of ` +
+              `${user.userEmail}, which could not be converted ` +
+              `(${err.message}): ${JSON.stringify(preset)}`
           );
-          return preset;
+          changed = true;
+          return [];
         }
       });
       if (changed) $set[`preferences.${key}`] = converted;

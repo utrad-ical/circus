@@ -11,6 +11,7 @@ import React, {
   type KeyboardEvent,
   type ReactNode,
   useContext,
+  useEffect,
   useState
 } from 'react';
 import Button from '#components/Button.tsx';
@@ -140,6 +141,10 @@ const SearchConditionBar: FC<{
   const { fields, schemaFields, value, onChange } = props;
   const [text, setText] = useState<string | null>(null);
   const [textError, setTextError] = useState<string | null>(null);
+
+  // A condition changed from outside (e.g., the URL) replaces the draft
+  const printed = printSearchQuery(value);
+  useEffect(() => setText(null), [printed]);
 
   const chips = nodeToChips(value, fields);
   const setChips = (chips: Chip[]) => onChange(chipsToNode(chips));

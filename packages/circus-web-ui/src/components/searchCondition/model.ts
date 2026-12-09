@@ -89,13 +89,16 @@ export const isEditable = (term: SearchTerm, fields: UiFields): boolean => {
         term.op === 'match' &&
         term.values.every(p => {
           const v = patternText(p);
-          return v !== '' && v === v.trim() && !v.includes(',');
+          // Not shown well in a single-line box
+          return v !== '' && v === v.trim() && !/[,\r\n]/.test(v);
         })
       );
     case 'select':
       return (
         term.op === 'match' &&
-        term.values.every(p => p.length === 1 && p[0] in field.options!)
+        term.values.every(
+          p => p.length === 1 && Object.hasOwn(field.options!, p[0])
+        )
       );
     case 'number':
     case 'date': {

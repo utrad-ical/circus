@@ -131,7 +131,7 @@ describe('conditionToQuery', () => {
     );
   });
 
-  test('advanced, OR at the top, empty groups and case tags', () => {
+  test('advanced, OR at the top and case tags', () => {
     check(
       caseSearchFields,
       {
@@ -140,16 +140,41 @@ describe('conditionToQuery', () => {
         advanced: {
           $or: [
             { keyName: 'tags', op: '==', value: 'todo' },
-            { keyName: 'caseId', op: '==', value: 'c1' },
-            { $and: [] }
+            { keyName: 'caseId', op: '==', value: 'c1' }
           ]
         }
       },
       '(tag:todo OR caseId:c1) projectId:p1'
     );
+  });
+
+  test('keeps what matched everything matching everything', () => {
+    // Empty groups and values not chosen were no conditions
     assert.equal(
       conditionToQuery({ type: 'advanced', advanced: { $and: [] } }),
       ''
+    );
+    check(
+      caseSearchFields,
+      {
+        type: 'advanced',
+        advanced: {
+          $and: [
+            { keyName: 'caseId', op: '==', value: 'c1' },
+            {
+              $or: [{ keyName: 'tags', op: '==', value: 'todo' }, { $and: [] }]
+            },
+            { keyName: 'tags', op: '==' }
+          ]
+        }
+      },
+      'caseId:c1'
+    );
+    // "all" meant no condition only in the select boxes
+    check(
+      seriesSearchFields,
+      { type: 'basic', basic: { modality: 'all', patientId: 'all' } },
+      'patientId:*all*'
     );
   });
 
@@ -157,7 +182,10 @@ describe('conditionToQuery', () => {
     for (const condition of [
       null,
       { type: 'other' },
-      { type: 'advanced', advanced: { $and: [{ keyName: 'x', op: '~' }] } },
+      {
+        type: 'advanced',
+        advanced: { $and: [{ keyName: 'x', op: '~', value: 1 }] }
+      },
       { type: 'basic', basic: { seriesDate: { from: 'yesterday' } } }
     ])
       assert.throws(() => conditionToQuery(condition));
@@ -190,8 +218,7 @@ test('rewrites the presets of the users, more than once safely', async () => {
 
   const expected = [
     { name: 'CT', query: 'modality:CT' },
-    { name: 'done', query: 'age:1' },
-    { name: 'broken', condition: '{' }
+    { name: 'done', query: 'age:1' }
   ];
   const warn = console.warn;
   const warnings: string[] = [];
@@ -207,6 +234,6 @@ test('rewrites the presets of the users, more than once safely', async () => {
   } finally {
     console.warn = warn;
   }
-  assert.equal(warnings.length, 2);
+  assert.equal(warnings.length, 1);
   assert.match(warnings[0], /"broken"/);
 });

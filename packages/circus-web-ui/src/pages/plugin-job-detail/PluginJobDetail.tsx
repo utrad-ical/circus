@@ -29,12 +29,11 @@ import UserDisplay from '#components/UserDisplay.tsx';
 import Dialog from '#components/Dialog.tsx';
 import React, { Fragment, useCallback, useMemo, useState } from 'react';
 import { useAppDispatch } from '#store/index.ts';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { newSearch } from '#store/searches.ts';
 import { api } from '#utils/api.ts';
 import useLoadData from '#utils/useLoadData.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
-import useQuery from '#utils/useQuery.ts';
 import {
   FeedbackRenderer,
   PluginRenderer,
@@ -101,7 +100,7 @@ const RelevantJobs: React.FC<{
           renderer: ({ value }) =>
             currentJobId === value.jobId ? null : (
               <div className="register">
-                <Link to={`/plugin-job/${value.jobId}`}>
+                <Link to="/plugin-job/$jobId" params={{ jobId: value.jobId }}>
                   <Button
                     disabled={value.status !== 'finished'}
                     icon="circus-series"
@@ -127,8 +126,9 @@ const RelevantJobs: React.FC<{
 };
 
 const PluginJobDetail: React.FC<{}> = props => {
-  const jobId = useParams<any>().jobId;
-  const initialMode = useQuery().get('initialmode') ?? '';
+  const { jobId } = useParams({ from: '/app/plugin-job/$jobId' });
+  const initialMode =
+    useSearch({ from: '/app/plugin-job/$jobId' }).initialmode ?? '';
 
   const user = useLoginUser();
   const [busy, setBusy] = useState(false);

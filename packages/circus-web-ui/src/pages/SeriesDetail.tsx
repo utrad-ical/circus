@@ -14,12 +14,12 @@ import * as rs from '@utrad-ical/circus-rs';
 import { toolFactory } from '@utrad-ical/circus-rs';
 import useLoadData from '#utils/useLoadData.ts';
 import styles from './SeriesDetail.module.css';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams } from '@tanstack/react-router';
 import type { SeriesEntryWithHints } from '@utrad-ical/circus-ui-kit';
 import { useVolumeLoaders } from '@utrad-ical/circus-ui-kit';
 
 const SeriesDetail: React.FC<{}> = props => {
-  const seriesUid = useParams<{ uid: string }>().uid;
+  const { uid: seriesUid } = useParams({ from: '/app/series/$uid' });
   const [composition, setComposition] = useState<rs.Composition | null>(null);
   const pagerTool = useMemo(() => toolFactory('pager'), []);
 
@@ -143,13 +143,13 @@ const SeriesDetail: React.FC<{}> = props => {
         </div>
         <div>
           <div className={styles.menu}>
-            <Link to={`/new-case/${seriesUid}`}>
+            <Link to="/new-case/$seriesUid" params={{ seriesUid }}>
               <Button icon="circus-case" variant="primary">
                 New Case
               </Button>
             </Link>
             &ensp;
-            <Link to={`/new-job/${seriesUid}`}>
+            <Link to="/new-job/$seriesUid" params={{ seriesUid }}>
               <Button icon="circus-job" variant="primary">
                 New Job
               </Button>

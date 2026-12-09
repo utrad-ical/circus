@@ -5,7 +5,7 @@ import LoadingIndicator from '#components/LoadingIndicator.tsx';
 import Icon from '#components/Icon.tsx';
 import Input from '#components/Input.tsx';
 import React, { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@tanstack/react-router';
 import { useLoginManager } from '#utils/loginManager.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
 import styles from './LoginScreen.module.css';
@@ -30,7 +30,7 @@ const LoginScreen: React.FC<{}> = props => {
 
   useEffect(() => {
     if (loginSucceeded) {
-      navigate('/home');
+      navigate({ to: '/home' });
     }
   }, [loginSucceeded, navigate]);
 

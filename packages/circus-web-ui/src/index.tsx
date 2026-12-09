@@ -1,45 +1,10 @@
-import Application from '#pages/Application.tsx';
-import { DialogHost } from '#components/dialogs.tsx';
 import React, { StrictMode, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import {
-  createBrowserRouter,
-  Outlet,
-  RouterProvider,
-  type RouteObject,
-  useLocation
-} from 'react-router-dom';
+import { RouterProvider } from '@tanstack/react-router';
 import useLoginUser from '#utils/useLoginUser.ts';
-import AdminIndex from '#pages/admin/AdminIndex.tsx';
-import GeneralAdmin from '#pages/admin/GeneralAdmin.tsx';
-import GroupAdmin from '#pages/admin/GroupAdmin.tsx';
-import PluginAdmin from '#pages/admin/PluginAdmin.tsx';
-import PluginJobManagerAdmin from '#pages/admin/PluginJobManagerAdmin.tsx';
-import PluginJobQueueAdmin from '#pages/admin/PluginJobQueueAdmin.tsx';
-import ProjectAdmin from '#pages/admin/ProjectAdmin.tsx';
-import UserAdmin from '#pages/admin/UserAdmin.tsx';
-import CaseDetail from '#pages/case-detail/CaseDetail.tsx';
-import CreateNewCase from '#pages/CreateNewCase.tsx';
-import CreateNewJob from '#pages/CreateNewJob.tsx';
-import HomePage from '#pages/HomePage.tsx';
-import ImportCase from '#pages/ImportCase.tsx';
-import ImportSeries from '#pages/ImportSeries.tsx';
-import LoginScreen from '#pages/LoginScreen.tsx';
-import MyCaseList from '#pages/mylist/MyCaseList.tsx';
-import MyPluginJobList from '#pages/mylist/MyPluginJobList.tsx';
-import MySeriesList from '#pages/mylist/MySeriesList.tsx';
-import OneTimeLogin from '#pages/OneTimeLogin.tsx';
-import PluginJobDetail from '#pages/plugin-job-detail/PluginJobDetail.tsx';
-import Preferences from '#pages/Preferences.tsx';
-import CaseSearch from '#pages/search/CaseSearch.tsx';
-import PluginJobSearch from '#pages/search/PluginJobSearch.tsx';
-import SeriesSearch from '#pages/search/SeriesSearch.tsx';
-import SeriesDetail from '#pages/SeriesDetail.tsx';
-import TokenManagement from '#pages/TokenManagement.tsx';
+import { router } from './router.tsx';
 
 import { Provider as ReduxStoreProvider } from 'react-redux';
-import { dismissMessageOnPageChange } from '#store/messages.ts';
-import PluginJobQueueSearch from './pages/search/PluginJobQueueSearch.tsx';
 import { store, useAppSelector } from './store/index.ts';
 
 import type { VolumeLoaderManager } from '@utrad-ical/circus-ui-kit';
@@ -77,25 +42,8 @@ const VolumeLoaderFactoryProvider: React.FC<{
   );
 };
 
-const RootApp: React.FC<{ manager: ReturnType<typeof loginManager> }> = ({
-  manager
-}) => {
-  const location = useLocation();
-  useEffect(() => {
-    // Hide message boxes which should not persist across page changes
-    store.dispatch(dismissMessageOnPageChange());
-    // Load user information again to check login status
-    if (location.pathname !== '/') {
-      manager?.refreshUserInfo(false);
-    }
-  }, [manager, location.pathname]);
-
-  return <Outlet />;
-};
-
-const AppInner: React.FC<{ manager: ReturnType<typeof loginManager> }> = ({
-  manager
-}) => {
+/** Applies the theme of the user */
+const Theme: React.FC = () => {
   const user = useLoginUser();
   const isDarkMode = user && user.preferences.theme === 'mode_black';
 
@@ -104,18 +52,7 @@ const AppInner: React.FC<{ manager: ReturnType<typeof loginManager> }> = ({
     document.documentElement.style.colorScheme = isDarkMode ? 'dark' : 'light';
   }, [isDarkMode]);
 
-  return <RootApp manager={manager} />;
-};
-
-// Opts in to the behavior of v7 to silence the warnings
-const routerOptions = {
-  future: {
-    v7_relativeSplatPath: true,
-    v7_fetcherPersist: true,
-    v7_normalizeFormMethod: true,
-    v7_partialHydration: true,
-    v7_skipActionErrorRevalidation: true
-  }
+  return null;
 };
 
 // The login state is kept in the session cookie
@@ -132,99 +69,15 @@ const TheApp: React.FC<{}> = () => {
 
   if (!started) return null;
 
-  const routes: RouteObject[] = [
-    {
-      path: '/',
-      element: (
-        <LoginManagerContext.Provider value={manager}>
-          <ReduxStoreProvider store={store}>
-            <VolumeLoaderFactoryProvider>
-              <AppInner manager={manager} />
-              <DialogHost />
-            </VolumeLoaderFactoryProvider>
-          </ReduxStoreProvider>
-        </LoginManagerContext.Provider>
-      ),
-      children: [
-        { index: true, element: <LoginScreen /> },
-        { path: 'otp', element: <OneTimeLogin /> },
-        {
-          path: '',
-          element: (
-            <Application>
-              <Outlet />
-            </Application>
-          ),
-          children: [
-            { path: 'home', element: <HomePage /> },
-            { path: 'plugin-job-queue', element: <PluginJobQueueSearch /> },
-            { path: 'import-series', element: <ImportSeries /> },
-            { path: 'import-case', element: <ImportCase /> },
-            { path: 'new-case/:seriesUid', element: <CreateNewCase /> },
-            { path: 'new-job/:seriesUid', element: <CreateNewJob /> },
-            {
-              path: 'admin',
-              children: [
-                { path: 'general', element: <GeneralAdmin /> },
-                { path: 'group', element: <GroupAdmin /> },
-                { path: 'user', element: <UserAdmin /> },
-                { path: 'project', element: <ProjectAdmin /> },
-                {
-                  path: 'plugin-job-manager',
-                  element: <PluginJobManagerAdmin />
-                },
-                { path: 'plugins', element: <PluginAdmin /> },
-                { path: 'plugin-job-queue', element: <PluginJobQueueAdmin /> },
-                { index: true, element: <AdminIndex /> }
-              ]
-            },
-            {
-              path: 'browse',
-              children: [
-                {
-                  path: 'series',
-                  children: [
-                    { path: 'mylist/:myListId?', element: <MySeriesList /> },
-                    { path: 'preset/:presetName', element: <SeriesSearch /> },
-                    { index: true, element: <SeriesSearch /> }
-                  ]
-                },
-                {
-                  path: 'case',
-                  children: [
-                    { path: 'mylist/:myListId?', element: <MyCaseList /> },
-                    { path: 'preset/:presetName', element: <CaseSearch /> },
-                    { index: true, element: <CaseSearch /> }
-                  ]
-                },
-                {
-                  path: 'plugin-jobs',
-                  children: [
-                    { path: 'mylist/:myListId?', element: <MyPluginJobList /> },
-                    {
-                      path: 'preset/:presetName',
-                      element: <PluginJobSearch />
-                    },
-                    { index: true, element: <PluginJobSearch /> }
-                  ]
-                }
-              ]
-            },
-            { path: 'series/:uid', element: <SeriesDetail /> },
-            { path: 'case/:caseId', element: <CaseDetail /> },
-            { path: 'plugin-job/:jobId', element: <PluginJobDetail /> },
-            { path: 'preference', element: <Preferences /> },
-            { path: 'tokens', element: <TokenManagement /> }
-          ]
-        }
-      ]
-    }
-  ];
-
-  const router = createBrowserRouter(routes, routerOptions);
-
   return (
-    <RouterProvider router={router} future={{ v7_startTransition: true }} />
+    <LoginManagerContext.Provider value={manager}>
+      <ReduxStoreProvider store={store}>
+        <VolumeLoaderFactoryProvider>
+          <Theme />
+          <RouterProvider router={router} />
+        </VolumeLoaderFactoryProvider>
+      </ReduxStoreProvider>
+    </LoginManagerContext.Provider>
   );
 };
 

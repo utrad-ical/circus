@@ -1,7 +1,7 @@
 import Alert from '#components/Alert.tsx';
 import Button from '#components/Button.tsx';
 import React, { Fragment } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '@tanstack/react-router';
 import MessageBox from './MessageBox.tsx';
 import ErrorBoundary from '#components/ErrorBoundary.tsx';
 import MainNav from './MainNav.tsx';

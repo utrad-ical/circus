@@ -3,17 +3,14 @@ import Alert from '#components/Alert.tsx';
 import LoadingIndicator from '#components/LoadingIndicator.tsx';
 import type { FC } from 'react';
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useLoginManager } from '#utils/loginManager.ts';
-import useQuery from '#utils/useQuery.ts';
 
 /**
  * A temporary screen that tries to authenticate a onetime password.
  */
 const OneTimeLogin: FC = () => {
-  const query = useQuery();
-  const pwd = query.get('pwd');
-  const redirect = query.get('redirect');
+  const { pwd, redirect } = useSearch({ from: '/otp' });
 
   const loginManager = useLoginManager();
   const [error, setError] = useState<string>();
@@ -42,7 +39,9 @@ const OneTimeLogin: FC = () => {
         }
         return;
       }
-      navigate(redirect || '/home');
+      // Only a path in this app (not `//example.com`)
+      if (redirect && /^\/(?!\/)/.test(redirect)) navigate({ href: redirect });
+      else navigate({ to: '/home' });
     })();
   }, [loginManager, pwd, redirect, navigate]);
 

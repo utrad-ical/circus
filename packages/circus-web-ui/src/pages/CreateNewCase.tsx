@@ -9,7 +9,7 @@ import ProjectSelector from '#components/ProjectSelector.tsx';
 import type { SeriesEntry } from '#components/SeriesSelector.tsx';
 import SeriesSelector from '#components/SeriesSelector.tsx';
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from '@tanstack/react-router';
 import { api } from '#utils/api.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
 
@@ -27,7 +27,7 @@ const CreateNewCase: React.FC<{}> = props => {
   );
   const [selectedSeries, setSelectedSeries] = useState<SeriesEntry[]>([]);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
-  const seriesUid = useParams<any>().seriesUid as string;
+  const { seriesUid } = useParams({ from: '/app/new-case/$seriesUid' });
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -56,7 +56,7 @@ const CreateNewCase: React.FC<{}> = props => {
       }
     });
     if (res.caseId) {
-      navigate(`/case/${res.caseId}`);
+      navigate({ to: '/case/$caseId', params: { caseId: res.caseId } });
     }
   };
 

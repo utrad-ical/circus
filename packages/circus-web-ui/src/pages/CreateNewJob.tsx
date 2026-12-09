@@ -12,7 +12,7 @@ import PluginDisplay from '#components/PluginDisplay.tsx';
 import type { SeriesEntry } from '#components/SeriesSelector.tsx';
 import SeriesSelector from '#components/SeriesSelector.tsx';
 import React, { useEffect, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams } from '@tanstack/react-router';
 import { api } from '#utils/api.ts';
 import useLocalPreference from '#utils/useLocalPreference.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
@@ -37,7 +37,7 @@ const CreateNewJob: React.FC<{}> = props => {
   );
 
   const showMessage = useShowMessage();
-  const seriesUid = useParams<any>().seriesUid;
+  const { seriesUid } = useParams({ from: '/app/new-job/$seriesUid' });
 
   useEffect(() => {
     if (!seriesUid) return;

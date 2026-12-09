@@ -1,0 +1,224 @@
+.bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35em;
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* A chip: the button to edit it and the button to remove it */
+.chip {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background-color: var(--surface);
+  .chipButton {
+    border: none;
+    border-radius: 3px 0 0 3px;
+    background-color: transparent;
+    white-space: normal;
+    text-align: start;
+    &:hover {
+      background-color: color-mix(in oklch, var(--surface), var(--text) 8%);
+    }
+  }
+}
+
+.group {
+  border-style: dashed;
+  background-color: color-mix(in oklch, var(--theme) 8%, var(--bg));
+}
+
+.remove {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.3em;
+  border: none;
+  border-left: 1px solid var(--border);
+  border-radius: 0 3px 3px 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  &:hover {
+    color: var(--text);
+    background-color: color-mix(in oklch, var(--surface), var(--text) 8%);
+  }
+}
+
+.field {
+  font-weight: bold;
+}
+
+.op {
+  color: var(--muted);
+}
+
+.value {
+  font-family: inherit;
+}
+
+.notMark {
+  padding: 0 0.3em;
+  border-radius: 2px;
+  background-color: oklch(0.5 0.15 300);
+  color: white;
+  font-size: 0.8em;
+  font-weight: bold;
+}
+
+.groupMember {
+  padding: 0 0.3em;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background-color: var(--bg);
+}
+
+/* Text editing */
+.textRow {
+  display: flex;
+  gap: 0.35em;
+}
+
+.textInput,
+.preview {
+  font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;
+  font-variant-ligatures: none;
+}
+
+/* Popovers */
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+  min-width: 20em;
+  max-width: 32em;
+  padding: 0.6em;
+}
+
+.editorTitle {
+  font-weight: bold;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+}
+
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25em;
+}
+
+.dateInput {
+  display: inline-flex;
+  gap: 0.2em;
+}
+
+.not {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  font-weight: normal;
+  cursor: pointer;
+}
+
+.preview {
+  padding: 0.2em 0.4em;
+  color: var(--text);
+  border-radius: 2px;
+  background-color: var(--surface);
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+
+.error {
+  color: var(--danger);
+  font-size: 0.9em;
+}
+
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.35em;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.fieldPicker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4em;
+  min-width: 16em;
+  padding: 0.6em;
+}
+
+.fieldList {
+  max-height: 20em;
+  overflow-y: auto;
+  h4 {
+    margin: 0.4em 0 0.1em;
+    color: var(--muted);
+    font-size: 0.8em;
+    font-weight: normal;
+    text-transform: uppercase;
+  }
+  button {
+    display: flex;
+    justify-content: space-between;
+    gap: 1em;
+    width: 100%;
+    padding: 0.2em 0.4em;
+    border: none;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+    &:hover,
+    &:focus-visible {
+      background-color: color-mix(in oklch, var(--theme) 15%, var(--bg));
+    }
+    code {
+      background: none;
+      color: var(--muted);
+      font-size: 0.85em;
+    }
+  }
+}
+
+.groupItems {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.2em;
+  }
+}
+
+.groupItem {
+  flex: 1;
+  padding: 0.2em 0.4em;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background-color: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}

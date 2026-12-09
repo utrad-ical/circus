@@ -48,10 +48,10 @@ interface SearchParams {
    */
   filter: object;
   /**
-   * Represents a state of a search condition panel,
-   * from which `filter` is constructed.
+   * The search condition as text, from which `filter` is made.
+   * Only for the searches with a condition bar.
    */
-  condition: object;
+  query?: string;
   sort: string; // of JSON
   page: number;
   limit: number;
@@ -260,7 +260,7 @@ export const updateSearch = (
 
 export const savePreset = (
   searchName: PresetSearchName,
-  condition: object
+  query: string
 ): AppThunk => {
   return async (dispatch, getState) => {
     const state = getState();
@@ -278,7 +278,7 @@ export const savePreset = (
 
     dispatch(setBusy({ searchName, isFetching: true }));
     const newPresets = [
-      { name: presetName, condition: JSON.stringify(condition) },
+      { name: presetName, query },
       ...(presets ?? []).filter(preset => preset.name !== presetName)
     ];
     await api<unknown, UserPreferences>('preferences', {

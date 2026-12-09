@@ -169,7 +169,6 @@ const SeriesSelector: React.FC<{
       newSearch('relevantSeries', {
         resource: { endPoint: 'series', primaryKey: 'seriesUid' },
         filter,
-        condition: {},
         sort: '{"seriesDate":-1}'
       })
     );

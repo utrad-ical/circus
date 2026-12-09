@@ -11,7 +11,6 @@ import LabelColorsEditor from '#components/LabelColorsEditor.tsx';
 import { labeledSlider } from '#components/LabeledSlider.tsx';
 import React, { useState } from 'react';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { namedSearchPresets } from '#utils/searchPresets.ts';
 import { useUserPreferences } from '#utils/useLoginUser.ts';
 import useShowMessage from '#utils/useShowMessage.ts';
 import type { UserPreferences } from '@utrad-ical/circus-api-schema';
@@ -34,10 +33,10 @@ const PresetDeleteEditor: et.Editor<
 
   return (
     <ul className={u.plainList}>
-      {namedSearchPresets(value).map(preset => {
+      {value.map(preset => {
         return (
           <li key={preset.name}>
-            {preset.name}{' '}
+            {preset.name} <code className={u.muted}>{preset.query}</code>{' '}
             <Button
               size="xsmall"
               variant="primary"

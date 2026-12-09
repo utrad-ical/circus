@@ -229,6 +229,22 @@ const adminListPage = <TPath extends string>(
     component
   });
 
+/** The search condition of a search page, as text */
+export interface QuerySearch {
+  q?: string;
+}
+
+/** A search page with a search condition bar */
+const searchPage = <TPath extends string>(path: TPath, component: FC) =>
+  createRoute({
+    getParentRoute: () => appRoute,
+    path,
+    validateSearch: (search: Record<string, unknown>): QuerySearch => ({
+      q: optionalString(search.q)
+    }),
+    component
+  });
+
 const caseDetailRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'case/$caseId',
@@ -297,14 +313,14 @@ const routeTree = rootRoute.addChildren([
     ]),
     adminListPage('admin/plugins', PluginAdmin, 'admin/plugins'),
     page('admin/plugin-job-queue', PluginJobQueueAdmin),
-    page('browse/series', SeriesSearch),
-    page('browse/series/preset/$presetName', SeriesSearch),
+    searchPage('browse/series', SeriesSearch),
+    searchPage('browse/series/preset/$presetName', SeriesSearch),
     page('browse/series/mylist/{-$myListId}', MySeriesList),
-    page('browse/case', CaseSearch),
-    page('browse/case/preset/$presetName', CaseSearch),
+    searchPage('browse/case', CaseSearch),
+    searchPage('browse/case/preset/$presetName', CaseSearch),
     page('browse/case/mylist/{-$myListId}', MyCaseList),
-    page('browse/plugin-jobs', PluginJobSearch),
-    page('browse/plugin-jobs/preset/$presetName', PluginJobSearch),
+    searchPage('browse/plugin-jobs', PluginJobSearch),
+    searchPage('browse/plugin-jobs/preset/$presetName', PluginJobSearch),
     page('browse/plugin-jobs/mylist/{-$myListId}', MyPluginJobList),
     seriesDetailRoute,
     caseDetailRoute,

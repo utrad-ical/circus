@@ -53,7 +53,6 @@ const PluginJobQueueSearch: React.FC<{}> = props => {
     dispatch(
       newSearch('pluingJobQueue', {
         resource: { endPoint: 'plugin-job-queue', primaryKey: 'jobId' },
-        condition: {},
         filter: {},
         sort: '{"jobId":-1}'
       })

@@ -5,41 +5,33 @@ import Panel, {
   PanelFooter
 } from '#components/Panel.tsx';
 import Button from '#components/Button.tsx';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState } from 'react';
+import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { api } from '#utils/api.ts';
 import AdminContainer from './AdminContainer.tsx';
 import LoadingIndicator from '#components/LoadingIndicator.tsx';
+import { pluginJobManagerQuery } from '../../queries.ts';
 
 const PluginJobManagerAdmin: React.FC<{}> = props => {
-  const [busy, setBusy] = useState(true);
-  const [status, setStatus] = useState<any>(null);
-
-  const refresh = useCallback(async (isMounted: boolean) => {
-    setBusy(true);
-    const result = await api<PluginJobManager>('admin/plugin-job-manager');
-    if (!isMounted) return;
-    setBusy(false);
-    setStatus(result.status);
-  }, []);
-
-  useEffect(() => {
-    let isMounted = true;
-    refresh(isMounted);
-    return () => {
-      isMounted = false;
-    };
-  }, [refresh]);
+  const queryClient = useQueryClient();
+  const {
+    data: { status },
+    isFetching
+  } = useSuspenseQuery(pluginJobManagerQuery());
+  const [switching, setSwitching] = useState(false);
+  const busy = switching || isFetching;
+  const refresh = () => queryClient.invalidateQueries(pluginJobManagerQuery());
 
   const postSwitch = async (mode: PluginJobManager['status']) => {
-    setBusy(true);
+    setSwitching(true);
     try {
       await api<unknown, PluginJobManager>('admin/plugin-job-manager/switch', {
         method: 'put',
         data: { status: mode }
       });
-      await refresh(true);
-    } catch (e) {
-      setBusy(false);
+      await refresh();
+    } finally {
+      setSwitching(false);
     }
   };
 
@@ -75,7 +67,7 @@ const PluginJobManagerAdmin: React.FC<{}> = props => {
             icon="material-autorenew"
             size="large"
             variant="link"
-            onClick={() => refresh(true)}
+            onClick={refresh}
           >
             Refresh Status
           </Button>

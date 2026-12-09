@@ -11,11 +11,13 @@ import PropertyEditor from '#components/PropertyEditor.tsx';
 import type { DataGridColumnDefinition } from '#components/DataGrid.tsx';
 import DataGrid from '#components/DataGrid.tsx';
 import Icon from '#components/Icon.tsx';
-import SearchResultsView from '#components/SearchResultsView.tsx';
+import ResultsView, { defaultLimit } from '#components/ResultsView.tsx';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useAppDispatch } from '#store/index.ts';
+import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import type { SearchItem, SearchResource } from '#store/searches.ts';
-import { newSearch } from '#store/searches.ts';
+import { adminPageQuery } from '../../queries.ts';
+import type { PageSearch } from '../../router.tsx';
 import styles from './EditorPage.module.css';
 import { api } from '#utils/api.ts';
 import { useLoginManager } from '#utils/loginManager.ts';
@@ -23,11 +25,8 @@ import AdminContainer from './AdminContainer.tsx';
 
 type Subtitle = { icon?: string; title: string };
 
-const emptyFilter = {};
-
 const EditorPage = <Item extends SearchItem>(props: {
   listColumns: DataGridColumnDefinition<Item>[];
-  searchName: string;
   resource: SearchResource & { primaryKey: keyof Item & string };
   title: string;
   subtitles?: Subtitle[];
@@ -35,7 +34,6 @@ const EditorPage = <Item extends SearchItem>(props: {
   icon: string;
   makeEmptyItem: () => object;
   editorProperties: PropertyEditorProperties<any>;
-  filter?: object;
   enableNewItem?: boolean;
 }) => {
   const [editing, setEditing] = useState<
@@ -48,11 +46,11 @@ const EditorPage = <Item extends SearchItem>(props: {
     undefined
   );
   const loginManager = useLoginManager();
-  const dispatch = useAppDispatch();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
 
   const {
     listColumns,
-    searchName,
     resource,
     title,
     subtitles,
@@ -60,20 +58,18 @@ const EditorPage = <Item extends SearchItem>(props: {
     icon,
     makeEmptyItem,
     editorProperties,
-    filter = emptyFilter,
     enableNewItem = true
   } = props;
 
-  const loadItems = useCallback(async () => {
-    dispatch(
-      newSearch(searchName, {
-        filter,
-        condition: {},
-        sort: '{}',
-        resource
-      })
-    );
-  }, [dispatch, resource, searchName, filter]);
+  // The page is in the URL and loaded by the route
+  const search: PageSearch = useSearch({ strict: false });
+  const page = search.page ?? 1;
+  const limit = search.limit ?? defaultLimit;
+  const { data, isFetching } = useSuspenseQuery(
+    adminPageQuery<Item>(resource.endPoint, { page, limit })
+  );
+  const changePage = (newSearch: PageSearch) =>
+    navigate({ to: '.', search: prev => ({ ...prev, ...newSearch }) });
 
   const target = editing && !editing.isNew ? editing.item : null;
   const targetId = target ? String(target[resource.primaryKey]) : null;
@@ -97,10 +93,6 @@ const EditorPage = <Item extends SearchItem>(props: {
     );
   }, [listColumns, handleEditStart, resource.primaryKey]);
 
-  useEffect(() => {
-    loadItems();
-  }, [loadItems]);
-
   const commitItem = async (item: Record<string, unknown>) => {
     const url =
       targetId === null
@@ -120,7 +112,8 @@ const EditorPage = <Item extends SearchItem>(props: {
     try {
       await api(url, args);
       setEditing(null);
-      await loadItems();
+      // Also refreshes the lists for choosing from
+      await queryClient.invalidateQueries({ queryKey: [resource.endPoint] });
       loginManager.refreshUserInfo(true); // Full user data refresh
     } catch (err: any) {
       setErrorMessage(err.response?.data?.error || err.message);
@@ -140,8 +133,19 @@ const EditorPage = <Item extends SearchItem>(props: {
 
   return (
     <AdminContainer title={title} icon={icon} className="admin-editor">
-      <SearchResultsView
-        name={searchName}
+      <ResultsView
+        items={data.items as Item[]}
+        totalItems={data.totalItems}
+        page={page}
+        limit={limit}
+        onPageChange={page => changePage({ page: page > 1 ? page : undefined })}
+        onLimitChange={limit =>
+          changePage({
+            page: undefined,
+            limit: limit !== defaultLimit ? limit : undefined
+          })
+        }
+        busy={isFetching}
         dataView={grid}
         active={target ?? undefined}
       />
@@ -197,7 +201,9 @@ const pickProperties = (
  * Issues not tied to a property (e.g., an unknown property)
  * are omitted; they are shown via the error message.
  */
-const complaintsFromIssues = (issues: unknown): { [key: string]: string } => {
+export const complaintsFromIssues = (
+  issues: unknown
+): { [key: string]: string } => {
   const result: { [key: string]: string } = {};
   if (!Array.isArray(issues)) return result;
   for (const issue of issues) {

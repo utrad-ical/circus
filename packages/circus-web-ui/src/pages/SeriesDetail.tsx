@@ -1,36 +1,26 @@
-import { ApiHttpError } from '#utils/apiHttpError.ts';
-import type { Series } from '@utrad-ical/circus-api-schema';
 import classnames from 'classnames';
 import table from '#components/table.module.css';
 import Alert from '#components/Alert.tsx';
 import Panel, { PanelHeader, PanelBody } from '#components/Panel.tsx';
 import Button from '#components/Button.tsx';
 import Icon from '#components/Icon.tsx';
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { api } from '#utils/api.ts';
-import LoadingIndicator from '#components/LoadingIndicator.tsx';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useSuspenseQuery } from '@tanstack/react-query';
 import ImageViewer from '#components/ImageViewer.tsx';
 import * as rs from '@utrad-ical/circus-rs';
 import { toolFactory } from '@utrad-ical/circus-rs';
-import useLoadData from '#utils/useLoadData.ts';
 import styles from './SeriesDetail.module.css';
 import { Link, useParams } from '@tanstack/react-router';
 import type { SeriesEntryWithHints } from '@utrad-ical/circus-ui-kit';
 import { useVolumeLoaders } from '@utrad-ical/circus-ui-kit';
+import { seriesQuery } from '../queries.ts';
 
 const SeriesDetail: React.FC<{}> = props => {
   const { uid: seriesUid } = useParams({ from: '/app/series/$uid' });
   const [composition, setComposition] = useState<rs.Composition | null>(null);
   const pagerTool = useMemo(() => toolFactory('pager'), []);
 
-  const load = useCallback(
-    async (signal: AbortSignal) => {
-      const resource = `series/${seriesUid}`;
-      return await api<Series>(resource, { handleErrors: true }, signal);
-    },
-    [seriesUid]
-  );
-  const [seriesData] = useLoadData(load);
+  const { data: seriesData } = useSuspenseQuery(seriesQuery(seriesUid));
 
   const [seriesEntries, setSeriesEntries] = useState<SeriesEntryWithHints[]>(
     []
@@ -39,9 +29,8 @@ const SeriesDetail: React.FC<{}> = props => {
   const [volumeError, setVolumeError] = useState<string>();
 
   useEffect(() => {
-    const { seriesUid, images } =
-      seriesData instanceof Error ? {} : (seriesData ?? {});
-    if (seriesUid && images) {
+    const { seriesUid, images } = seriesData;
+    if (images) {
       const [start, end] = images.split('-').map((i: string) => Number(i)) as [
         number,
         number
@@ -90,23 +79,6 @@ const SeriesDetail: React.FC<{}> = props => {
       if (composition) composition.dispose();
     };
   }, [volumeLoader]);
-
-  if (!seriesData) return <LoadingIndicator />;
-
-  if (seriesData instanceof Error) {
-    const message =
-      seriesData instanceof ApiHttpError && seriesData.response.status === 403
-        ? `You do not have access to series ${seriesUid}.`
-        : seriesData.message;
-    return (
-      <div>
-        <h1>
-          <Icon icon="circus-series" /> Series Detail
-        </h1>
-        <Alert variant="danger">{message}</Alert>
-      </div>
-    );
-  }
 
   const keys = [
     'modality',

@@ -1,6 +1,7 @@
 import u from '#components/utilities.module.css';
 import Button from '#components/Button.tsx';
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useMemo } from 'react';
+import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { api } from '#utils/api.ts';
 import useShowMessage from '#utils/useShowMessage.ts';
 import AdminContainer from './AdminContainer.tsx';
@@ -8,37 +9,24 @@ import type { PropertyEditorProperties } from '#components/PropertyEditor.tsx';
 import PropertyEditor from '#components/PropertyEditor.tsx';
 import * as et from '#components/editorTypes.tsx';
 import Select from '#components/Select.tsx';
+import { complaintsFromIssues } from './EditorPage.tsx';
+import { type ServerParams, serverParamsQuery } from '../../queries.ts';
 
-interface Settings {
-  domains: string[];
-  defaultDomain: string;
-}
+type Settings = ServerParams;
 
 const arrayOfStringsEditor = et.arrayOf(et.text(), '');
 
 const GeneralAdmin: React.FC<{}> = props => {
-  const [settings, setSettings] = useState<Settings>({
-    domains: [],
-    defaultDomain: ''
-  });
+  const queryClient = useQueryClient();
+  const { data: savedSettings } = useSuspenseQuery(serverParamsQuery());
+  const [settings, setSettings] = useState<Settings>(savedSettings);
   const [complaints, setComplaints] = useState({});
   const showMessage = useShowMessage();
 
-  const loadSettings = useCallback(async (isMounted: boolean) => {
-    const data = (await api('admin/server-params')) as Settings;
-    if (!isMounted) return;
-    setSettings(data);
+  const loadSettings = async () => {
+    setSettings(await queryClient.fetchQuery(serverParamsQuery()));
     setComplaints({});
-  }, []);
-
-  useEffect(() => {
-    let isMounted = true;
-    loadSettings(isMounted);
-
-    return () => {
-      isMounted = false;
-    };
-  }, [loadSettings]);
+  };
 
   const handlePropertyChange = (value: Settings) => {
     if (value.domains.indexOf(value.defaultDomain) === -1) {
@@ -68,9 +56,9 @@ const GeneralAdmin: React.FC<{}> = props => {
         tag: 'general-admin',
         short: true
       });
-      loadSettings(true);
+      await loadSettings();
     } catch (err: any) {
-      setComplaints(err.data.errors);
+      setComplaints(complaintsFromIssues(err.response?.data?.issues));
     }
   };
 
@@ -93,8 +81,6 @@ const GeneralAdmin: React.FC<{}> = props => {
     [settings.domains]
   );
 
-  if (settings === null) return null;
-
   return (
     <AdminContainer
       title="General Server Configuration"
@@ -110,7 +96,7 @@ const GeneralAdmin: React.FC<{}> = props => {
         <Button variant="primary" onClick={handleSaveClick}>
           Save
         </Button>
-        <Button variant="link" onClick={() => loadSettings(true)}>
+        <Button variant="link" onClick={loadSettings}>
           Cancel
         </Button>
       </p>

@@ -1,14 +1,11 @@
 import classnames from 'classnames';
 import u from '#components/utilities.module.css';
-import Alert from '#components/Alert.tsx';
 import Button from '#components/Button.tsx';
-import LoadingIndicator from '#components/LoadingIndicator.tsx';
 import type {
   CsResultsContextType,
   FeedbackReport
 } from '@utrad-ical/circus-ui-kit';
 import type {
-  Plugin,
   PluginJob,
   PluginJobFeedbackCreate,
   PluginJobSearchItem,
@@ -27,12 +24,23 @@ import PluginDisplay from '#components/PluginDisplay.tsx';
 import SearchResultsView from '#components/SearchResultsView.tsx';
 import UserDisplay from '#components/UserDisplay.tsx';
 import Dialog from '#components/Dialog.tsx';
-import React, { Fragment, useCallback, useMemo, useState } from 'react';
+import React, {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState
+} from 'react';
+import {
+  useQueryClient,
+  useSuspenseQueries,
+  useSuspenseQuery
+} from '@tanstack/react-query';
 import { useAppDispatch } from '#store/index.ts';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { newSearch } from '#store/searches.ts';
 import { api } from '#utils/api.ts';
-import useLoadData from '#utils/useLoadData.ts';
+import { pluginJobQuery, pluginQuery, seriesQuery } from '../../queries.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
 import {
   FeedbackRenderer,
@@ -125,6 +133,8 @@ const RelevantJobs: React.FC<{
   );
 };
 
+const dataOf = <T,>(results: { data: T }[]) => results.map(r => r.data);
+
 const PluginJobDetail: React.FC<{}> = props => {
   const { jobId } = useParams({ from: '/app/plugin-job/$jobId' });
   const initialMode =
@@ -144,75 +154,69 @@ const PluginJobDetail: React.FC<{}> = props => {
     [user]
   );
   const dispatchForJobSearch = useAppDispatch();
+  const queryClient = useQueryClient();
 
-  const loadJob = useCallback(
-    async (signal: AbortSignal) => {
-      setBusy(true);
-      try {
-        const job = await api<PluginJob>(`plugin-jobs/${jobId}`, {}, signal);
-        const pluginData = await api<Plugin>(
-          `plugins/${job.pluginId}`,
-          {},
-          signal
-        );
-        const seriesData: Record<string, Series> = {};
-        const viewPersonalInfoFlag = memoizedAccessiblePlugins
-          .filter(p => p.roles.includes('viewPersonalInfo'))
-          .some(p => p.pluginId === job.pluginId);
-        for (const s of job.series) {
-          const seriesUid = s.seriesUid;
-          if (seriesUid in seriesData) continue;
-          seriesData[seriesUid] = await api<Series>(
-            `series/${seriesUid}`,
-            {},
-            signal
-          );
-          if (!viewPersonalInfoFlag) {
-            delete seriesData[seriesUid].patientInfo;
-          }
-        }
-        dispatch(
-          actions.reset({
-            feedbacks: job.feedbacks,
-            myUserEmail: user.userEmail,
-            preferMode: ['consensual', 'personal'].includes(initialMode)
-              ? (initialMode as 'personal' | 'consensual')
-              : null
-          })
-        );
-
-        const primarySeries = seriesData[job.series[0].seriesUid];
-        if (primarySeries?.patientInfo) {
-          const filter = {
-            'patientInfo.patientId': primarySeries.patientInfo.patientId
-          };
-
-          dispatchForJobSearch(
-            newSearch('relevantJobs', {
-              resource: { endPoint: 'plugin-jobs', primaryKey: 'jobId' },
-              filter,
-              condition: {},
-              sort: '{"createdAt":-1}'
-            })
-          );
-        }
-
-        return { job, pluginData, seriesData };
-      } finally {
-        if (!signal.aborted) setBusy(false);
-      }
-    },
-    [
-      initialMode,
-      dispatch,
-      jobId,
-      user.userEmail,
-      memoizedAccessiblePlugins,
-      dispatchForJobSearch
-    ]
+  // Loaded by the route; reloaded only after the feedback changes,
+  // so that the feedback being entered is not reset
+  const { data: job } = useSuspenseQuery({
+    ...pluginJobQuery(jobId),
+    refetchOnMount: false
+  });
+  const { data: pluginData } = useSuspenseQuery(pluginQuery(job.pluginId));
+  const seriesUids = useMemo(
+    () => Array.from(new Set(job.series.map(s => s.seriesUid))),
+    [job]
   );
+  const seriesList = useSuspenseQueries({
+    queries: seriesUids.map(uid => seriesQuery(uid)),
+    combine: dataOf
+  });
+  const viewPersonalInfoFlag = memoizedAccessiblePlugins
+    .filter(p => p.roles.includes('viewPersonalInfo'))
+    .some(p => p.pluginId === job.pluginId);
+  const seriesData = useMemo(
+    () =>
+      Object.fromEntries(
+        seriesList.map(series => {
+          if (viewPersonalInfoFlag) return [series.seriesUid, series];
+          const { patientInfo, ...rest } = series;
+          return [series.seriesUid, rest];
+        })
+      ) as Record<string, Series>,
+    [seriesList, viewPersonalInfoFlag]
+  );
+  const primaryPatientId =
+    seriesData[job.series[0].seriesUid]?.patientInfo?.patientId;
 
-  const [jobData, , reloadJob] = useLoadData(loadJob);
+  // The job whose feedback is in `feedbackState`
+  const [feedbackJobId, setFeedbackJobId] = useState<string>();
+  // Recreates the display, which keeps the feedback being entered
+  const [resetCount, setResetCount] = useState(0);
+  useEffect(() => {
+    dispatch(
+      actions.reset({
+        feedbacks: job.feedbacks,
+        myUserEmail: user.userEmail,
+        preferMode: ['consensual', 'personal'].includes(initialMode)
+          ? (initialMode as 'personal' | 'consensual')
+          : null
+      })
+    );
+    setFeedbackJobId(job.jobId);
+    setResetCount(c => c + 1);
+  }, [dispatch, job, user.userEmail, initialMode]);
+
+  useEffect(() => {
+    if (!primaryPatientId) return;
+    dispatchForJobSearch(
+      newSearch('relevantJobs', {
+        resource: { endPoint: 'plugin-jobs', primaryKey: 'jobId' },
+        filter: { 'patientInfo.patientId': primaryPatientId },
+        condition: {},
+        sort: '{"createdAt":-1}'
+      })
+    );
+  }, [dispatchForJobSearch, primaryPatientId]);
 
   const handleMenuSelect = useCallback(async (selected: string) => {
     switch (selected) {
@@ -240,10 +244,7 @@ const PluginJobDetail: React.FC<{}> = props => {
     [dispatch]
   );
 
-  const resultsContext = useMemo<CsResultsContextType | undefined>(() => {
-    if (!jobData || jobData instanceof Error) return undefined;
-    const { job, pluginData } = jobData;
-
+  const resultsContext = useMemo<CsResultsContextType>(() => {
     const loadAttachment = (path: string, signal?: AbortSignal) => {
       // Authenticated with the session cookie
       const url = `/api/plugin-jobs/${job.jobId}/attachment/${path}`;
@@ -278,11 +279,12 @@ const PluginJobDetail: React.FC<{}> = props => {
       plugin: pluginData as CsResultsContextType['plugin'],
       eventLogger: insertLog,
       loadAttachment,
-      loadDisplay: loadDisplay(jobData.pluginData.pluginId),
+      loadDisplay: loadDisplay(pluginData.pluginId),
       UserDisplay
     };
   }, [
-    jobData,
+    job,
+    pluginData,
     feedbackState.isConsensual,
     feedbackState.editable,
     insertLog,
@@ -305,19 +307,9 @@ const PluginJobDetail: React.FC<{}> = props => {
     [dispatch]
   );
 
-  if (!jobData) {
-    return <LoadingIndicator />;
-  }
+  // Wait until the feedback of this job is set
+  if (feedbackJobId !== job.jobId) return null;
 
-  if (jobData instanceof Error) {
-    return <Alert variant="danger">{jobData.message}</Alert>;
-  }
-
-  if (!jobId) {
-    return <Alert variant="danger">No job ID specified.</Alert>;
-  }
-
-  const { job, seriesData } = jobData;
   const primarySeriesUid = job.series[0].seriesUid;
 
   const handleChangeFeedbackMode = (isConsensual: boolean) => {
@@ -342,7 +334,7 @@ const PluginJobDetail: React.FC<{}> = props => {
           }
         }
       );
-      reloadJob();
+      await queryClient.invalidateQueries(pluginJobQuery(jobId));
     } finally {
       setBusy(false);
     }
@@ -389,11 +381,11 @@ const PluginJobDetail: React.FC<{}> = props => {
           <PluginDisplay pluginId={job.pluginId} size="xl" />
           <Menu onMenuSelect={handleMenuSelect} />
         </div>
-        <CsResultsContext.Provider value={resultsContext!}>
+        <CsResultsContext.Provider value={resultsContext}>
           <MainDisplay
-            key={feedbackState.isConsensual ? 'consensual' : 'personal'}
+            key={`${feedbackState.isConsensual ? 'consensual' : 'personal'}-${resetCount}`}
             initialFeedbackValue={feedbackState.currentData}
-            options={resultsContext!.plugin.displayStrategy}
+            options={resultsContext.plugin.displayStrategy}
             personalOpinions={
               feedbackState.isConsensual
                 ? feedbackState.feedbacks.filter(fb => !fb.isConsensual)
@@ -444,7 +436,7 @@ const PluginJobDetail: React.FC<{}> = props => {
             Register {modeText} feedback
           </Button>
         </div>
-        <CsResultsContext.Provider value={resultsContext!}>
+        <CsResultsContext.Provider value={resultsContext}>
           <Dialog
             size="large"
             open={showInvestigateModal}

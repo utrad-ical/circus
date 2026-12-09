@@ -9,17 +9,13 @@ import { combineReducers, configureStore } from '@reduxjs/toolkit';
 import { useDispatch, useSelector } from 'react-redux';
 import loginUser from './loginUser.ts';
 import messages from './messages.ts';
-import plugins from './plugins.ts';
 import searches from './searches.ts';
-import users from './users.ts';
 import { setStore } from './storeAccess.ts';
 
 const reducer = combineReducers({
   searches,
   loginUser,
-  messages,
-  plugins,
-  users
+  messages
 });
 
 export const store = configureStore({

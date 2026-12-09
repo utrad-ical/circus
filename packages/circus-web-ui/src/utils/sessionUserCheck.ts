@@ -23,14 +23,30 @@ export const isSessionUserChangedError = (err: unknown) =>
   err.response.status === 409 &&
   !!err.response.headers.get(sessionUserChangedHeaderName);
 
+let sessionUserChanged = false;
+
+/**
+ * Whether this tab has noticed the change of the user.
+ * Pages are not opened after that, as the cached data are of the old user.
+ */
+export const hasSessionUserChanged = () => sessionUserChanged;
+
+/** Called when this tab logs in */
+export const resetSessionUserChanged = () => {
+  sessionUserChanged = false;
+};
+
+export const sessionUserChangedMessage =
+  'The login user of this browser has changed in another tab or window. ' +
+  'Please reload this page.';
+
 export const showSessionUserChangedMessage = () => {
+  sessionUserChanged = true;
   getStore().dispatch(
-    showMessage(
-      'The login user of this browser has changed in another tab or window. ' +
-        'Please reload this page.',
-      'danger',
-      { tag: 'sessionUserChanged', dismissOnPageChange: false }
-    )
+    showMessage(sessionUserChangedMessage, 'danger', {
+      tag: 'sessionUserChanged',
+      dismissOnPageChange: false
+    })
   );
 };
 

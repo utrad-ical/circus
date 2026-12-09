@@ -1,8 +1,11 @@
 import React, { StrictMode, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import useLoginUser from '#utils/useLoginUser.ts';
+import { queryClient } from './queryClient.ts';
 import { router } from './router.tsx';
+import { appLoginManager as manager } from './session.ts';
 
 import { Provider as ReduxStoreProvider } from 'react-redux';
 import { store, useAppSelector } from './store/index.ts';
@@ -12,7 +15,7 @@ import {
   createVolumeLoaderManager,
   VolumeLoaderFactoryContext
 } from '@utrad-ical/circus-ui-kit';
-import loginManager, { LoginManagerContext } from '#utils/loginManager.ts';
+import { LoginManagerContext } from '#utils/loginManager.ts';
 import './styles/foundation.css';
 
 const VolumeLoaderFactoryProvider: React.FC<{
@@ -55,9 +58,6 @@ const Theme: React.FC = () => {
   return null;
 };
 
-// The login state is kept in the session cookie
-const manager = loginManager('/', store.dispatch);
-
 const TheApp: React.FC<{}> = () => {
   const [started, setStarted] = useState(false);
 
@@ -72,10 +72,12 @@ const TheApp: React.FC<{}> = () => {
   return (
     <LoginManagerContext.Provider value={manager}>
       <ReduxStoreProvider store={store}>
-        <VolumeLoaderFactoryProvider>
-          <Theme />
-          <RouterProvider router={router} />
-        </VolumeLoaderFactoryProvider>
+        <QueryClientProvider client={queryClient}>
+          <VolumeLoaderFactoryProvider>
+            <Theme />
+            <RouterProvider router={router} />
+          </VolumeLoaderFactoryProvider>
+        </QueryClientProvider>
       </ReduxStoreProvider>
     </LoginManagerContext.Provider>
   );

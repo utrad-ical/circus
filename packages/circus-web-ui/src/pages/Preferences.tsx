@@ -9,13 +9,14 @@ import PropertyEditor from '#components/PropertyEditor.tsx';
 import Icon from '#components/Icon.tsx';
 import LabelColorsEditor from '#components/LabelColorsEditor.tsx';
 import { labeledSlider } from '#components/LabeledSlider.tsx';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { namedSearchPresets } from '#utils/searchPresets.ts';
-import { api } from '#utils/api.ts';
 import { useUserPreferences } from '#utils/useLoginUser.ts';
 import useShowMessage from '#utils/useShowMessage.ts';
 import type { UserPreferences } from '@utrad-ical/circus-api-schema';
 import ScrollbarEditor from './ScrollBarsEditor.tsx';
+import { preferencesQuery } from '../queries.ts';
 
 const PresetDeleteEditor: et.Editor<
   UserPreferences['caseSearchPresets']
@@ -237,29 +238,19 @@ const circusDBProperties: PropertyEditorProperties<UserPreferences> = [
 
 const Preferences: React.FC<{}> = props => {
   const showMessage = useShowMessage();
-  const [preferences, updatePreferences] = useUserPreferences();
-  const [settings, setSettings] = useState<UserPreferences | null>(preferences);
-  const loadSettings = useCallback(async (isMounted: boolean) => {
-    const settings = await api<UserPreferences>('preferences');
-    if (!isMounted) return;
-    setSettings(settings);
-  }, []);
+  const [, updatePreferences] = useUserPreferences();
+  const queryClient = useQueryClient();
+  const { data: savedSettings } = useSuspenseQuery(preferencesQuery());
+  const [settings, setSettings] = useState<UserPreferences>(savedSettings);
 
-  useEffect(() => {
-    let isMounted = true;
-    loadSettings(isMounted);
-    return () => {
-      isMounted = false;
-    };
-  }, [loadSettings]);
+  const loadSettings = async () =>
+    setSettings(await queryClient.fetchQuery(preferencesQuery()));
 
   const saveClick = async () => {
-    await updatePreferences(settings!);
+    await updatePreferences(settings);
     showMessage('Your preference was saved.', 'success', { short: true });
-    loadSettings(true);
+    await loadSettings();
   };
-
-  if (settings === null) return <div />;
 
   return (
     <div>
@@ -306,7 +297,7 @@ const Preferences: React.FC<{}> = props => {
         <Button variant="primary" onClick={saveClick}>
           Save
         </Button>
-        <Button variant="link" onClick={() => loadSettings(true)}>
+        <Button variant="link" onClick={loadSettings}>
           Reset
         </Button>
       </p>

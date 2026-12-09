@@ -80,7 +80,6 @@ const PluginAdmin: FC<{}> = props => {
     <EditorPage
       title="CAD Plug-ins"
       icon="circus-app"
-      searchName="admin-plugins-cad"
       resource={{ endPoint: 'admin/plugins', primaryKey: 'pluginId' }}
       editorProperties={editorProperties}
       listColumns={listColumns}

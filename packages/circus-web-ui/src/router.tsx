@@ -1,13 +1,20 @@
 import type { FC } from 'react';
 import React, { useEffect } from 'react';
+import type {
+  EnsureQueryDataOptions,
+  QueryClient
+} from '@tanstack/react-query';
 import {
-  createRootRoute,
+  createRootRouteWithContext,
   createRoute,
   createRouter,
   Outlet,
-  useLocation
+  useLocation,
+  useRouterState
 } from '@tanstack/react-router';
 import { DialogHost } from '#components/dialogs.tsx';
+import LoadingBar from '#components/LoadingBar.tsx';
+import LoadingIndicator from '#components/LoadingIndicator.tsx';
 import AdminIndex from '#pages/admin/AdminIndex.tsx';
 import GeneralAdmin from '#pages/admin/GeneralAdmin.tsx';
 import GroupAdmin from '#pages/admin/GroupAdmin.tsx';
@@ -30,6 +37,11 @@ import MySeriesList from '#pages/mylist/MySeriesList.tsx';
 import NotFound from '#pages/NotFound.tsx';
 import OneTimeLogin from '#pages/OneTimeLogin.tsx';
 import PluginJobDetail from '#pages/plugin-job-detail/PluginJobDetail.tsx';
+import RouteError, {
+  NotLoggedInError,
+  SessionUserChangedError
+} from '#pages/RouteError.tsx';
+import { hasSessionUserChanged } from '#utils/sessionUserCheck.ts';
 import Preferences from '#pages/Preferences.tsx';
 import CaseSearch from '#pages/search/CaseSearch.tsx';
 import PluginJobQueueSearch from '#pages/search/PluginJobQueueSearch.tsx';
@@ -39,36 +51,79 @@ import SeriesDetail from '#pages/SeriesDetail.tsx';
 import TokenManagement from '#pages/TokenManagement.tsx';
 import { dismissMessageOnPageChange } from '#store/messages.ts';
 import { store } from '#store/index.ts';
-import { useLoginManager } from '#utils/loginManager.ts';
+import { queryClient } from './queryClient.ts';
+import { defaultLimit, isValidLimit } from '#components/ResultsView.tsx';
+import {
+  adminPageQuery,
+  allGroupsQuery,
+  allPluginsQuery,
+  allProjectsQuery,
+  caseQuery,
+  domainsQuery,
+  globalPrivilegesQuery,
+  pluginJobManagerQuery,
+  pluginJobQuery,
+  pluginQuery,
+  preferencesQuery,
+  seriesQuery,
+  serverParamsQuery,
+  tokensQuery
+} from './queries.ts';
+import { appLoginManager } from './session.ts';
 
 const optionalString = (value: unknown) =>
   typeof value === 'string' ? value : undefined;
 
 const Root: FC = () => {
-  const manager = useLoginManager();
   const pathname = useLocation({ select: location => location.pathname });
   useEffect(() => {
     // Hide message boxes which should not persist across page changes
     store.dispatch(dismissMessageOnPageChange());
-    // Load user information again to check login status
-    if (pathname !== '/') manager.refreshUserInfo(false);
-  }, [manager, pathname]);
+  }, [pathname]);
 
   return (
     <>
+      <LoadingBar />
       <Outlet />
       <DialogHost />
     </>
   );
 };
 
-const rootRoute = createRootRoute({
+interface RouterContext {
+  queryClient: QueryClient;
+}
+
+const rootRoute = createRootRouteWithContext<RouterContext>()({
   component: Root,
   notFoundComponent: NotFound
 });
 
-const page = <TPath extends string>(path: TPath, component: FC) =>
-  createRoute({ getParentRoute: () => appRoute, path, component });
+type QueryToLoad = EnsureQueryDataOptions<any, Error, any, any>;
+
+/**
+ * A page in the app.
+ * @param queries The data to load before showing the page.
+ * @param fresh Always reads the data from the server, not from the cache.
+ *   Needed when the page copies the data into a form.
+ */
+const page = <TPath extends string>(
+  path: TPath,
+  component: FC,
+  queries: (() => QueryToLoad)[] = [],
+  fresh = false
+) =>
+  createRoute({
+    getParentRoute: () => appRoute,
+    path,
+    loader: ({ context: { queryClient } }) =>
+      Promise.all(
+        queries.map(q =>
+          fresh ? queryClient.fetchQuery(q()) : queryClient.ensureQueryData(q())
+        )
+      ),
+    component
+  });
 
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -89,14 +144,110 @@ const oneTimeLoginRoute = createRoute({
 });
 
 /** The pages with the navigation bar, shown after logging in */
+/**
+ * Creates a new page for each path, as before; not for the search params.
+ * Uses the path loaded, so the old page stays while the next one loads.
+ */
+const AppLayout: FC = () => {
+  const pathname = useRouterState({
+    select: s => s.resolvedLocation?.pathname
+  });
+  return (
+    <Application>
+      <Outlet key={pathname} />
+    </Application>
+  );
+};
+
 const appRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'app',
-  component: () => (
+  beforeLoad: async ({ preload }) => {
+    if (hasSessionUserChanged()) throw new SessionUserChangedError();
+    if (store.getState().loginUser.data) {
+      // Check the login state without waiting, as before
+      if (!preload) appLoginManager.refreshUserInfo(false);
+      return;
+    }
+    await appLoginManager.refreshUserInfo(true);
+    if (!store.getState().loginUser.data) throw new NotLoggedInError();
+  },
+  component: () => <AppLayout />,
+  errorComponent: props => (
     <Application>
-      <Outlet />
+      <RouteError {...props} />
     </Application>
   )
+});
+
+const seriesDetailRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'series/$uid',
+  loader: ({ context, params }) =>
+    context.queryClient.ensureQueryData(seriesQuery(params.uid)),
+  component: SeriesDetail
+});
+
+/** The page and the number of items per page of a list */
+export interface PageSearch {
+  page?: number;
+  limit?: number;
+}
+
+const validatePageSearch = (search: Record<string, unknown>): PageSearch => {
+  const page = Number(search.page);
+  const limit = Number(search.limit);
+  return {
+    page: Number.isInteger(page) && page > 1 ? page : undefined,
+    limit: isValidLimit(limit) && limit !== defaultLimit ? limit : undefined
+  };
+};
+
+/**
+ * An admin page with a list (`EditorPage`).
+ * @param endPoint The API end point of the list.
+ */
+const adminListPage = <TPath extends string>(
+  path: TPath,
+  component: FC,
+  endPoint: string,
+  queries: (() => QueryToLoad)[] = []
+) =>
+  createRoute({
+    getParentRoute: () => appRoute,
+    path,
+    validateSearch: validatePageSearch,
+    loaderDeps: ({ search }) => ({
+      page: search.page ?? 1,
+      limit: search.limit ?? defaultLimit
+    }),
+    loader: ({ context: { queryClient }, deps }) =>
+      Promise.all([
+        queryClient.ensureQueryData(adminPageQuery(endPoint, deps)),
+        ...queries.map(q => queryClient.ensureQueryData(q()))
+      ]),
+    component
+  });
+
+const caseDetailRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'case/$caseId',
+  loader: async ({ context: { queryClient }, params }) => {
+    // Always fresh, as the page edits the latest revision
+    const caseData = await queryClient.fetchQuery(caseQuery(params.caseId));
+    const projects = store.getState().loginUser.data?.accessibleProjects ?? [];
+    if (!projects.some(p => p.projectId === caseData.projectId)) {
+      throw new Error('You do not have access to this project.');
+    }
+    const latest = caseData.revisions[caseData.revisions.length - 1];
+    const seriesUids = new Set(latest.series.map(s => s.seriesUid));
+    await Promise.all(
+      Array.from(seriesUids, uid =>
+        queryClient.ensureQueryData(seriesQuery(uid))
+      )
+    );
+  },
+  component: CaseDetail
 });
 
 const pluginJobDetailRoute = createRoute({
@@ -107,6 +258,17 @@ const pluginJobDetailRoute = createRoute({
   ): { initialmode?: string } => ({
     initialmode: optionalString(search.initialmode)
   }),
+  loader: async ({ context: { queryClient }, params }) => {
+    // Always fresh, as the page shows the feedback entered by others
+    const job = await queryClient.fetchQuery(pluginJobQuery(params.jobId));
+    const seriesUids = new Set(job.series.map(s => s.seriesUid));
+    await Promise.all([
+      queryClient.ensureQueryData(pluginQuery(job.pluginId)),
+      ...Array.from(seriesUids, uid =>
+        queryClient.ensureQueryData(seriesQuery(uid))
+      )
+    ]);
+  },
   component: PluginJobDetail
 });
 
@@ -121,12 +283,19 @@ const routeTree = rootRoute.addChildren([
     page('new-case/$seriesUid', CreateNewCase),
     page('new-job/$seriesUid', CreateNewJob),
     page('admin', AdminIndex),
-    page('admin/general', GeneralAdmin),
-    page('admin/group', GroupAdmin),
-    page('admin/user', UserAdmin),
-    page('admin/project', ProjectAdmin),
-    page('admin/plugin-job-manager', PluginJobManagerAdmin),
-    page('admin/plugins', PluginAdmin),
+    page('admin/general', GeneralAdmin, [serverParamsQuery], true),
+    adminListPage('admin/group', GroupAdmin, 'admin/groups', [
+      domainsQuery,
+      globalPrivilegesQuery,
+      allProjectsQuery,
+      allPluginsQuery
+    ]),
+    adminListPage('admin/user', UserAdmin, 'admin/users', [allGroupsQuery]),
+    adminListPage('admin/project', ProjectAdmin, 'admin/projects'),
+    page('admin/plugin-job-manager', PluginJobManagerAdmin, [
+      pluginJobManagerQuery
+    ]),
+    adminListPage('admin/plugins', PluginAdmin, 'admin/plugins'),
     page('admin/plugin-job-queue', PluginJobQueueAdmin),
     page('browse/series', SeriesSearch),
     page('browse/series/preset/$presetName', SeriesSearch),
@@ -137,16 +306,23 @@ const routeTree = rootRoute.addChildren([
     page('browse/plugin-jobs', PluginJobSearch),
     page('browse/plugin-jobs/preset/$presetName', PluginJobSearch),
     page('browse/plugin-jobs/mylist/{-$myListId}', MyPluginJobList),
-    page('series/$uid', SeriesDetail),
-    page('case/$caseId', CaseDetail),
+    seriesDetailRoute,
+    caseDetailRoute,
     pluginJobDetailRoute,
-    page('preference', Preferences),
-    page('tokens', TokenManagement)
+    page('preference', Preferences, [preferencesQuery], true),
+    page('tokens', TokenManagement, [tokensQuery])
   ])
 ]);
 
 export const router = createRouter({
   routeTree,
+  context: { queryClient },
+  // Let TanStack Query decide whether to reload the data
+  defaultPreloadStaleTime: 0,
+  defaultPreload: 'intent',
+  defaultPendingComponent: () => <LoadingIndicator />,
+  defaultPendingMinMs: 300,
+  defaultErrorComponent: RouteError,
   // Plain strings as in URLSearchParams, not JSON (`?pwd=123` stays a string)
   parseSearch: search => Object.fromEntries(new URLSearchParams(search)),
   stringifySearch: search => {

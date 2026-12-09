@@ -1,15 +1,11 @@
-import type { ReactNode, ComponentType } from 'react';
+import type { ReactNode } from 'react';
 import type { SearchItem } from '#store/searches.ts';
-import React, { Fragment } from 'react';
-import Select from '#components/Select.tsx';
-import Pagination from '#components/Pagination.tsx';
+import React from 'react';
 import LoadingIndicator from '#components/LoadingIndicator.tsx';
-import AutoReloadSwitch from './AutoReloadSwitch.tsx';
-import Icon from '#components/Icon.tsx';
-import classnames from 'classnames';
 import { useAppDispatch, useAppSelector } from '#store/index.ts';
 import * as searches from '#store/searches.ts';
-import styles from './SearchResultsView.module.css';
+import type { ResultsDataView } from './ResultsView.tsx';
+import ResultsView from './ResultsView.tsx';
 
 export const patientInfoSearchOptions: { readonly [key: string]: string } = {
   'patientInfo.patientName': 'patient name',
@@ -26,24 +22,13 @@ export const makeSortOptions = (sortKeys: { [key: string]: string }) => {
   return options;
 };
 
-const limitOptions = [10, 20, 50, 100, 200].map(String);
-
-const ItemsPerPageOptionRenderer: React.FC<{ caption: number }> = props => (
-  <Fragment>{props.caption} items</Fragment>
-);
-
 /**
- * SearchResults displays the search results along with pager and sort changer.
+ * Displays the results of a search kept in the Redux store.
  */
 const SearchResultsView = <Item extends SearchItem>(props: {
   name: string;
   sortOptions?: Record<string, string>;
-  dataView: ComponentType<{
-    value: Item[];
-    selected: string[];
-    onSelectionChange: (id: string, isSelected: boolean) => void;
-    active?: Item;
-  }>;
+  dataView: ResultsDataView<Item>;
   active?: Item;
   refreshable?: boolean;
   children?: ReactNode;
@@ -80,107 +65,36 @@ const SearchResultsView = <Item extends SearchItem>(props: {
   const { indexes, totalItems } = results;
   // Each data view is paired with its resource by the calling page.
   const items = indexes.map(index => dic[index]) as Item[];
-  const selected = search.selected;
-
-  const handleSortChange = (newSort: string) => {
-    if (newSort === sort) return;
-    dispatch(searches.updateSearch(name, { sort: newSort }));
-  };
-
-  const handlePageClick = (newPage: number) => {
-    if (newPage === page) return;
-    dispatch(searches.updateSearch(name, { page: newPage }));
-  };
-
-  const handleLimitChange = (newLimit: number) => {
-    if (newLimit === limit) return;
-    dispatch(searches.updateSearch(name, { limit: newLimit }));
-  };
 
   const handleRefresh = () => {
     if (isFetching) return;
     dispatch(searches.updateSearch(name, {}));
   };
 
-  const handleSelectionChange = (id: string, isSelected: boolean) => {
-    dispatch(
-      searches.selectionStatusChanged({ searchName: name, id, isSelected })
-    );
-  };
-
-  const pages = Math.ceil(totalItems / limit);
-  const showPagenation = pages >= 2 || page >= 2;
   return (
-    <div
-      className={classnames(styles.searchResultsView, {
-        [styles.busy]: isFetching
-      })}
+    <ResultsView
+      items={items}
+      totalItems={totalItems}
+      page={page}
+      limit={limit}
+      onPageChange={page => dispatch(searches.updateSearch(name, { page }))}
+      onLimitChange={limit => dispatch(searches.updateSearch(name, { limit }))}
+      sort={sort}
+      sortOptions={sortOptions}
+      onSortChange={sort => dispatch(searches.updateSearch(name, { sort }))}
+      onRefresh={refreshable ? handleRefresh : undefined}
+      busy={isFetching}
+      dataView={DataView}
+      selected={search.selected}
+      onSelectionChange={(id, isSelected) =>
+        dispatch(
+          searches.selectionStatusChanged({ searchName: name, id, isSelected })
+        )
+      }
+      active={active}
     >
-      <div className={styles.header}>
-        <div>{children}</div>
-        <div>
-          {totalItems + ' Result' + (totalItems !== 1 ? 's' : '')}
-          &emsp;
-          <Select
-            size="small"
-            options={limitOptions}
-            value={limit}
-            onChange={handleLimitChange}
-            disabled={isFetching}
-            renderer={ItemsPerPageOptionRenderer}
-            numericalValue
-          />
-          {refreshable && (
-            <Fragment>
-              &emsp;
-              <AutoReloadSwitch
-                size="small"
-                onRefresh={handleRefresh}
-                disabled={isFetching}
-              />
-            </Fragment>
-          )}
-          {sortOptions && (
-            <Fragment>
-              &emsp;
-              <Icon icon="material-swap_vert" />
-              &ensp;
-              <Select
-                size="small"
-                options={sortOptions}
-                value={sort}
-                onChange={handleSortChange}
-                disabled={isFetching}
-              />
-            </Fragment>
-          )}
-        </div>
-      </div>
-      {showPagenation && (
-        <div className={styles.pager}>
-          <Pagination
-            pages={pages}
-            activePage={page}
-            onSelect={handlePageClick}
-          />
-        </div>
-      )}
-      <DataView
-        value={items}
-        selected={selected}
-        onSelectionChange={handleSelectionChange}
-        active={active}
-      />
-      {showPagenation && (
-        <div className={styles.pager}>
-          <Pagination
-            pages={pages}
-            activePage={page}
-            onSelect={handlePageClick}
-          />
-        </div>
-      )}
-    </div>
+      {children}
+    </ResultsView>
   );
 };
 

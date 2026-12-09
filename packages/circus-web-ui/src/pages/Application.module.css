@@ -1,0 +1,11 @@
+.notLoggedIn {
+  box-sizing: border-box;
+  width: min(48rem, 100% - 2rem);
+  margin: 6rem auto;
+  padding: 2rem 3rem;
+  text-align: center;
+}
+
+.loginButton {
+  margin-top: 1.5rem;
+}

@@ -9,12 +9,15 @@ import { DialogBody, DialogHeader } from '#components/Dialog.tsx';
 import TimeDisplay from '#components/TimeDisplay.tsx';
 import UserDisplay from '#components/UserDisplay.tsx';
 import React, { useCallback, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { pluginJobQuery } from '../../queries.ts';
 import { api } from '#utils/api.ts';
 import * as modal from '#components/dialogs.tsx';
 
 const DeleteFeedbackModal: React.FC<{}> = () => {
   const { job } = useCsResults();
   const { jobId, feedbacks } = job;
+  const queryClient = useQueryClient();
 
   const handleDeleteFb = useCallback(
     async (target: string) => {
@@ -30,12 +33,13 @@ const DeleteFeedbackModal: React.FC<{}> = () => {
           method: 'DELETE',
           handleErrors: [400]
         });
-        await modal.alert('Feedback deleted. Please refresh the page.');
+        await queryClient.invalidateQueries(pluginJobQuery(jobId));
+        await modal.alert('Feedback deleted.');
       } catch (err: any) {
         await modal.alert(err.response.data.error);
       }
     },
-    [jobId]
+    [jobId, queryClient]
   );
 
   const hasConsensual = feedbacks.some(f => f.isConsensual);

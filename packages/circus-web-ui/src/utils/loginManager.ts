@@ -2,7 +2,8 @@ import React, { useContext } from 'react';
 import { createApiCaller } from './api.ts';
 import {
   broadcastSessionChange,
-  isSessionUserChangedError
+  isSessionUserChangedError,
+  resetSessionUserChanged
 } from './sessionUserCheck.ts';
 import type { Dispatch } from '@reduxjs/toolkit';
 import type {
@@ -19,8 +20,13 @@ import * as searchActions from '#store/searches.ts';
  * so it is shared by all tabs and is not visible from JavaScript.
  * @param apiServer API server root string
  * @param dispatch The redux store's dispatch object
+ * @param clearUserData Discards the data read by the previous user
  */
-const loginManager = (apiServer: string, dispatch: Dispatch) => {
+const loginManager = (
+  apiServer: string,
+  dispatch: Dispatch,
+  clearUserData: () => void = () => {}
+) => {
   const api = createApiCaller(apiServer);
   const sessionOptions = { checkUser: false, handleErrors: true };
 
@@ -40,6 +46,9 @@ const loginManager = (apiServer: string, dispatch: Dispatch) => {
       method: 'POST',
       data
     });
+    // The user may have changed
+    clearUserData();
+    resetSessionUserChanged();
     // Learn who we are now, and tell other tabs
     const userEmail = await loadUserInfo(true);
     if (userEmail) broadcastSessionChange(userEmail);
@@ -99,6 +108,7 @@ const loginManager = (apiServer: string, dispatch: Dispatch) => {
       if (isSessionUserChangedError(err)) return;
       dispatch(actions.loggedOut());
       dispatch(searchActions.reset());
+      clearUserData();
     }
   };
 
@@ -120,6 +130,7 @@ const loginManager = (apiServer: string, dispatch: Dispatch) => {
     await api('session', { ...sessionOptions, method: 'DELETE' });
     dispatch(actions.loggedOut());
     dispatch(searchActions.reset());
+    clearUserData();
     broadcastSessionChange(null);
   };
 

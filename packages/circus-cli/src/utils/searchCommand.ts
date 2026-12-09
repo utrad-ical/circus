@@ -1,4 +1,7 @@
-import type { SearchResponse } from '@utrad-ical/circus-api-schema';
+import {
+  docsSiteUrl,
+  type SearchResponse
+} from '@utrad-ical/circus-api-schema';
 import {
   compileSearchQuery,
   parseSearchQuery,
@@ -11,7 +14,7 @@ import type { CommandAction } from '../commands/CommandAction.ts';
 import { int } from './commander-utils.ts';
 import formatHelp from './formatHelp.ts';
 
-const docsUrl = 'https://v2.circus-project.net/docs/users/search-conditions';
+const docsUrl = `${docsSiteUrl}/docs/users/search-conditions`;
 
 /** Defines a `search` command; `examples` is shown in the help */
 export const searchArgs =

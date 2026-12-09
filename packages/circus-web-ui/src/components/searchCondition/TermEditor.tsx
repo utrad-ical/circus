@@ -221,7 +221,7 @@ const TermEditor: FC<{
 
   return (
     <div ref={ref} className={styles.editor}>
-      <div className={styles.editorTitle}>{field.label}</div>
+      <div className={styles.field}>{field.label}</div>
       {valueEditor()}
       <label className={styles.not}>
         <input

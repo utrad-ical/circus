@@ -58,7 +58,9 @@
   }
 }
 
+/* A field name, wherever it is shown */
 .field {
+  color: var(--theme);
   font-weight: bold;
 }
 
@@ -80,6 +82,8 @@
 }
 
 .groupMember {
+  display: inline-flex;
+  gap: 0.3em;
   padding: 0 0.3em;
   border: 1px solid var(--border);
   border-radius: 2px;
@@ -132,10 +136,6 @@
   padding: 0.6em;
 }
 
-.editorTitle {
-  font-weight: bold;
-}
-
 .row {
   display: flex;
   align-items: center;
@@ -179,6 +179,11 @@
   display: flex;
   justify-content: flex-end;
   gap: 0.35em;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.85em;
 }
 
 .muted {
@@ -239,6 +244,10 @@
 }
 
 .groupItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3em;
   flex: 1;
   padding: 0.2em 0.4em;
   border: 1px solid var(--border);

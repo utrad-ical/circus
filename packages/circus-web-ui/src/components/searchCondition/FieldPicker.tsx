@@ -41,7 +41,7 @@ const FieldPicker: FC<{
               .filter(f => f.category === category)
               .map(f => (
                 <button key={f.key} type="button" onClick={() => onPick(f)}>
-                  {f.label}
+                  <span className={styles.field}>{f.label}</span>
                   <code>{f.key}</code>
                 </button>
               ))}

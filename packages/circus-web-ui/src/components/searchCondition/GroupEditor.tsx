@@ -5,7 +5,6 @@ import Select from '#components/Select.tsx';
 import FieldPicker from './FieldPicker.tsx';
 import {
   chipText,
-  describeItem,
   type Item,
   itemToDraft,
   newDraft,
@@ -14,6 +13,7 @@ import {
 } from './model.ts';
 import styles from './searchCondition.module.css';
 import TermEditor from './TermEditor.tsx';
+import TermLabel from './TermLabel.tsx';
 
 export type Group = { op: 'and' | 'or'; items: Item[]; negated: boolean };
 
@@ -89,11 +89,21 @@ const GroupEditor: FC<{
         Match
         <Select
           size="small"
-          options={{ or: 'any of', and: 'all of' }}
+          options={{
+            or: 'any of (OR)',
+            // Without NOT, the conditions would just join those outside
+            and: { caption: 'all of (AND)', disabled: !group.negated }
+          }}
           value={group.op}
           onChange={op => setGroup({ ...group, op })}
         />
       </div>
+      {!group.negated && (
+        <div className={styles.hint}>
+          &ldquo;all of (AND)&rdquo; needs Exclude (NOT); conditions side by
+          side are already combined with AND.
+        </div>
+      )}
       <ul className={styles.groupItems}>
         {group.items.map((item, i) => (
           <li key={i}>
@@ -102,7 +112,7 @@ const GroupEditor: FC<{
               className={styles.groupItem}
               onClick={() => handleEdit(i)}
             >
-              {describeItem(item, fields)}
+              <TermLabel item={item} fields={fields} />
             </button>
             <Button
               size="xsmall"
@@ -127,7 +137,10 @@ const GroupEditor: FC<{
         <input
           type="checkbox"
           checked={group.negated}
-          onChange={ev => setGroup({ ...group, negated: ev.target.checked })}
+          onChange={ev => {
+            const negated = ev.target.checked;
+            setGroup({ ...group, negated, op: negated ? group.op : 'or' });
+          }}
         />
         Exclude (NOT)
       </label>

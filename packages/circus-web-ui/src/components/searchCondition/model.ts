@@ -351,11 +351,5 @@ export const describeTerm = (
   }
 };
 
-/** A chip as one line of text, for groups */
-export const describeItem = (item: Item, fields: UiFields) => {
-  const { field, op, value } = describeTerm(item.term, fields);
-  return `${item.negated ? 'NOT ' : ''}${field} ${op} ${value}`;
-};
-
 /** The text of a chip, for `text` chips and previews */
 export const chipText = (chip: Chip) => printSearchQuery(chipsToNode([chip]));

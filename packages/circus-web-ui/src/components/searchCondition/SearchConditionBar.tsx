@@ -23,8 +23,6 @@ import {
   type Chip,
   chipsToNode,
   chipText,
-  describeItem,
-  describeTerm,
   type Item,
   itemToDraft,
   newDraft,
@@ -34,6 +32,7 @@ import {
 } from './model.ts';
 import styles from './searchCondition.module.css';
 import TermEditor from './TermEditor.tsx';
+import TermLabel, { Not } from './TermLabel.tsx';
 
 /** Renders the content only while open, so that it starts afresh each time */
 const Popover: FC<{
@@ -68,32 +67,17 @@ const Content: FC<{ children: (hide: () => void) => ReactNode }> = props => {
   return <>{children(hide)}</>;
 };
 
-const Not: FC = () => <span className={styles.notMark}>NOT</span>;
-
-const TermLabel: FC<{ item: Item; fields: UiFields }> = props => {
-  const { item, fields } = props;
-  const { field, op, value } = describeTerm(item.term, fields);
-  return (
-    <>
-      {item.negated && <Not />}
-      <span className={styles.field}>{field}</span>
-      <span className={styles.op}>{op}</span>
-      <span className={styles.value}>{value}</span>
-    </>
-  );
-};
-
 const GroupLabel: FC<{ group: Group; fields: UiFields }> = props => {
   const { group, fields } = props;
   return (
     <>
       {group.negated && <Not />}
       <span className={styles.op}>
-        {group.op === 'or' ? 'any of' : 'all of'}
+        {group.op === 'or' ? 'any of (OR)' : 'all of (AND)'}
       </span>
       {group.items.map((item, i) => (
         <span key={i} className={styles.groupMember}>
-          {describeItem(item, fields)}
+          <TermLabel item={item} fields={fields} />
         </span>
       ))}
     </>

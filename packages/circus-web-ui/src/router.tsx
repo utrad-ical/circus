@@ -44,7 +44,7 @@ import TokenManagement from '#pages/TokenManagement.tsx';
 import { dismissMessageOnPageChange } from '#store/messages.ts';
 import { store } from '#store/index.ts';
 import { queryClient } from './queryClient.ts';
-import { seriesQuery } from './queries.ts';
+import { pluginJobQuery, pluginQuery, seriesQuery } from './queries.ts';
 import { appLoginManager } from './session.ts';
 
 const optionalString = (value: unknown) =>
@@ -137,6 +137,17 @@ const pluginJobDetailRoute = createRoute({
   ): { initialmode?: string } => ({
     initialmode: optionalString(search.initialmode)
   }),
+  loader: async ({ context: { queryClient }, params }) => {
+    // Always fresh, as the page shows the feedback entered by others
+    const job = await queryClient.fetchQuery(pluginJobQuery(params.jobId));
+    const seriesUids = new Set(job.series.map(s => s.seriesUid));
+    await Promise.all([
+      queryClient.ensureQueryData(pluginQuery(job.pluginId)),
+      ...Array.from(seriesUids, uid =>
+        queryClient.ensureQueryData(seriesQuery(uid))
+      )
+    ]);
+  },
   component: PluginJobDetail
 });
 

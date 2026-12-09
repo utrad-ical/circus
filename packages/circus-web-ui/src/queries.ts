@@ -1,7 +1,12 @@
 // The data read through TanStack Query, shared by the loaders and the pages.
 // Errors are shown by the pages or the router, not by `api()`.
 import { queryOptions } from '@tanstack/react-query';
-import type { Plugin, Series, UserPublic } from '@utrad-ical/circus-api-schema';
+import type {
+  Plugin,
+  PluginJob,
+  Series,
+  UserPublic
+} from '@utrad-ical/circus-api-schema';
 import { api } from '#utils/api.ts';
 
 const get = <T>(path: string, signal: AbortSignal) =>
@@ -11,6 +16,13 @@ export const seriesQuery = (seriesUid: string) =>
   queryOptions({
     queryKey: ['series', seriesUid],
     queryFn: ({ signal }) => get<Series>(`series/${seriesUid}`, signal)
+  });
+
+/** A plug-in job with its feedback */
+export const pluginJobQuery = (jobId: string) =>
+  queryOptions({
+    queryKey: ['plugin-jobs', jobId],
+    queryFn: ({ signal }) => get<PluginJob>(`plugin-jobs/${jobId}`, signal)
   });
 
 /** A plug-in, which hardly changes while the app is open */

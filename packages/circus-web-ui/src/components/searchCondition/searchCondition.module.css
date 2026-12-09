@@ -89,6 +89,30 @@
   gap: 0.35em;
 }
 
+/* Grows with the text, like Input otherwise */
+.textInput {
+  flex: 1;
+  min-width: 0;
+  padding: 0.375em 0.75em;
+  border: 1px solid var(--border);
+  background-color: var(--bg);
+  color: var(--text);
+  font-size: inherit;
+  line-height: 1.43;
+  field-sizing: content;
+  resize: none;
+  &::placeholder {
+    color: var(--muted);
+  }
+  &[aria-invalid='true'] {
+    border-color: var(--danger);
+  }
+}
+
+.textRow {
+  align-items: flex-start;
+}
+
 .textInput,
 .preview {
   font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;

@@ -16,7 +16,6 @@ import React, {
 } from 'react';
 import Button from '#components/Button.tsx';
 import Icon from '#components/Icon.tsx';
-import Input from '#components/Input.tsx';
 import PopoverButton, { PopoverContext } from '#components/PopoverButton.tsx';
 import FieldPicker from './FieldPicker.tsx';
 import GroupEditor, { type Group } from './GroupEditor.tsx';
@@ -170,7 +169,8 @@ const SearchConditionBar: FC<{
   };
 
   const handleTextKeyDown = (ev: KeyboardEvent) => {
-    if (ev.key === 'Enter' && !ev.nativeEvent.isComposing) {
+    // Shift+Enter starts a new line
+    if (ev.key === 'Enter' && !ev.shiftKey && !ev.nativeEvent.isComposing) {
       ev.preventDefault();
       applyText();
     } else if (ev.key === 'Escape') {
@@ -182,8 +182,9 @@ const SearchConditionBar: FC<{
     return (
       <div className={styles.bar}>
         <div className={styles.textRow}>
-          <Input
+          <textarea
             autoFocus
+            rows={1}
             className={styles.textInput}
             value={text}
             aria-invalid={textError ? true : undefined}
@@ -305,7 +306,7 @@ const SearchConditionBar: FC<{
         <Popover
           title={
             <>
-              <Icon icon="material-add" />
+              <Icon icon="material-data_object" />
               Add group
             </>
           }

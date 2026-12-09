@@ -6,6 +6,7 @@ import MessageBox from './MessageBox.tsx';
 import ErrorBoundary from '#components/ErrorBoundary.tsx';
 import MainNav from './MainNav.tsx';
 import { useAppSelector } from '#store/index.ts';
+import styles from './Application.module.css';
 
 /**
  * The main application container.
@@ -28,13 +29,13 @@ const Application: React.FC<{ children?: React.ReactNode }> = props => {
         <div className="full-container">
           <MessageBox />
           {notLoggedIn && (
-            <Alert variant="danger">
-              You are not logged in, or your session has been expired.
+            <Alert variant="danger" className={styles.notLoggedIn}>
+              You are not logged in, or your session has expired.
               <br />
               Please log in first.
-              <div>
+              <div className={styles.loginButton}>
                 <Link to="/">
-                  <Button>Login</Button>
+                  <Button variant="primary">Login</Button>
                 </Link>
               </div>
             </Alert>

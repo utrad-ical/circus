@@ -9,7 +9,8 @@ import {
   createRoute,
   createRouter,
   Outlet,
-  useLocation
+  useLocation,
+  useRouterState
 } from '@tanstack/react-router';
 import { DialogHost } from '#components/dialogs.tsx';
 import LoadingBar from '#components/LoadingBar.tsx';
@@ -143,6 +144,21 @@ const oneTimeLoginRoute = createRoute({
 });
 
 /** The pages with the navigation bar, shown after logging in */
+/**
+ * Creates a new page for each path, as before; not for the search params.
+ * Uses the path loaded, so the old page stays while the next one loads.
+ */
+const AppLayout: FC = () => {
+  const pathname = useRouterState({
+    select: s => s.resolvedLocation?.pathname
+  });
+  return (
+    <Application>
+      <Outlet key={pathname} />
+    </Application>
+  );
+};
+
 const appRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'app',
@@ -156,11 +172,7 @@ const appRoute = createRoute({
     await appLoginManager.refreshUserInfo(true);
     if (!store.getState().loginUser.data) throw new NotLoggedInError();
   },
-  component: () => (
-    <Application>
-      <Outlet />
-    </Application>
-  ),
+  component: () => <AppLayout />,
   errorComponent: props => (
     <Application>
       <RouteError {...props} />
@@ -173,11 +185,7 @@ const seriesDetailRoute = createRoute({
   path: 'series/$uid',
   loader: ({ context, params }) =>
     context.queryClient.ensureQueryData(seriesQuery(params.uid)),
-  // A new viewer for each series
-  component: () => {
-    const { uid } = seriesDetailRoute.useParams();
-    return <SeriesDetail key={uid} />;
-  }
+  component: SeriesDetail
 });
 
 /** The page and the number of items per page of a list */
@@ -239,11 +247,7 @@ const caseDetailRoute = createRoute({
       )
     );
   },
-  // A new store for each case
-  component: () => {
-    const { caseId } = caseDetailRoute.useParams();
-    return <CaseDetail key={caseId} />;
-  }
+  component: CaseDetail
 });
 
 const pluginJobDetailRoute = createRoute({
@@ -265,11 +269,7 @@ const pluginJobDetailRoute = createRoute({
       )
     ]);
   },
-  // A new feedback state for each job
-  component: () => {
-    const { jobId } = pluginJobDetailRoute.useParams();
-    return <PluginJobDetail key={jobId} />;
-  }
+  component: PluginJobDetail
 });
 
 const routeTree = rootRoute.addChildren([

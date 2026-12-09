@@ -16,7 +16,9 @@ const Application: React.FC<{ children?: React.ReactNode }> = props => {
   const isUserFetching = useAppSelector(state => state.loginUser.isFetching);
   const isLoggedIn = useAppSelector(state => state.loginUser.data !== null);
 
-  const pageContentVisible = !isUserFetching && isLoggedIn;
+  // The route checks the login state before loading the page,
+  // so the page stays while the state is checked again
+  const pageContentVisible = isLoggedIn;
   const notLoggedIn = !isUserFetching && !isLoggedIn;
 
   return (

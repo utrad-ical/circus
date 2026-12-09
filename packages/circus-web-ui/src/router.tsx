@@ -1,13 +1,16 @@
 import type { FC } from 'react';
 import React, { useEffect } from 'react';
+import type { QueryClient } from '@tanstack/react-query';
 import {
-  createRootRoute,
+  createRootRouteWithContext,
   createRoute,
   createRouter,
   Outlet,
   useLocation
 } from '@tanstack/react-router';
 import { DialogHost } from '#components/dialogs.tsx';
+import LoadingBar from '#components/LoadingBar.tsx';
+import LoadingIndicator from '#components/LoadingIndicator.tsx';
 import AdminIndex from '#pages/admin/AdminIndex.tsx';
 import GeneralAdmin from '#pages/admin/GeneralAdmin.tsx';
 import GroupAdmin from '#pages/admin/GroupAdmin.tsx';
@@ -30,6 +33,7 @@ import MySeriesList from '#pages/mylist/MySeriesList.tsx';
 import NotFound from '#pages/NotFound.tsx';
 import OneTimeLogin from '#pages/OneTimeLogin.tsx';
 import PluginJobDetail from '#pages/plugin-job-detail/PluginJobDetail.tsx';
+import RouteError, { NotLoggedInError } from '#pages/RouteError.tsx';
 import Preferences from '#pages/Preferences.tsx';
 import CaseSearch from '#pages/search/CaseSearch.tsx';
 import PluginJobQueueSearch from '#pages/search/PluginJobQueueSearch.tsx';
@@ -39,30 +43,34 @@ import SeriesDetail from '#pages/SeriesDetail.tsx';
 import TokenManagement from '#pages/TokenManagement.tsx';
 import { dismissMessageOnPageChange } from '#store/messages.ts';
 import { store } from '#store/index.ts';
-import { useLoginManager } from '#utils/loginManager.ts';
+import { queryClient } from './queryClient.ts';
+import { seriesQuery } from './queries.ts';
+import { appLoginManager } from './session.ts';
 
 const optionalString = (value: unknown) =>
   typeof value === 'string' ? value : undefined;
 
 const Root: FC = () => {
-  const manager = useLoginManager();
   const pathname = useLocation({ select: location => location.pathname });
   useEffect(() => {
     // Hide message boxes which should not persist across page changes
     store.dispatch(dismissMessageOnPageChange());
-    // Load user information again to check login status
-    if (pathname !== '/') manager.refreshUserInfo(false);
-  }, [manager, pathname]);
+  }, [pathname]);
 
   return (
     <>
+      <LoadingBar />
       <Outlet />
       <DialogHost />
     </>
   );
 };
 
-const rootRoute = createRootRoute({
+interface RouterContext {
+  queryClient: QueryClient;
+}
+
+const rootRoute = createRootRouteWithContext<RouterContext>()({
   component: Root,
   notFoundComponent: NotFound
 });
@@ -92,11 +100,33 @@ const oneTimeLoginRoute = createRoute({
 const appRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'app',
+  beforeLoad: async ({ preload }) => {
+    if (store.getState().loginUser.data) {
+      // Check the login state without waiting, as before
+      if (!preload) appLoginManager.refreshUserInfo(false);
+      return;
+    }
+    await appLoginManager.refreshUserInfo(true);
+    if (!store.getState().loginUser.data) throw new NotLoggedInError();
+  },
   component: () => (
     <Application>
       <Outlet />
     </Application>
+  ),
+  errorComponent: props => (
+    <Application>
+      <RouteError {...props} />
+    </Application>
   )
+});
+
+const seriesDetailRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'series/$uid',
+  loader: ({ context, params }) =>
+    context.queryClient.ensureQueryData(seriesQuery(params.uid)),
+  component: SeriesDetail
 });
 
 const pluginJobDetailRoute = createRoute({
@@ -137,7 +167,7 @@ const routeTree = rootRoute.addChildren([
     page('browse/plugin-jobs', PluginJobSearch),
     page('browse/plugin-jobs/preset/$presetName', PluginJobSearch),
     page('browse/plugin-jobs/mylist/{-$myListId}', MyPluginJobList),
-    page('series/$uid', SeriesDetail),
+    seriesDetailRoute,
     page('case/$caseId', CaseDetail),
     pluginJobDetailRoute,
     page('preference', Preferences),
@@ -147,6 +177,13 @@ const routeTree = rootRoute.addChildren([
 
 export const router = createRouter({
   routeTree,
+  context: { queryClient },
+  // Let TanStack Query decide whether to reload the data
+  defaultPreloadStaleTime: 0,
+  defaultPreload: 'intent',
+  defaultPendingComponent: () => <LoadingIndicator />,
+  defaultPendingMinMs: 300,
+  defaultErrorComponent: RouteError,
   // Plain strings as in URLSearchParams, not JSON (`?pwd=123` stays a string)
   parseSearch: search => Object.fromEntries(new URLSearchParams(search)),
   stringifySearch: search => {

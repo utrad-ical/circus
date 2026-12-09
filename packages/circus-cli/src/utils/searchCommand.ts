@@ -50,9 +50,13 @@ const conditionError = (condition: string, err: SearchQueryError) => {
   return new Error(`${err.message}\n  ${condition}\n  ${pointer}`);
 };
 
-/** The date part of an ISO date string, for tables */
-export const formatDate = (value: unknown) =>
-  typeof value === 'string' ? value.slice(0, 10) : '';
+/** The date of an ISO date string in the local time, for tables */
+export const formatDate = (value: unknown) => {
+  if (typeof value !== 'string') return '';
+  const d = new Date(value);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
 
 /**
  * Creates the action of a `search` command.
@@ -95,7 +99,8 @@ export const searchAction =
       params.set('filter', JSON.stringify(filter));
     if (options.sort) {
       const desc = options.sort.startsWith('-');
-      const field = desc ? options.sort.slice(1) : options.sort;
+      const key = desc ? options.sort.slice(1) : options.sort;
+      const field = Object.hasOwn(fields, key) ? fields[key].path : key;
       params.set('sort', JSON.stringify({ [field]: desc ? -1 : 1 }));
     }
     if (options.limit) params.set('limit', String(options.limit));

@@ -26,51 +26,93 @@ export class SearchConditionError extends Error {
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const toNumber = (key: string, value: string) => {
-  const n = Number(value);
-  if (value.trim() === '' || !Number.isFinite(n))
+  if (!/^-?\d+(\.\d+)?$/.test(value))
     throw new SearchConditionError(`"${value}" is not a number (${key})`);
-  return n;
+  return Number(value);
 };
 
-const relativeUnits: Record<string, (d: Date, n: number) => void> = {
-  d: (d, n) => d.setDate(d.getDate() + n),
-  w: (d, n) => d.setDate(d.getDate() + n * 7),
-  mo: (d, n) => d.setMonth(d.getMonth() + n),
-  y: (d, n) => d.setFullYear(d.getFullYear() + n)
+/** A calendar day; `month` is 0-based, and the values may overflow */
+interface Day {
+  year: number;
+  month: number;
+  date: number;
+}
+
+const daysInMonth = (year: number, month: number) => {
+  const d = new Date(0);
+  d.setUTCFullYear(year, month + 1, 0); // The last day of the month
+  return d.getUTCDate();
+};
+
+/** The start of the day in the local time (01:00 if 00:00 is skipped) */
+const toLocal = ({ year, month, date }: Day) => {
+  const d = new Date(0);
+  d.setFullYear(year, month, date);
+  d.setHours(0, 0, 0, 0);
+  return d;
+};
+
+/** Moves months and years, keeping the day within the month (Mar 31 -> Feb 28) */
+const addMonths = (day: Day, months: number): Day => {
+  const total = day.year * 12 + day.month + months;
+  const year = Math.floor(total / 12);
+  const month = total - year * 12;
+  return { year, month, date: Math.min(day.date, daysInMonth(year, month)) };
+};
+
+const relativeUnits: Record<string, (day: Day, n: number) => Day> = {
+  d: (day, n) => ({ ...day, date: day.date + n }),
+  w: (day, n) => ({ ...day, date: day.date + n * 7 }),
+  mo: (day, n) => addMonths(day, n),
+  y: (day, n) => addMonths(day, n * 12)
 };
 
 /**
- * Returns the start of the given day (in the local time).
- * Takes `YYYY-MM-DD`, `today`, or a day relative to today
- * such as `-7d`, `-2w`, `-3mo` and `-1y`.
+ * Reads the day of `YYYY-MM-DD`, `today`, or a day relative to today
+ * such as `-7d`, `-2w`, `-3mo` and `-1y`, by the local calendar.
  */
-export const startOfDay = (key: string, value: string, now = new Date()) => {
+const readDay = (key: string, value: string, now: Date): Day => {
   const invalid = () =>
     new SearchConditionError(
       `"${value}" is not a date like 2026-01-31, today or -7d (${key})`
     );
   const absolute = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (absolute) {
-    const [y, m, d] = absolute.slice(1).map(Number);
-    const date = new Date(y, m - 1, d);
-    if (date.getFullYear() !== y || date.getMonth() !== m - 1) throw invalid();
-    return date;
+    const [year, m, date] = absolute.slice(1).map(Number);
+    const month = m - 1;
+    if (month < 0 || month > 11 || date < 1 || date > daysInMonth(year, month))
+      throw invalid();
+    return { year, month, date };
   }
-  const date = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  if (value === 'today') return date;
-  const relative = /^([+-]\d+)(d|w|mo|y)$/.exec(value);
+  const today = {
+    year: now.getFullYear(),
+    month: now.getMonth(),
+    date: now.getDate()
+  };
+  if (value === 'today') return today;
+  const relative = /^([+-]\d{1,6})(d|w|mo|y)$/.exec(value);
   if (!relative) throw invalid();
-  relativeUnits[relative[2]](date, Number(relative[1]));
-  return date;
+  return relativeUnits[relative[2]](today, Number(relative[1]));
 };
 
-const nextDay = (date: Date) =>
-  new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
+/**
+ * Returns the start of the day and of the next day, in the local time.
+ * @throws {SearchConditionError} For invalid dates and those out of range.
+ */
+export const dayRange = (key: string, value: string, now = new Date()) => {
+  const day = readDay(key, value, now);
+  const start = toLocal(day);
+  const end = toLocal({ ...day, date: day.date + 1 });
+  if (start.getFullYear() < 1000 || end.getFullYear() > 9999)
+    throw new SearchConditionError(`"${value}" is out of range (${key})`);
+  return { start, end };
+};
 
 const isPattern = (pattern: SearchPattern) => pattern.length > 1;
 
+/** `^…\z` because `$` also matches before a newline at the end */
 const toRegExp = (pattern: SearchPattern) => ({
-  $regex: '^' + pattern.map(escapeRegExp).join('.*') + '$'
+  $regex: '^' + pattern.map(escapeRegExp).join('[\\s\\S]*') + '\\z'
 });
 
 /** A date in EJSON */
@@ -130,33 +172,31 @@ const compileTerm = (
       return { [path]: { [op]: toNumber(term.key, term.value) } };
     }
     case 'date': {
-      const day = (value: string) => startOfDay(term.key, value, now);
+      const day = (value: string) => dayRange(term.key, value, now);
       switch (term.op) {
         case 'match': {
           const ranges = term.values.map(p => {
             if (isPattern(p)) throw cannot('A wildcard (*)');
-            const start = day(p[0]);
-            return {
-              [path]: { $gte: toDate(start), $lt: toDate(nextDay(start)) }
-            };
+            const { start, end } = day(p[0]);
+            return { [path]: { $gte: toDate(start), $lt: toDate(end) } };
           });
           return ranges.length === 1 ? ranges[0] : { $or: ranges };
         }
         case 'range':
           return {
             [path]: {
-              $gte: toDate(day(term.min)),
-              $lt: toDate(nextDay(day(term.max)))
+              $gte: toDate(day(term.min).start),
+              $lt: toDate(day(term.max).end)
             }
           };
         case '>':
-          return { [path]: { $gte: toDate(nextDay(day(term.value))) } };
+          return { [path]: { $gte: toDate(day(term.value).end) } };
         case '>=':
-          return { [path]: { $gte: toDate(day(term.value)) } };
+          return { [path]: { $gte: toDate(day(term.value).start) } };
         case '<':
-          return { [path]: { $lt: toDate(day(term.value)) } };
+          return { [path]: { $lt: toDate(day(term.value).start) } };
         case '<=':
-          return { [path]: { $lt: toDate(nextDay(day(term.value))) } };
+          return { [path]: { $lt: toDate(day(term.value).end) } };
       }
     }
   }

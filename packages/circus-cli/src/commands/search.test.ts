@@ -9,7 +9,7 @@ import caseSearch from './case-search.ts';
 const fixtureSeries = {
   seriesUid: '1.2.3',
   modality: 'CT',
-  seriesDate: '2026-01-31T00:00:00.000Z',
+  seriesDate: '2026-01-31T12:00:00.000Z',
   seriesDescription: 'Chest',
   createdAt: '2026-02-01T00:00:00.000Z'
 };
@@ -36,7 +36,7 @@ test('sends the condition and the options', async t => {
   const urls = await run([
     '-modality:x -seriesUid:1 -patientId:2 age:40..60',
     '--sort',
-    '-createdAt',
+    '-age',
     '--limit',
     '20',
     '--page',
@@ -53,7 +53,7 @@ test('sends the condition and the options', async t => {
       { 'patientInfo.age': { $gte: 40, $lte: 60 } }
     ]
   });
-  assert.equal(url.searchParams.get('sort'), '{"createdAt":-1}');
+  assert.equal(url.searchParams.get('sort'), '{"patientInfo.age":-1}');
   assert.equal(url.searchParams.get('limit'), '20');
   assert.equal(url.searchParams.get('page'), '2');
   const output = log.mock.calls.map(c => String(c.arguments[0])).join('\n');

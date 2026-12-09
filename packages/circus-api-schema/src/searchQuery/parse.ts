@@ -17,10 +17,12 @@ const isSpace = (c: string | undefined) => c !== undefined && /\s/.test(c);
 const isValueEnd = (c: string | undefined) =>
   c === undefined || isSpace(c) || '(),"'.includes(c);
 
-/** A value read from the text, with the positions of its wildcards */
+/** A value read from the text */
 interface Value {
   parts: SearchPattern;
   start: number;
+  /** The position of the first wildcard */
+  wildcardAt?: number;
 }
 
 /**
@@ -45,12 +47,17 @@ export const parseSearchQuery = (text: string): SearchNode | null => {
     text.startsWith(word, pos) &&
     (pos + word.length === text.length ||
       isSpace(text[pos + word.length]) ||
-      text[pos + word.length] === '(');
+      '()'.includes(text[pos + word.length]));
 
   const readValue = (): Value => {
     const start = pos;
     const parts: string[] = [''];
+    let wildcardAt: number | undefined;
     const add = (c: string) => (parts[parts.length - 1] += c);
+    const wildcard = () => {
+      wildcardAt ??= pos - 1;
+      parts.push('');
+    };
     if (text[pos] === '"') {
       pos++;
       for (;;) {
@@ -61,27 +68,27 @@ export const parseSearchQuery = (text: string): SearchNode | null => {
         if (c === '\\') {
           if (pos >= text.length) fail('Nothing follows \\', pos - 1);
           add(text[pos++]);
-        } else if (c === '*') parts.push('');
+        } else if (c === '*') wildcard();
         else add(c);
       }
-      return { parts, start };
+      return { parts, start, wildcardAt };
     }
     while (!isValueEnd(text[pos]) && !text.startsWith('..', pos)) {
       const c = text[pos++];
       if (c === '\\') {
         if (pos >= text.length) fail('Nothing follows \\', pos - 1);
         add(text[pos++]);
-      } else if (c === '*') parts.push('');
+      } else if (c === '*') wildcard();
       else add(c);
     }
     if (pos === start) fail('A value is expected');
-    return { parts, start };
+    return { parts, start, wildcardAt };
   };
 
   /** A value used for comparison, which cannot have wildcards */
   const single = (value: Value) => {
     if (value.parts.length > 1)
-      fail('A wildcard (*) cannot be used here', value.start);
+      fail('A wildcard (*) cannot be used here', value.wildcardAt);
     return value.parts[0];
   };
 
@@ -153,6 +160,8 @@ export const parseSearchQuery = (text: string): SearchNode | null => {
       skipSpaces();
       if (text[pos] !== ')') fail('The closing ")" is missing', start);
       pos++;
+      if (pos < text.length && !isSpace(text[pos]) && text[pos] !== ')')
+        fail('Put a space after ")"');
       return node;
     }
     return parseTerm();

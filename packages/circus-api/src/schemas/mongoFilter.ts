@@ -86,7 +86,7 @@ export const mongoFilter = (fields: Record<string, z.ZodType>) => {
       ...conditions,
       $and: z.array(filter).optional(),
       $or: z.array(filter).optional(),
-      $nor: z.array(filter).optional()
+      $nor: z.array(filter).min(1).optional()
     })
   );
   return filter;

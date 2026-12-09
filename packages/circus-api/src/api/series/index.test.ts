@@ -145,6 +145,12 @@ describe('filters made from search conditions', () => {
       params: { filter: JSON.stringify({ $nor: [{ foo: 1 }] }) }
     });
     assert.equal(res.status, 400);
+    const empty = await ax.dave.request({
+      url: 'api/series',
+      method: 'get',
+      params: { filter: JSON.stringify({ $nor: [] }) }
+    });
+    assert.equal(empty.status, 400);
   });
 
   test('check the permission for patient information, also in $nor', async () => {

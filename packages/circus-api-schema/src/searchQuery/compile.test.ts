@@ -5,7 +5,7 @@ import type { SearchFields } from './compile.ts';
 import {
   compileSearchQuery,
   SearchConditionError,
-  startOfDay
+  dayRange
 } from './compile.ts';
 
 const fields: SearchFields = {
@@ -41,13 +41,15 @@ describe('compileSearchQuery', () => {
       'patientInfo.patientName': { $in: ['JOHN', 'MARY'] }
     });
     assert.deepEqual(compile('name:JOHN*'), {
-      'patientInfo.patientName': regex('^JOHN.*$')
+      'patientInfo.patientName': regex('^JOHN[\\s\\S]*\\z')
     });
     assert.deepEqual(compile('name:*J.N*,MARY'), {
-      'patientInfo.patientName': { $in: [regex('^.*J\\.N.*$'), 'MARY'] }
+      'patientInfo.patientName': {
+        $in: [regex('^[\\s\\S]*J\\.N[\\s\\S]*\\z'), 'MARY']
+      }
     });
     assert.deepEqual(compile('name:"a\\*(b)*"'), {
-      'patientInfo.patientName': regex('^a\\*\\(b\\).*$')
+      'patientInfo.patientName': regex('^a\\*\\(b\\)[\\s\\S]*\\z')
     });
   });
 
@@ -66,6 +68,7 @@ describe('compileSearchQuery', () => {
 
   test('number', () => {
     assert.deepEqual(compile('age:40'), { 'patientInfo.age': 40 });
+    assert.deepEqual(compile('age:-1'), { 'patientInfo.age': -1 });
     assert.deepEqual(compile('age:40,50.5'), {
       'patientInfo.age': { $in: [40, 50.5] }
     });
@@ -77,7 +80,19 @@ describe('compileSearchQuery', () => {
       'patientInfo.age': { $gte: 40, $lte: 60 }
     });
     assert.deepEqual(compile('age:40..'), { 'patientInfo.age': { $gte: 40 } });
-    for (const text of ['age:abc', 'age:""', 'age:4*', 'age:1..x'])
+    for (const text of [
+      'age:abc',
+      'age:""',
+      'age:4*',
+      'age:1..x',
+      'age:1e3',
+      'age:0x10',
+      'age:" 5"',
+      'age:1e-999',
+      'age:Infinity',
+      'age:.5',
+      'age:5.'
+    ])
       assert.throws(() => compile(text), SearchConditionError, text);
   });
 
@@ -111,17 +126,39 @@ describe('compileSearchQuery', () => {
   });
 
   test('relative dates', () => {
-    assert.deepEqual(startOfDay('d', 'today', now), day(2026, 12, 9));
-    assert.deepEqual(startOfDay('d', '-7d', now), day(2026, 12, 2));
-    assert.deepEqual(startOfDay('d', '-2w', now), day(2026, 11, 25));
-    assert.deepEqual(startOfDay('d', '-3mo', now), day(2026, 9, 9));
-    assert.deepEqual(startOfDay('d', '-1y', now), day(2025, 12, 9));
-    assert.deepEqual(startOfDay('d', '+1d', now), day(2026, 12, 10));
+    assert.deepEqual(dayRange('d', 'today', now).start, day(2026, 12, 9));
+    assert.deepEqual(dayRange('d', '-7d', now).start, day(2026, 12, 2));
+    assert.deepEqual(dayRange('d', '-2w', now).start, day(2026, 11, 25));
+    assert.deepEqual(dayRange('d', '-3mo', now).start, day(2026, 9, 9));
+    assert.deepEqual(dayRange('d', '-1y', now).start, day(2025, 12, 9));
+    assert.deepEqual(dayRange('d', '+1d', now).start, day(2026, 12, 10));
     assert.deepEqual(compile('date:-7d..today'), {
       seriesDate: { $gte: date(2026, 12, 2), $lt: date(2026, 12, 10) }
     });
     for (const text of ['7d', '-7', '-7m', 'yesterday'])
-      assert.throws(() => startOfDay('d', text, now), SearchConditionError);
+      assert.throws(() => dayRange('d', text, now), SearchConditionError);
+  });
+
+  test('days at the ends of months and years', () => {
+    const at = (y: number, m: number, d: number, value: string) =>
+      dayRange('d', value, new Date(y, m - 1, d, 12)).start;
+    assert.deepEqual(at(2026, 3, 31, '-1mo'), day(2026, 2, 28));
+    assert.deepEqual(at(2024, 3, 31, '-1mo'), day(2024, 2, 29));
+    assert.deepEqual(at(2024, 2, 29, '-1y'), day(2023, 2, 28));
+    assert.deepEqual(at(2026, 1, 31, '+1mo'), day(2026, 2, 28));
+    assert.deepEqual(at(2026, 1, 1, '-1d'), day(2025, 12, 31));
+    assert.deepEqual(at(2026, 1, 15, '-13mo'), day(2024, 12, 15));
+    assert.deepEqual(dayRange('d', '2024-02-29').start, day(2024, 2, 29));
+    for (const text of [
+      '2023-02-29',
+      '2026-04-31',
+      '2026-13-01',
+      '2026-00-10',
+      '0999-12-31',
+      '9999-12-31',
+      '-9999999d'
+    ])
+      assert.throws(() => dayRange('d', text, now), SearchConditionError, text);
   });
 
   test('and, or, not', () => {
@@ -134,7 +171,7 @@ describe('compileSearchQuery', () => {
             { 'patientInfo.age': { $gt: 60 } }
           ]
         },
-        { $nor: [{ 'patientInfo.patientName': regex('^X.*$') }] }
+        { $nor: [{ 'patientInfo.patientName': regex('^X[\\s\\S]*\\z') }] }
       ]
     });
   });

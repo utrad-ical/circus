@@ -124,7 +124,13 @@ describe('parseSearchQuery', () => {
     ['  a:x  ', match('a', ['x'])],
     // Lowercase words are not keywords
     ['a:or', match('a', ['or'])],
-    ['a:OR', match('a', ['OR'])]
+    ['a:OR', match('a', ['OR'])],
+    ['ANDROID:x', match('ANDROID', ['x'])],
+    [
+      'ORDER:x OR(a:y)',
+      { type: 'or', operands: [match('ORDER', ['x']), match('a', ['y'])] }
+    ],
+    ['((a:x) )', match('a', ['x'])]
   ];
 
   for (const [text, expected] of cases) {
@@ -153,12 +159,19 @@ describe('parseSearchQuery', () => {
     ['AND a:x', 0],
     ['a:x(b:y)', 3],
     ['a:"x"y', 5],
-    ['age:>4*', 5],
-    ['age:1*..3', 4],
+    ['age:>4*', 6],
+    ['age:>123*', 8],
+    ['age:"1\\*2*"..3', 9],
+    ['age:1*..3', 5],
     ['age:>1..3', 6],
     ['a:x,y..z', 5],
     ['age:1..3..5', 8],
-    ['1a:x', 0]
+    ['1a:x', 0],
+    ['(a:x)b:y', 5],
+    ['(a:x)(b:y)', 5],
+    ['-(a:x)b:y', 6],
+    ['(a:x OR)', 7],
+    ['(a:x AND)', 8]
   ];
 
   for (const [text, position] of errors) {

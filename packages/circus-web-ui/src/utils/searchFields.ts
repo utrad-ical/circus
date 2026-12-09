@@ -59,6 +59,7 @@ export const seriesUiFields: UiFields = [
 
 export const caseUiFields = (
   projects: { [projectId: string]: string },
+  projectSelector: UiField['selector'],
   tags: string[]
 ): UiFields => [
   {
@@ -66,7 +67,8 @@ export const caseUiFields = (
     label: 'Project',
     category: 'Case',
     kind: 'select',
-    options: projects
+    options: projects,
+    selector: projectSelector
   },
   {
     key: 'tag',
@@ -83,6 +85,7 @@ export const caseUiFields = (
 
 export const pluginJobUiFields = (
   plugins: { [pluginId: string]: string },
+  pluginSelector: UiField['selector'],
   statuses: string[]
 ): UiFields => [
   {
@@ -90,7 +93,8 @@ export const pluginJobUiFields = (
     label: 'Plug-in',
     category: 'Job',
     kind: 'select',
-    options: plugins
+    options: plugins,
+    selector: pluginSelector
   },
   {
     key: 'status',

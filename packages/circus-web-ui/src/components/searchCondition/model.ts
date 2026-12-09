@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react';
 import {
   compileSearchQuery,
   printSearchQuery,
@@ -26,6 +27,12 @@ export type UiField = {
   options?: FieldOptions;
   /** For `select`: checkboxes for a few options, a dropdown for more */
   selectType?: 'dropdown' | 'checkbox';
+  /** For `select`: a selector used instead of `MultiSelect` (e.g., icons) */
+  selector?: ComponentType<{
+    value: string[];
+    onChange: (value: string[]) => void;
+    noneText?: string;
+  }>;
 };
 
 export type UiFields = UiField[];

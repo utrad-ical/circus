@@ -1,5 +1,7 @@
 import { caseSearchFields } from '@utrad-ical/circus-api-schema/searchQuery';
 import React, { type FC, useMemo } from 'react';
+import ProjectSelectorMultiple from '#components/ProjectSelectorMultiple.tsx';
+import type { UiField } from '#components/searchCondition/model.ts';
 import { namedProjectTags } from '#utils/projectTags.ts';
 import { caseUiFields } from '#utils/searchFields.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
@@ -16,7 +18,10 @@ const CaseSearchCondition: FC = () => {
         namedProjectTags(p.project.tags).map(t => t.name)
       )
     );
-    return caseUiFields(projects, [...tags]);
+    const selector: UiField['selector'] = props => (
+      <ProjectSelectorMultiple projects={accessibleProjects} {...props} />
+    );
+    return caseUiFields(projects, selector, [...tags]);
   }, [accessibleProjects]);
   return (
     <SearchPanel

@@ -153,6 +153,16 @@ const TermEditor: FC<{
           </div>
         );
       case 'select':
+        if (field.selector) {
+          const Selector = field.selector;
+          return (
+            <Selector
+              value={draft.selected}
+              onChange={selected => update({ selected })}
+              noneText="(Choose)"
+            />
+          );
+        }
         return (
           <MultiSelect
             type={field.selectType ?? 'dropdown'}

@@ -136,8 +136,10 @@ const SearchConditionBar: FC<{
   schemaFields: SearchFields;
   value: SearchNode | null;
   onChange: (value: SearchNode | null) => void;
+  /** Buttons placed after the others (e.g., saving a preset) */
+  actions?: ReactNode;
 }> = props => {
-  const { fields, schemaFields, value, onChange } = props;
+  const { fields, schemaFields, value, onChange, actions } = props;
   const [text, setText] = useState<string | null>(null);
   const [textError, setTextError] = useState<string | null>(null);
 
@@ -324,19 +326,25 @@ const SearchConditionBar: FC<{
             />
           )}
         </Popover>
-        <span className={styles.spacer} />
-        {chips.length > 0 && (
-          <Button size="small" variant="link" onClick={() => onChange(null)}>
+        <span className={styles.tools}>
+          <Button
+            size="small"
+            icon="material-close"
+            disabled={chips.length === 0}
+            onClick={() => onChange(null)}
+          >
             Clear
           </Button>
-        )}
-        <Button
-          size="small"
-          icon="material-edit_square"
-          title="Edit as text"
-          aria-label="Edit as text"
-          onClick={startText}
-        />
+          <Button
+            size="small"
+            icon="material-edit_square"
+            title="Edit the condition as text"
+            onClick={startText}
+          >
+            Text
+          </Button>
+          {actions}
+        </span>
       </div>
     </div>
   );

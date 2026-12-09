@@ -132,12 +132,23 @@ const SearchPanel: FC<{
 
   return (
     <div className={styles.panel}>
-      <div className={styles.bar}>
+      <div>
         <SearchConditionBar
           fields={fields}
           schemaFields={schemaFields}
           value={node}
           onChange={handleChange}
+          actions={
+            <Button
+              size="small"
+              icon="material-bookmark"
+              disabled={!query || !!error}
+              title="Save this condition as a preset"
+              onClick={handleSavePresetClick}
+            >
+              Save
+            </Button>
+          }
         />
         {error && (
           <div className={styles.error}>
@@ -145,17 +156,6 @@ const SearchPanel: FC<{
           </div>
         )}
       </div>
-      <Button
-        size="small"
-        variant="link"
-        className={styles.save}
-        icon="material-bookmark"
-        disabled={!query || !!error}
-        title="Save this condition as a preset"
-        onClick={handleSavePresetClick}
-      >
-        Save
-      </Button>
     </div>
   );
 };

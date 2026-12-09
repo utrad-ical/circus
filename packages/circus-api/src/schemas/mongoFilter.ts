@@ -71,7 +71,7 @@ const condition = (schema: z.ZodType) => {
 /**
  * Builds the schema of a search filter, which is a subset of MongoDB queries
  * parsed from EJSON. It accepts only the given properties,
- * the comparison operators, `$in`, `$all`, `$and` and `$or`.
+ * the comparison operators, `$in`, `$all`, `$and`, `$or` and `$nor`.
  * @param fields The schemas of the searchable properties.
  */
 export const mongoFilter = (fields: Record<string, z.ZodType>) => {
@@ -85,7 +85,8 @@ export const mongoFilter = (fields: Record<string, z.ZodType>) => {
     z.strictObject({
       ...conditions,
       $and: z.array(filter).optional(),
-      $or: z.array(filter).optional()
+      $or: z.array(filter).optional(),
+      $nor: z.array(filter).optional()
     })
   );
   return filter;

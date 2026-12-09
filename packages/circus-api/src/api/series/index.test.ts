@@ -18,6 +18,11 @@ import type { ApiTest } from '../../test/util-routes.ts';
 import { setUpAppForRoutesTest } from '../../test/util-routes.ts';
 import { readFromStreamTillEnd } from '../../test/util-stream.ts';
 import { readArchive } from '../../test/util-archive.ts';
+import {
+  compileSearchQuery,
+  parseSearchQuery,
+  seriesSearchFields
+} from '@utrad-ical/circus-api-schema/searchQuery';
 
 let apiTest: ApiTest, ax: typeof apiTest.clients;
 
@@ -71,6 +76,89 @@ test('allows searches without a patient-information filter', async () => {
   });
   assert.equal(res.status, 200);
   assert.equal(res.data.items.length, 1);
+});
+
+describe('filters made from search conditions', () => {
+  const search = async (client: TestHttpClient, text?: string) =>
+    await client.request({
+      url: 'api/series',
+      method: 'get',
+      params: text === undefined ? {} : { filter: toFilter(text) }
+    });
+
+  const toFilter = (text: string) =>
+    JSON.stringify(
+      compileSearchQuery(parseSearchQuery(text), seriesSearchFields)
+    );
+
+  const uids = (res: { data: { items: { seriesUid: string }[] } }) =>
+    res.data.items.map(i => i.seriesUid).sort();
+
+  test('give the same results as the equivalent filters', async () => {
+    const pairs: [string, object][] = [
+      ['modality:CT', { modality: 'CT' }],
+      ['modality:CT,MR', { modality: { $in: ['CT', 'MR'] } }],
+      ['patientName:K*', { 'patientInfo.patientName': { $regex: '^K' } }],
+      [
+        'patientName:K*,Anzu',
+        { 'patientInfo.patientName': { $in: [{ $regex: '^K' }, 'Anzu'] } }
+      ],
+      ['age:20..60', { 'patientInfo.age': { $gte: 20, $lte: 60 } }],
+      [
+        'seriesDate:>=2020-01-01',
+        { seriesDate: { $gte: { $date: '2020-01-01T00:00:00Z' } } }
+      ],
+      [
+        'modality:CT OR patientId:015',
+        { $or: [{ modality: 'CT' }, { 'patientInfo.patientId': '015' }] }
+      ]
+    ];
+    for (const [text, filter] of pairs) {
+      const byText = await search(ax.dave, text);
+      const byFilter = await ax.dave.request({
+        url: 'api/series',
+        method: 'get',
+        params: { filter: JSON.stringify(filter) }
+      });
+      assert.equal(byText.status, 200, text);
+      assert.ok(byText.data.items.length > 0, text);
+      assert.deepEqual(uids(byText), uids(byFilter), text);
+    }
+  });
+
+  test('exclude with $nor', async () => {
+    const all = await search(ax.dave);
+    const ct = await search(ax.dave, 'modality:CT');
+    const notCt = await search(ax.dave, '-modality:CT');
+    assert.equal(notCt.status, 200);
+    assert.equal(
+      notCt.data.items.length,
+      all.data.items.length - ct.data.items.length
+    );
+    assert.ok(notCt.data.items.every((i: any) => i.modality !== 'CT'));
+  });
+
+  test('check unknown fields in $nor', async () => {
+    const res = await ax.dave.request({
+      url: 'api/series',
+      method: 'get',
+      params: { filter: JSON.stringify({ $nor: [{ foo: 1 }] }) }
+    });
+    assert.equal(res.status, 400);
+  });
+
+  test('check the permission for patient information, also in $nor', async () => {
+    for (const text of [
+      'patientName:Koume',
+      '-patientName:Koume',
+      'modality:CT OR -(age:20)'
+    ]) {
+      const res = await search(ax.frank, text);
+      assert.equal(res.status, 400, text);
+    }
+    const res = await search(ax.frank, 'modality:CR');
+    assert.equal(res.status, 200);
+  });
 });
 
 describe('getOrientation', () => {

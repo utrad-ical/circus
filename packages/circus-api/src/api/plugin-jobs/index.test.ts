@@ -13,6 +13,11 @@ import type { TestHttpClient } from '../../test/util-http.ts';
 import { setUpMongoFixture } from '../../test/util-mongo.ts';
 import status from 'http-status';
 import { extractPatientIdNameFilter } from './index.ts';
+import {
+  compileSearchQuery,
+  parseSearchQuery,
+  pluginJobSearchFields
+} from '@utrad-ical/circus-api-schema/searchQuery';
 
 let apiTest: ApiTest,
   alice: TestHttpClient,
@@ -56,6 +61,33 @@ describe('plugin-job search', () => {
     assert.equal(res.status, 200);
     assert.equal(res.data.items.length, 1);
     assert.equal(res.data.items[0].patientInfo.age, 20);
+  });
+
+  test('filters by a filter made from a search condition', async () => {
+    const pairs: [string, object][] = [
+      ['patientName:Sakura', { 'patientInfo.patientName': 'Sakura' }],
+      ['status:finished', { status: 'finished' }],
+      ['-status:finished', { status: { $ne: 'finished' } }]
+    ];
+    for (const [q, filter] of pairs) {
+      const byQuery = await dave.get('api/plugin-jobs', {
+        params: {
+          filter: JSON.stringify(
+            compileSearchQuery(parseSearchQuery(q), pluginJobSearchFields)
+          )
+        }
+      });
+      const byFilter = await dave.get('api/plugin-jobs', {
+        params: { filter: JSON.stringify(filter) }
+      });
+      assert.equal(byQuery.status, 200, q);
+      assert.ok(byQuery.data.items.length > 0, q);
+      assert.deepEqual(
+        byQuery.data.items.map((i: any) => i.jobId).sort(),
+        byFilter.data.items.map((i: any) => i.jobId).sort(),
+        q
+      );
+    }
   });
 
   test('filters by series information', async () => {

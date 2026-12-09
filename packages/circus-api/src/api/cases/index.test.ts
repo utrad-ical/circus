@@ -9,6 +9,11 @@ import path from 'node:path';
 import type { Readable } from 'node:stream';
 import { readArchive } from '../../test/util-archive.ts';
 import { readFromStreamTillEnd } from '../../test/util-stream.ts';
+import {
+  compileSearchQuery,
+  parseSearchQuery,
+  caseSearchFields
+} from '@utrad-ical/circus-api-schema/searchQuery';
 
 let apiTest: ApiTest, ax: typeof apiTest.clients;
 before(async () => {
@@ -53,6 +58,25 @@ describe('search', () => {
     assert.equal(res.status, 200);
     assert.equal(res.data.items.length, 1);
     assert.equal(res.data.items[0].patientInfo.patientName, 'Anzu');
+  });
+
+  test('filters cases by a filter made from a search condition', async () => {
+    const toFilter = (text: string) =>
+      JSON.stringify(
+        compileSearchQuery(parseSearchQuery(text), caseSearchFields)
+      );
+    const res = await ax.bob.get('api/cases', {
+      params: { filter: toFilter('tag:happy') }
+    });
+    assert.equal(res.status, 200);
+    assert.equal(res.data.items.length, 1);
+    assert.deepEqual(res.data.items[0].tags, ['happy']);
+    const res2 = await ax.carol.get('api/cases', {
+      params: { filter: toFilter('patientName:An*') }
+    });
+    assert.equal(res2.status, 200);
+    assert.equal(res2.data.items.length, 1);
+    assert.equal(res2.data.items[0].patientInfo.patientName, 'Anzu');
   });
 
   test('returns 400 when a user without permission filters by patient information', async () => {

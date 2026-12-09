@@ -86,7 +86,8 @@ export const mongoFilter = (fields: Record<string, z.ZodType>) => {
       ...conditions,
       $and: z.array(filter).optional(),
       $or: z.array(filter).optional(),
-      $nor: z.array(filter).min(1).optional()
+      // Not `.min(1)`: a check on the array breaks encoding the dates in it
+      $nor: z.tuple([filter], filter).optional()
     })
   );
   return filter;

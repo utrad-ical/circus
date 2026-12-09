@@ -1,0 +1,166 @@
+import type { FC } from 'react';
+import React, { useEffect } from 'react';
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  useLocation
+} from '@tanstack/react-router';
+import { DialogHost } from '#components/dialogs.tsx';
+import AdminIndex from '#pages/admin/AdminIndex.tsx';
+import GeneralAdmin from '#pages/admin/GeneralAdmin.tsx';
+import GroupAdmin from '#pages/admin/GroupAdmin.tsx';
+import PluginAdmin from '#pages/admin/PluginAdmin.tsx';
+import PluginJobManagerAdmin from '#pages/admin/PluginJobManagerAdmin.tsx';
+import PluginJobQueueAdmin from '#pages/admin/PluginJobQueueAdmin.tsx';
+import ProjectAdmin from '#pages/admin/ProjectAdmin.tsx';
+import UserAdmin from '#pages/admin/UserAdmin.tsx';
+import Application from '#pages/Application.tsx';
+import CaseDetail from '#pages/case-detail/CaseDetail.tsx';
+import CreateNewCase from '#pages/CreateNewCase.tsx';
+import CreateNewJob from '#pages/CreateNewJob.tsx';
+import HomePage from '#pages/HomePage.tsx';
+import ImportCase from '#pages/ImportCase.tsx';
+import ImportSeries from '#pages/ImportSeries.tsx';
+import LoginScreen from '#pages/LoginScreen.tsx';
+import MyCaseList from '#pages/mylist/MyCaseList.tsx';
+import MyPluginJobList from '#pages/mylist/MyPluginJobList.tsx';
+import MySeriesList from '#pages/mylist/MySeriesList.tsx';
+import NotFound from '#pages/NotFound.tsx';
+import OneTimeLogin from '#pages/OneTimeLogin.tsx';
+import PluginJobDetail from '#pages/plugin-job-detail/PluginJobDetail.tsx';
+import Preferences from '#pages/Preferences.tsx';
+import CaseSearch from '#pages/search/CaseSearch.tsx';
+import PluginJobQueueSearch from '#pages/search/PluginJobQueueSearch.tsx';
+import PluginJobSearch from '#pages/search/PluginJobSearch.tsx';
+import SeriesSearch from '#pages/search/SeriesSearch.tsx';
+import SeriesDetail from '#pages/SeriesDetail.tsx';
+import TokenManagement from '#pages/TokenManagement.tsx';
+import { dismissMessageOnPageChange } from '#store/messages.ts';
+import { store } from '#store/index.ts';
+import { useLoginManager } from '#utils/loginManager.ts';
+
+const optionalString = (value: unknown) =>
+  typeof value === 'string' ? value : undefined;
+
+const Root: FC = () => {
+  const manager = useLoginManager();
+  const pathname = useLocation({ select: location => location.pathname });
+  useEffect(() => {
+    // Hide message boxes which should not persist across page changes
+    store.dispatch(dismissMessageOnPageChange());
+    // Load user information again to check login status
+    if (pathname !== '/') manager.refreshUserInfo(false);
+  }, [manager, pathname]);
+
+  return (
+    <>
+      <Outlet />
+      <DialogHost />
+    </>
+  );
+};
+
+const rootRoute = createRootRoute({
+  component: Root,
+  notFoundComponent: NotFound
+});
+
+const page = <TPath extends string>(path: TPath, component: FC) =>
+  createRoute({ getParentRoute: () => appRoute, path, component });
+
+const loginRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/',
+  component: LoginScreen
+});
+
+const oneTimeLoginRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'otp',
+  validateSearch: (
+    search: Record<string, unknown>
+  ): { pwd?: string; redirect?: string } => ({
+    pwd: optionalString(search.pwd),
+    redirect: optionalString(search.redirect)
+  }),
+  component: OneTimeLogin
+});
+
+/** The pages with the navigation bar, shown after logging in */
+const appRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: 'app',
+  component: () => (
+    <Application>
+      <Outlet />
+    </Application>
+  )
+});
+
+const pluginJobDetailRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'plugin-job/$jobId',
+  validateSearch: (
+    search: Record<string, unknown>
+  ): { initialmode?: string } => ({
+    initialmode: optionalString(search.initialmode)
+  }),
+  component: PluginJobDetail
+});
+
+const routeTree = rootRoute.addChildren([
+  loginRoute,
+  oneTimeLoginRoute,
+  appRoute.addChildren([
+    page('home', HomePage),
+    page('plugin-job-queue', PluginJobQueueSearch),
+    page('import-series', ImportSeries),
+    page('import-case', ImportCase),
+    page('new-case/$seriesUid', CreateNewCase),
+    page('new-job/$seriesUid', CreateNewJob),
+    page('admin', AdminIndex),
+    page('admin/general', GeneralAdmin),
+    page('admin/group', GroupAdmin),
+    page('admin/user', UserAdmin),
+    page('admin/project', ProjectAdmin),
+    page('admin/plugin-job-manager', PluginJobManagerAdmin),
+    page('admin/plugins', PluginAdmin),
+    page('admin/plugin-job-queue', PluginJobQueueAdmin),
+    page('browse/series', SeriesSearch),
+    page('browse/series/preset/$presetName', SeriesSearch),
+    page('browse/series/mylist/{-$myListId}', MySeriesList),
+    page('browse/case', CaseSearch),
+    page('browse/case/preset/$presetName', CaseSearch),
+    page('browse/case/mylist/{-$myListId}', MyCaseList),
+    page('browse/plugin-jobs', PluginJobSearch),
+    page('browse/plugin-jobs/preset/$presetName', PluginJobSearch),
+    page('browse/plugin-jobs/mylist/{-$myListId}', MyPluginJobList),
+    page('series/$uid', SeriesDetail),
+    page('case/$caseId', CaseDetail),
+    pluginJobDetailRoute,
+    page('preference', Preferences),
+    page('tokens', TokenManagement)
+  ])
+]);
+
+export const router = createRouter({
+  routeTree,
+  // Plain strings as in URLSearchParams, not JSON (`?pwd=123` stays a string)
+  parseSearch: search => Object.fromEntries(new URLSearchParams(search)),
+  stringifySearch: search => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(search)) {
+      if (value !== undefined) params.set(key, String(value));
+    }
+    const str = params.toString();
+    return str ? `?${str}` : '';
+  }
+});
+
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: typeof router;
+  }
+}

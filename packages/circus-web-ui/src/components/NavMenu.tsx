@@ -8,7 +8,7 @@ import React, {
   useRef,
   useState
 } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '@tanstack/react-router';
 import moveMenuFocus from '#utils/menuKeyboard.ts';
 import Icon from './Icon.tsx';
 import styles from './NavMenu.module.css';

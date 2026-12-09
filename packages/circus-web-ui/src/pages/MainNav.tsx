@@ -3,7 +3,7 @@ import Icon from '#components/Icon.tsx';
 import NavMenu, { NavMenuHeader, NavSubMenu } from '#components/NavMenu.tsx';
 import React, { type FC, type MouseEvent } from 'react';
 import { useAppSelector } from '#store/index.ts';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import type { MyList, MyListResourceType } from '@utrad-ical/circus-api-schema';
 import { namedSearchPresets } from '#utils/searchPresets.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
@@ -90,7 +90,7 @@ const MainNav: FC<{}> = props => {
 
   const onLogout = async (ev: MouseEvent) => {
     ev.preventDefault();
-    navigate('/');
+    navigate({ to: '/' });
   };
 
   const currentCase = pathname.split('/').slice(-1)[0];

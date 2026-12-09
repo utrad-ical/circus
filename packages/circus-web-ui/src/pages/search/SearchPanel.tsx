@@ -7,7 +7,7 @@ import { useLoginManager } from '#utils/loginManager.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
 import type { PresetSearchName } from '#utils/searchPresets.ts';
 import * as searches from '#store/searches.ts';
-import { useParams } from 'react-router-dom';
+import { useParams } from '@tanstack/react-router';
 import styles from './SearchPanel.module.css';
 
 const StateSavingCollapser: React.FC<any> = props => {
@@ -42,7 +42,7 @@ const SearchPanel = <T extends object>(props: {
     conditionEditor: ConditionEditor
   } = props;
 
-  const presetName = useParams<any>().presetName as string | undefined;
+  const { presetName } = useParams({ strict: false });
   const user = useLoginUser()!;
   const dispatch = useAppDispatch();
   const loginManager = useLoginManager();

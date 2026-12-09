@@ -20,7 +20,7 @@ import SearchResultsView, {
 } from '#components/SearchResultsView.tsx';
 import React, { Fragment } from 'react';
 import { useAppDispatch, useAppSelector } from '#store/index.ts';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useMatch, useNavigate } from '@tanstack/react-router';
 import * as searches from '#store/searches.ts';
 import styles from './PluginJobSearchResults.module.css';
 import { api } from '#utils/api.ts';
@@ -38,20 +38,20 @@ import {
 const Operation: DataGridRenderer<PluginJobSearchItem> = props => {
   const { value: job } = props;
   const dispatch = useAppDispatch();
-  const location = useLocation();
   const showMessage = useShowMessage();
-  const searchName =
-    location.pathname.indexOf('/browse/plugin-jobs/mylist') === 0
-      ? 'myPluginJobList'
-      : 'pluginJob';
+  const searchName = useMatch({
+    from: '/app/browse/plugin-jobs/mylist/{-$myListId}',
+    shouldThrow: false
+  })
+    ? 'myPluginJobList'
+    : 'pluginJob';
   const search = useAppSelector(state => state.searches.searches[searchName]);
   const navigate = useNavigate();
 
   const handleViewClick = () => {
     if (job.status !== 'finished') return;
     dispatch(searches.setNextPreviousList(search?.results?.indexes ?? []));
-    const url = `/plugin-job/${job.jobId}`;
-    navigate(url);
+    navigate({ to: '/plugin-job/$jobId', params: { jobId: job.jobId } });
   };
 
   const handleMenuClick = async (selection: any) => {

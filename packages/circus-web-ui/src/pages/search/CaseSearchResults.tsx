@@ -21,7 +21,7 @@ import { namedProjectTags } from '#utils/projectTags.ts';
 import { PhysicalTag } from '#components/Tag.tsx';
 import React, { useMemo, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '#store/index.ts';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useMatch } from '@tanstack/react-router';
 import * as searches from '#store/searches.ts';
 import { updateSearch } from '#store/searches.ts';
 import { api } from '#utils/api.ts';
@@ -39,10 +39,12 @@ const Operation: React.FC<{
 }> = props => {
   const item = props.value;
   const dispatch = useAppDispatch();
-  const searchName =
-    useLocation().pathname.indexOf('/browse/case/mylist') === 0
-      ? 'myCaseList'
-      : 'case';
+  const searchName = useMatch({
+    from: '/app/browse/case/mylist/{-$myListId}',
+    shouldThrow: false
+  })
+    ? 'myCaseList'
+    : 'case';
   const search = useAppSelector(state => state.searches.searches[searchName]);
   const handleClick = () => {
     dispatch(searches.setNextPreviousList(search?.results?.indexes ?? []));
@@ -50,7 +52,7 @@ const Operation: React.FC<{
 
   return (
     <div className="register">
-      <Link to={`/case/${item.caseId}`}>
+      <Link to="/case/$caseId" params={{ caseId: item.caseId }}>
         <Button
           icon="circus-case"
           size="small"

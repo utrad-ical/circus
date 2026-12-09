@@ -6,7 +6,7 @@ import Panel, {
   PanelListItem
 } from '#components/Panel.tsx';
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, type LinkProps } from '@tanstack/react-router';
 import ProjectDisplay from '#components/ProjectDisplay.tsx';
 import Icon from '#components/Icon.tsx';
 import TimeDisplay from '#components/TimeDisplay.tsx';
@@ -132,7 +132,7 @@ const Profile: React.FC<{}> = props => {
 };
 
 const Menu: React.FC<{
-  link: string;
+  link: LinkProps['to'];
   icon: string;
   title: string;
   description: string;

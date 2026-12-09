@@ -1,11 +1,13 @@
 import React, { useMemo } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams } from '@tanstack/react-router';
 import type { SearchResource } from '#store/searches.ts';
 import CaseSearchResultsView from '../search/CaseSearchResults.tsx';
 import MyListPage from './MyListPage.tsx';
 
 const MyCaseList: React.FC<{}> = props => {
-  const { myListId } = useParams<{ myListId?: string }>();
+  const { myListId } = useParams({
+    from: '/app/browse/case/mylist/{-$myListId}'
+  });
 
   const resource = useMemo<SearchResource>(
     () => ({

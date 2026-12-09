@@ -1,7 +1,7 @@
 import Button from '#components/Button.tsx';
 import Icon from '#components/Icon.tsx';
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '@tanstack/react-router';
 import type { MyList } from '@utrad-ical/circus-api-schema';
 import styles from './MyListArray.module.css';
 

@@ -28,7 +28,7 @@ import React, {
   useState
 } from 'react';
 import { useAppDispatch } from '#store/index.ts';
-import { Link, useBlocker, useParams } from 'react-router-dom';
+import { Link, useBlocker, useParams } from '@tanstack/react-router';
 import { showMessage } from '#store/messages.ts';
 import { newSearch } from '#store/searches.ts';
 import type { Series } from '@utrad-ical/circus-api-schema';
@@ -51,7 +51,7 @@ import styles from './CaseDetail.module.css';
 const pageTransitionMessage = `Are you sure you want to leave?\nIf you leave before saving, your changes will be lost.`;
 
 const CaseDetail: React.FC<{}> = () => {
-  const caseId = useParams<{ caseId: string }>().caseId;
+  const { caseId } = useParams({ from: '/app/case/$caseId' });
   const [caseStore, caseDispatch] = useReducer(
     caseStoreReducer,
     caseStoreReducer(undefined as any, { type: 'dummy' }) // gets initial state
@@ -70,26 +70,11 @@ const CaseDetail: React.FC<{}> = () => {
   const accessibleProjects = useMemo(() => user.accessibleProjects, [user]);
   const isUpdated = caseStore.currentHistoryIndex > 0;
 
-  useBlocker(({ currentLocation, nextLocation, historyAction }) => {
-    if (isUpdated) {
-      const ok = window.confirm(pageTransitionMessage);
-      return !ok;
-    }
-    return false;
+  // Also warns before reloading or closing the page
+  useBlocker({
+    shouldBlockFn: () => isUpdated && !window.confirm(pageTransitionMessage),
+    enableBeforeUnload: () => isUpdated
   });
-
-  // warn before reloading or closing page with unsaved changes
-  useEffect(() => {
-    const handler = (e: BeforeUnloadEvent) => {
-      e.returnValue = () => true;
-    };
-    if (isUpdated) {
-      window.addEventListener('beforeunload', handler);
-    }
-    return () => {
-      window.removeEventListener('beforeunload', handler);
-    };
-  }, [isUpdated]);
 
   useEffect(() => {
     let isMounted = true;
@@ -475,7 +460,7 @@ const RelevantCases: React.FC<{
         caption: '',
         renderer: ({ value }) =>
           currentCaseId === value.caseId ? null : (
-            <Link to={`/case/${value.caseId}`}>
+            <Link to="/case/$caseId" params={{ caseId: value.caseId }}>
               <Button icon="circus-case" size="small" variant="primary">
                 View
               </Button>

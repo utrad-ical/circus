@@ -27,10 +27,14 @@ import caseCreate from './commands/case-create.ts';
 import caseCreateArgs from './commands/case-create.args.ts';
 import caseExport from './commands/case-export.ts';
 import caseExportArgs from './commands/case-export.args.ts';
+import caseSearch from './commands/case-search.ts';
+import caseSearchArgs from './commands/case-search.args.ts';
 import get from './commands/get.ts';
 import getArgs from './commands/get.args.ts';
 import jobCreate from './commands/job-create.ts';
 import jobCreateArgs from './commands/job-create.args.ts';
+import jobSearch from './commands/job-search.ts';
+import jobSearchArgs from './commands/job-search.args.ts';
 import mylistShow from './commands/mylist-show.ts';
 import mylistShowArgs from './commands/mylist-show.args.ts';
 import patch from './commands/patch.ts';
@@ -43,6 +47,8 @@ import seriesImport from './commands/series-import.ts';
 import seriesImportArgs from './commands/series-import.args.ts';
 import seriesExport from './commands/series-export.ts';
 import seriesExportArgs from './commands/series-export.args.ts';
+import seriesSearch from './commands/series-search.ts';
+import seriesSearchArgs from './commands/series-search.args.ts';
 
 const commandGroups: {
   name: string;
@@ -70,8 +76,9 @@ const commandGroups: {
   },
   {
     name: 'case',
-    description: 'Create, revise, and export cases',
+    description: 'Search, create, revise, and export cases',
     commands: [
+      [caseSearchArgs, caseSearch],
       [caseCreateArgs, caseCreate],
       [caseAddrevArgs, caseAddrev],
       [caseExportArgs, caseExport]
@@ -79,13 +86,17 @@ const commandGroups: {
   },
   {
     name: 'job',
-    description: 'Manage plug-in jobs',
-    commands: [[jobCreateArgs, jobCreate]]
+    description: 'Search and create plug-in jobs',
+    commands: [
+      [jobSearchArgs, jobSearch],
+      [jobCreateArgs, jobCreate]
+    ]
   },
   {
     name: 'series',
-    description: 'Import DICOM data and export series volumes',
+    description: 'Search, import, and export DICOM series',
     commands: [
+      [seriesSearchArgs, seriesSearch],
       [seriesImportArgs, seriesImport],
       [seriesExportArgs, seriesExport]
     ]

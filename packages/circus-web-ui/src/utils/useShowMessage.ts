@@ -8,6 +8,7 @@ interface Options {
    * automatically dismissed before showing this box.
    */
   tag?: string;
+  /** Defaults to true */
   dismissOnPageChange?: boolean;
   short?: boolean;
 }
@@ -16,7 +17,7 @@ const useShowMessage = () => {
   const dispatch = useAppDispatch();
   /**
    * Adds/hides message boxes.
-   * By default, message boxes are not closed unless manually dismissed.
+   * By default, message boxes are closed when the page changes.
    * 'Short' messages are automatically dismissed after 5 seconds.
    */
   const show = (

@@ -8,6 +8,7 @@ export interface MessageBox {
   message: ReactChild;
   tag: string | null;
   style: string;
+  /** Whether the box is closed when the page changes */
   dismissOnPageChange: boolean;
 }
 
@@ -34,12 +35,12 @@ const slice = createSlice({
         message: action.payload.message,
         tag: typeof action.payload.tag === 'string' ? action.payload.tag : null,
         style: action.payload.style ?? 'info',
-        dismissOnPageChange: !!action.payload.dismissOnPageChange
+        dismissOnPageChange: action.payload.dismissOnPageChange ?? true
       });
       return boxes;
     },
     dismissMessageOnPageChange: state => {
-      return state.filter(box => box.dismissOnPageChange === true);
+      return state.filter(box => !box.dismissOnPageChange);
     },
     dismissMessage: (state, action: PayloadAction<{ id: string }>) => {
       return state.filter(box => box.id !== action.payload.id);

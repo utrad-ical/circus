@@ -2,7 +2,8 @@ import React, { useContext } from 'react';
 import { createApiCaller } from './api.ts';
 import {
   broadcastSessionChange,
-  isSessionUserChangedError
+  isSessionUserChangedError,
+  resetSessionUserChanged
 } from './sessionUserCheck.ts';
 import type { Dispatch } from '@reduxjs/toolkit';
 import type {
@@ -47,6 +48,7 @@ const loginManager = (
     });
     // The user may have changed
     clearUserData();
+    resetSessionUserChanged();
     // Learn who we are now, and tell other tabs
     const userEmail = await loadUserInfo(true);
     if (userEmail) broadcastSessionChange(userEmail);

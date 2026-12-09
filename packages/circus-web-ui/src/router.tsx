@@ -36,7 +36,11 @@ import MySeriesList from '#pages/mylist/MySeriesList.tsx';
 import NotFound from '#pages/NotFound.tsx';
 import OneTimeLogin from '#pages/OneTimeLogin.tsx';
 import PluginJobDetail from '#pages/plugin-job-detail/PluginJobDetail.tsx';
-import RouteError, { NotLoggedInError } from '#pages/RouteError.tsx';
+import RouteError, {
+  NotLoggedInError,
+  SessionUserChangedError
+} from '#pages/RouteError.tsx';
+import { hasSessionUserChanged } from '#utils/sessionUserCheck.ts';
 import Preferences from '#pages/Preferences.tsx';
 import CaseSearch from '#pages/search/CaseSearch.tsx';
 import PluginJobQueueSearch from '#pages/search/PluginJobQueueSearch.tsx';
@@ -143,6 +147,7 @@ const appRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'app',
   beforeLoad: async ({ preload }) => {
+    if (hasSessionUserChanged()) throw new SessionUserChangedError();
     if (store.getState().loginUser.data) {
       // Check the login state without waiting, as before
       if (!preload) appLoginManager.refreshUserInfo(false);

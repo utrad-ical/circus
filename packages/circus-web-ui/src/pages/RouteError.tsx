@@ -3,12 +3,21 @@ import React from 'react';
 import type { ErrorComponentProps } from '@tanstack/react-router';
 import Alert from '#components/Alert.tsx';
 import { ApiHttpError } from '#utils/apiHttpError.ts';
+import { sessionUserChangedMessage } from '#utils/sessionUserCheck.ts';
 
 /** Thrown before loading a page when the user is not logged in */
 export class NotLoggedInError extends Error {
   constructor() {
     super('Not logged in');
     this.name = 'NotLoggedInError';
+  }
+}
+
+/** Thrown before loading a page when another tab has changed the user */
+export class SessionUserChangedError extends Error {
+  constructor() {
+    super(sessionUserChangedMessage);
+    this.name = 'SessionUserChangedError';
   }
 }
 

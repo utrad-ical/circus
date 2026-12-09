@@ -38,9 +38,21 @@ export const searchArgs =
           Fields: ${Object.keys(fields).join(', ')}
 
           How to write search conditions:
-            ${docsUrl}
+            field:value         exact match (case-sensitive)
+            field:a,b           a or b
+            field:>10  >=  <  <=  compare numbers and dates
+            field:10..20        from 10 to 20 (inclusive)
+            field:JOHN*         * matches any characters
+            field:"two words"   quote values with spaces or ( ) , ..
+            a:x b:y             both (AND)
+            a:x OR b:y          either (uppercase OR)
+            -a:x                exclude
+            ( ... )             group
+            Dates: 2026-01-31, today, -7d, -2w, -3mo, -1y
 
-        ${examples}
+            Details: ${docsUrl}
+
+        ${examples.trim()}
         `
       );
 

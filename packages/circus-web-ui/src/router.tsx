@@ -261,7 +261,11 @@ const pluginJobDetailRoute = createRoute({
       )
     ]);
   },
-  component: PluginJobDetail
+  // A new feedback state for each job
+  component: () => {
+    const { jobId } = pluginJobDetailRoute.useParams();
+    return <PluginJobDetail key={jobId} />;
+  }
 });
 
 const routeTree = rootRoute.addChildren([

@@ -14,7 +14,9 @@ export const seriesDoc = z
     ),
     seriesDate: dateField()
       .nullable()
-      .describe('The "series date" written in the DICOM file.'),
+      .describe(
+        'The date and time the series was taken (Study Date and Time if Series Date is absent).'
+      ),
     modality: z.string().max(10),
     seriesDescription: z.string(),
     bodyPart: z.string(),

@@ -1,5 +1,4 @@
 import type { SearchFields } from '@utrad-ical/circus-api-schema/searchQuery';
-import { format } from 'date-fns';
 import React, {
   type FC,
   type KeyboardEvent,
@@ -8,8 +7,11 @@ import React, {
   useState
 } from 'react';
 import Button from '#components/Button.tsx';
-import DatePicker from '#components/DatePicker.tsx';
+import DateRangePicker from '#components/DateRangePicker.tsx';
 import Input from '#components/Input.tsx';
+import RelativeDatePicker, {
+  type RelativeDate
+} from '#components/RelativeDatePicker.tsx';
 import MultiSelect from '#components/MultiSelect.tsx';
 import Select from '#components/Select.tsx';
 import {
@@ -32,13 +34,8 @@ const compareOps: { [op in CompareOp]: string } = {
   between: 'between'
 };
 
-const datePresets: { caption: string; op: CompareOp; a: string; b?: string }[] =
-  [
-    { caption: 'Today', op: '=', a: 'today' },
-    { caption: 'Last 7 days', op: 'between', a: '-6d', b: 'today' },
-    { caption: 'Last 30 days', op: 'between', a: '-29d', b: 'today' },
-    { caption: 'Last year', op: 'between', a: '-1y', b: 'today' }
-  ];
+/** Dates are compared by the day */
+const dateOps = { '=': 'on', '<': 'before', '>': 'after', between: 'between' };
 
 type BoxProps = {
   value: string;
@@ -59,26 +56,23 @@ const NumberInput: FC<BoxProps> = props => {
   );
 };
 
-/** A box for a date (`2026-01-01` or `-7d`) with a calendar */
-const DateInput: FC<BoxProps> = props => {
-  const { value, onChange, onKeyDown } = props;
-  const isAbsolute = /^\d{4}-\d{2}-\d{2}$/.test(value);
-  return (
-    <span className={styles.dateInput}>
-      <Input
-        size="small"
-        value={value}
-        placeholder="YYYY-MM-DD or -7d"
-        onChange={ev => onChange(ev.target.value)}
-        onKeyDown={onKeyDown}
-      />
-      <DatePicker
-        size="small"
-        value={isAbsolute ? value : format(new Date(), 'yyyy-MM-dd')}
-        onChange={onChange}
-      />
-    </span>
-  );
+const units = { d: 'day', w: 'week', mo: 'month', y: 'year' } as const;
+
+/** `today`, `-7d`, `+7d` or `2026-01-01` for `RelativeDatePicker` */
+const toRelativeDate = (value: string): RelativeDate => {
+  if (value === 'today') return [0, 'day'];
+  const m = /^([+-]\d+)(d|w|mo|y)$/.exec(value);
+  if (m) return [Number(m[1]), units[m[2] as keyof typeof units]];
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+};
+
+const fromRelativeDate = (date: RelativeDate): string => {
+  if (date === null) return '';
+  if (typeof date === 'string') return date;
+  const [n, unit] = date;
+  if (n === 0) return 'today';
+  const short = Object.entries(units).find(([, u]) => u === unit)![0];
+  return `${n < 0 ? '-' : '+'}${Math.abs(n)}${short}`;
 };
 
 /**
@@ -173,49 +167,60 @@ const TermEditor: FC<{
           />
         );
       case 'number':
-      case 'date': {
-        const Box = field.kind === 'date' ? DateInput : NumberInput;
         return (
-          <>
-            {field.kind === 'date' && (
-              <div className={styles.presets}>
-                {datePresets.map(p => (
-                  <Button
-                    key={p.caption}
-                    size="xsmall"
-                    onClick={() => update({ op: p.op, a: p.a, b: p.b ?? '' })}
-                  >
-                    {p.caption}
-                  </Button>
-                ))}
-              </div>
+          <div className={styles.row}>
+            <Select
+              size="small"
+              options={compareOps}
+              value={draft.op}
+              onChange={op => update({ op })}
+            />
+            <NumberInput
+              value={draft.a}
+              onChange={a => update({ a })}
+              onKeyDown={handleKeyDown}
+            />
+            {draft.op === 'between' && (
+              <>
+                and
+                <NumberInput
+                  value={draft.b}
+                  onChange={b => update({ b })}
+                  onKeyDown={handleKeyDown}
+                />
+              </>
             )}
-            <div className={styles.row}>
-              <Select
-                size="small"
-                options={compareOps}
-                value={draft.op}
-                onChange={op => update({ op })}
-              />
-              <Box
-                value={draft.a}
-                onChange={a => update({ a })}
-                onKeyDown={handleKeyDown}
-              />
-              {draft.op === 'between' && (
-                <>
-                  and
-                  <Box
-                    value={draft.b}
-                    onChange={b => update({ b })}
-                    onKeyDown={handleKeyDown}
-                  />
-                </>
-              )}
-            </div>
-          </>
+          </div>
         );
-      }
+      case 'date':
+        return (
+          <div className={styles.row}>
+            <Select
+              size="small"
+              options={dateOps}
+              value={draft.op}
+              onChange={op => update({ op })}
+            />
+            {draft.op === 'between' ? (
+              <DateRangePicker
+                size="small"
+                value={{
+                  from: toRelativeDate(draft.a),
+                  to: toRelativeDate(draft.b)
+                }}
+                onChange={({ from, to }) =>
+                  update({ a: fromRelativeDate(from), b: fromRelativeDate(to) })
+                }
+              />
+            ) : (
+              <RelativeDatePicker
+                size="small"
+                value={toRelativeDate(draft.a)}
+                onChange={date => update({ a: fromRelativeDate(date) })}
+              />
+            )}
+          </div>
+        );
     }
   };
 

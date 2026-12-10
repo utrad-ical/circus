@@ -45,8 +45,8 @@ export const useAppDispatch = useDispatch.withTypes<AppDispatch>();
 /**
  * The thunk action type. See the advanced tutorial of Redux Toolkit.
  */
-export type AppThunk = ThunkAction<
-  void, // the thunk doesn't return anything
+export type AppThunk<R = void> = ThunkAction<
+  R, // what the thunk returns (nothing by default)
   RootState, // state type for getState
   unknown, // no extra argument
   Action<string> // dispatch will accept this action type

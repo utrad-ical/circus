@@ -265,10 +265,11 @@ export const updateSearch = (
   };
 };
 
+/** Saves a preset, asking its name; resolves to the name if saved */
 export const savePreset = (
   searchName: PresetSearchName,
   query: string
-): AppThunk => {
+): AppThunk<Promise<string | undefined>> => {
   return async (dispatch, getState) => {
     const state = getState();
     const user = state.loginUser.data!;
@@ -293,5 +294,24 @@ export const savePreset = (
       data: { [key]: newPresets }
     });
     dispatch(setBusy({ searchName, isFetching: false }));
+    return presetName;
+  };
+};
+
+/** Removes a preset after asking; resolves to whether it was removed */
+export const deletePreset = (
+  searchName: PresetSearchName,
+  presetName: string
+): AppThunk<Promise<boolean>> => {
+  return async (dispatch, getState) => {
+    const user = getState().loginUser.data!;
+    const key = `${searchName}SearchPresets` as const;
+    if (!(await confirm(`Remove the preset "${presetName}"?`))) return false;
+    const presets = user.preferences[key] ?? [];
+    await api<unknown, UserPreferences>('preferences', {
+      method: 'patch',
+      data: { [key]: presets.filter(preset => preset.name !== presetName) }
+    });
+    return true;
   };
 };

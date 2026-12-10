@@ -202,7 +202,7 @@ export const newDraft = (field: UiField): Draft => ({
   mode: field.defaultMode ?? 'exact',
   text: '',
   selected: [],
-  op: '=',
+  op: field.kind === 'date' ? 'between' : '=',
   a: '',
   b: ''
 });
@@ -221,6 +221,11 @@ export const itemToDraft = (item: Item, field: UiField): Draft => {
     case 'range':
       return { ...draft, op: 'between', a: term.min, b: term.max };
     default:
+      // A date range may be open on one side
+      if (field.kind === 'date' && term.op === '>=')
+        return { ...draft, op: 'between', a: term.value };
+      if (field.kind === 'date' && term.op === '<=')
+        return { ...draft, op: 'between', b: term.value };
       return { ...draft, op: term.op, a: term.value };
   }
 };
@@ -269,10 +274,20 @@ export const draftToItem = (
       op: 'match',
       values: draft.selected.map(v => [v])
     };
+  } else if (field.kind === 'date' && draft.op === 'between') {
+    const { a, b } = draft;
+    if (!a && !b) return 'Choose a date.';
+    term =
+      a && b
+        ? { type: 'term', key, op: 'range', min: a, max: b }
+        : a
+          ? { type: 'term', key, op: '>=', value: a }
+          : { type: 'term', key, op: '<=', value: b };
   } else {
     const a = draft.a.trim();
     const b = draft.b.trim();
-    if (!a || (draft.op === 'between' && !b)) return 'Enter a value.';
+    if (!a || (draft.op === 'between' && !b))
+      return field.kind === 'date' ? 'Choose a date.' : 'Enter a value.';
     term =
       draft.op === '='
         ? { type: 'term', key, op: 'match', values: [[a]] }

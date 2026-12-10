@@ -11,10 +11,8 @@ import {
   Times
 } from './SearchResultRenderer.tsx';
 import { useUrlList } from '#utils/searchList.ts';
-import { listPages } from '#utils/searchPresets.ts';
-import SearchResultsView, {
-  makeSortOptions
-} from '#components/SearchResultsView.tsx';
+import { listPages, makeSortOptions } from '#utils/searchPresets.ts';
+import SearchResultsView from '#components/SearchResultsView.tsx';
 
 const sortOptions = makeSortOptions({
   jobId: 'job id'

@@ -11,10 +11,8 @@ import DropdownButton from '#components/DropdownButton.tsx';
 import Icon from '#components/Icon.tsx';
 import MenuItem from '#components/MenuItem.tsx';
 import MyListDropdown from '#components/MyListDropdown.tsx';
-import SearchResultsView, {
-  makeSortOptions,
-  patientInfoSearchOptions
-} from '#components/SearchResultsView.tsx';
+import SearchResultsView from '#components/SearchResultsView.tsx';
+import { searchPages } from '#utils/searchPresets.ts';
 import * as mr from 'multi-integer-range';
 import React, { Fragment } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -205,13 +203,7 @@ const DataView: React.FC<{
   );
 };
 
-const sortOptions = makeSortOptions({
-  createdAt: 'series import time',
-  seriesUid: 'series instance UID',
-  seriesDate: 'series date',
-  modality: 'modality',
-  ...patientInfoSearchOptions
-});
+const { sortOptions } = searchPages.series;
 
 const SeriesSearchResults: React.FC<{
   list: ListState<Series>;

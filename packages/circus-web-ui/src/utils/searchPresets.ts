@@ -14,31 +14,64 @@ type SearchPresetKey = Extract<keyof UserPreferences, `${string}SearchPresets`>;
 export type PresetSearchName =
   SearchPresetKey extends `${infer Name}SearchPresets` ? Name : never;
 
+export const patientInfoSearchOptions: { readonly [key: string]: string } = {
+  'patientInfo.patientName': 'patient name',
+  'patientInfo.patientId': 'patient ID',
+  'patientInfo.age': 'patient age'
+};
+
+/** Makes the options of the sort order (e.g., `-createdAt`) */
+export const makeSortOptions = (sortKeys: { [key: string]: string }) => {
+  const options: { [key: string]: string } = {};
+  Object.keys(sortKeys).forEach(k => {
+    options[`-${k}`] = `${sortKeys[k]} desc`;
+    options[k] = `${sortKeys[k]} asc`;
+  });
+  return options;
+};
+
 /** The search pages with a condition bar */
 export const searchPages: {
   [name in PresetSearchName]: {
     endPoint: string;
     fields: SearchFields;
     defaultSort: string;
+    sortOptions: { [sort: string]: string };
   };
 } = {
   series: {
     endPoint: 'series',
     fields: seriesSearchFields,
-    defaultSort: '-createdAt'
+    defaultSort: '-createdAt',
+    sortOptions: makeSortOptions({
+      createdAt: 'series import time',
+      seriesUid: 'series instance UID',
+      seriesDate: 'series date',
+      modality: 'modality',
+      ...patientInfoSearchOptions
+    })
   },
   case: {
     endPoint: 'cases',
     fields: caseSearchFields,
-    defaultSort: '-createdAt'
+    defaultSort: '-createdAt',
+    sortOptions: makeSortOptions({
+      createdAt: 'case create time',
+      updatedAt: 'case updated time',
+      projectId: 'project',
+      ...patientInfoSearchOptions
+    })
   },
   pluginJob: {
     endPoint: 'plugin-jobs',
     fields: pluginJobSearchFields,
-    defaultSort: '-createdAt'
+    defaultSort: '-createdAt',
+    sortOptions: makeSortOptions({
+      createdAt: 'job date',
+      ...patientInfoSearchOptions
+    })
   }
 };
-
 export type SearchPreset = NonNullable<
   UserPreferences['seriesSearchPresets']
 >[number];

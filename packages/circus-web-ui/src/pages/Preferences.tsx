@@ -15,42 +15,8 @@ import { useUserPreferences } from '#utils/useLoginUser.ts';
 import useShowMessage from '#utils/useShowMessage.ts';
 import type { UserPreferences } from '@utrad-ical/circus-api-schema';
 import ScrollbarEditor from './ScrollBarsEditor.tsx';
+import SearchPresetsEditor from './SearchPresetsEditor.tsx';
 import { preferencesQuery } from '../queries.ts';
-
-const PresetDeleteEditor: et.Editor<
-  UserPreferences['caseSearchPresets']
-> = props => {
-  const { value = [], onChange } = props;
-
-  const handleDeleteClick = (presetName: string) => {
-    const newValue = value.filter(preset => preset.name !== presetName);
-    onChange(newValue);
-  };
-
-  if (!Array.isArray(value) || !value.length) {
-    return <div className={u.muted}>(no presets)</div>;
-  }
-
-  return (
-    <ul className={u.plainList}>
-      {value.map(preset => {
-        return (
-          <li key={preset.name}>
-            {preset.name} <code className={u.muted}>{preset.query}</code>{' '}
-            <Button
-              size="xsmall"
-              variant="primary"
-              icon="material-close"
-              onClick={() => handleDeleteClick(preset.name)}
-            >
-              Delete
-            </Button>
-          </li>
-        );
-      })}
-    </ul>
-  );
-};
 
 const TemplateEditor: et.Editor<string[] | undefined> = props => {
   const { value = [], onChange } = props;
@@ -138,24 +104,6 @@ const appearanceProperties: PropertyEditorProperties<UserPreferences> = [
     key: 'personalInfoView',
     caption: 'Show personal info',
     editor: et.checkbox({ label: 'show' }) as et.Editor<boolean | undefined>
-  }
-];
-
-const searchProperties: PropertyEditorProperties<UserPreferences> = [
-  {
-    key: 'caseSearchPresets',
-    caption: 'Case search presets',
-    editor: PresetDeleteEditor
-  },
-  {
-    key: 'seriesSearchPresets',
-    caption: 'Series search presets',
-    editor: PresetDeleteEditor
-  },
-  {
-    key: 'pluginJobSearchPresets',
-    caption: 'Plug-in job search presets',
-    editor: PresetDeleteEditor
   }
 ];
 
@@ -270,14 +218,10 @@ const Preferences: React.FC<{}> = props => {
       </Panel>
       <Panel>
         <PanelHeader>
-          <Icon icon="material-search" /> Search
+          <Icon icon="material-bookmarks" /> Search Presets
         </PanelHeader>
         <PanelBody>
-          <PropertyEditor
-            value={settings}
-            properties={searchProperties}
-            onChange={setSettings}
-          />
+          <SearchPresetsEditor value={settings} onChange={setSettings} />
         </PanelBody>
       </Panel>
       <Panel>

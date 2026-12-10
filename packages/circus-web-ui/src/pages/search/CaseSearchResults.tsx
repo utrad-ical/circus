@@ -14,10 +14,9 @@ import Icon from '#components/Icon.tsx';
 import MenuItem from '#components/MenuItem.tsx';
 import MyListDropdown from '#components/MyListDropdown.tsx';
 import SearchResultsView, {
-  makeSortOptions,
-  ResultIdsContext,
-  patientInfoSearchOptions
+  ResultIdsContext
 } from '#components/SearchResultsView.tsx';
+import { searchPages } from '#utils/searchPresets.ts';
 import { namedProjectTags } from '#utils/projectTags.ts';
 import { PhysicalTag } from '#components/Tag.tsx';
 import { useQueryClient } from '@tanstack/react-query';
@@ -93,12 +92,7 @@ const DataView: React.FC<{
   );
 };
 
-const sortOptions = makeSortOptions({
-  createdAt: 'case create time',
-  updatedAt: 'case updated time',
-  projectId: 'project',
-  ...patientInfoSearchOptions
-});
+const { sortOptions } = searchPages.case;
 
 const CaseSearchResultsView: React.FC<{
   list: ListState<CaseSearchItem>;

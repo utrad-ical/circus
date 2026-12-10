@@ -23,10 +23,9 @@ import Icon from '#components/Icon.tsx';
 import MenuItem from '#components/MenuItem.tsx';
 import MyListDropdown from '#components/MyListDropdown.tsx';
 import SearchResultsView, {
-  makeSortOptions,
-  ResultIdsContext,
-  patientInfoSearchOptions
+  ResultIdsContext
 } from '#components/SearchResultsView.tsx';
+import { searchPages } from '#utils/searchPresets.ts';
 import React, { Fragment, useContext } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import styles from './PluginJobSearchResults.module.css';
@@ -132,10 +131,7 @@ const DataView: React.FC<{
   );
 };
 
-const sortOptions = makeSortOptions({
-  createdAt: 'job date',
-  ...patientInfoSearchOptions
-});
+const { sortOptions } = searchPages.pluginJob;
 
 const PluginSearchResults: React.FC<{
   list: ListState<PluginJobSearchItem>;

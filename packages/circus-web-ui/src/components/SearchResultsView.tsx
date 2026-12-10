@@ -5,22 +5,6 @@ import { type ListState, useSelection } from '#utils/searchList.ts';
 import type { ResultsDataView } from './ResultsView.tsx';
 import ResultsView from './ResultsView.tsx';
 
-export const patientInfoSearchOptions: { readonly [key: string]: string } = {
-  'patientInfo.patientName': 'patient name',
-  'patientInfo.patientId': 'patient ID',
-  'patientInfo.age': 'patient age'
-};
-
-/** Makes the options of the sort order (e.g., `-createdAt`) */
-export const makeSortOptions = (sortKeys: { [key: string]: string }) => {
-  const options: { [key: string]: string } = {};
-  Object.keys(sortKeys).forEach(k => {
-    options[`-${k}`] = `${sortKeys[k]} desc`;
-    options[k] = `${sortKeys[k]} asc`;
-  });
-  return options;
-};
-
 /** The IDs of the items shown, for the "next" and "previous" buttons */
 export const ResultIdsContext = createContext<string[]>([]);
 

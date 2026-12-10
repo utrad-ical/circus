@@ -1,3 +1,4 @@
+import { isCancelledError } from '@tanstack/react-query';
 import React, { useContext } from 'react';
 import { createApiCaller } from './api.ts';
 import {
@@ -44,7 +45,8 @@ const loginManager = (
       method: 'POST',
       data
     });
-    // The user may have changed
+    // The user may have changed; a request made before is of the old session
+    await queryClient.cancelQueries(loginUserQuery());
     clearUserData();
     resetSessionUserChanged();
     // Learn who we are now, and tell other tabs
@@ -105,6 +107,8 @@ const loginManager = (
       });
       return user?.userEmail;
     } catch (err) {
+      // Replaced by a request of a new session
+      if (isCancelledError(err)) return;
       // Keep the state of this tab; the user is asked to reload the page
       if (isSessionUserChangedError(err)) return;
       loggedOut();

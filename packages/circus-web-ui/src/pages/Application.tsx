@@ -5,7 +5,7 @@ import { Link } from '@tanstack/react-router';
 import MessageBox from './MessageBox.tsx';
 import ErrorBoundary from '#components/ErrorBoundary.tsx';
 import MainNav from './MainNav.tsx';
-import { useAppSelector } from '#store/index.ts';
+import { useLoginUserState } from '#utils/useLoginUser.ts';
 import styles from './Application.module.css';
 
 /**
@@ -14,8 +14,8 @@ import styles from './Application.module.css';
  * visible only after we confirmed the user is currently logged-in with valid session.
  */
 const Application: React.FC<{ children?: React.ReactNode }> = props => {
-  const isUserFetching = useAppSelector(state => state.loginUser.isFetching);
-  const isLoggedIn = useAppSelector(state => state.loginUser.data !== null);
+  const { user, isFetching: isUserFetching } = useLoginUserState();
+  const isLoggedIn = user !== null;
 
   // The route checks the login state before loading the page,
   // so the page stays while the state is checked again

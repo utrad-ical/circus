@@ -8,8 +8,6 @@ import React, { type FC, useEffect } from 'react';
 import Button from '#components/Button.tsx';
 import type { UiFields } from '#components/searchCondition/model.ts';
 import SearchConditionBar from '#components/searchCondition/SearchConditionBar.tsx';
-import { useAppDispatch } from '#store/index.ts';
-import * as searches from '#store/searchPresets.ts';
 import { useLoginManager } from '#utils/loginManager.ts';
 import {
   type ListSearch,
@@ -19,6 +17,7 @@ import {
 } from '#utils/searchList.ts';
 import { type PresetSearchName, searchPages } from '#utils/searchPresets.ts';
 import styles from './SearchPanel.module.css';
+import { deletePreset, savePreset } from './presetActions.ts';
 import useSearchCondition from './useSearchCondition.ts';
 
 /**
@@ -37,7 +36,6 @@ const SearchPanel: FC<{
   /** The path of the search page without the preset */
   const basePath = pathname.replace(/\/preset\/[^/]*$/, '');
   const navigate = useNavigate();
-  const dispatch = useAppDispatch();
   const loginManager = useLoginManager();
   const { presetName, preset, query, node, error } =
     useSearchCondition(searchName);
@@ -70,15 +68,16 @@ const SearchPanel: FC<{
   // On a preset page, Save is pressed; pressing it again removes the preset
   const handleSavePresetClick = async () => {
     if (presetName) {
-      if (!(await dispatch(searches.deletePreset(searchName, presetName))))
-        return;
+      if (!(await deletePreset(searchName, presetName))) return;
       await loginManager.refreshUserInfo(true);
       goTo(query, false, undefined);
       return;
     }
     // The sort order and page size are saved, too, if not the defaults
-    const saved = await dispatch(
-      searches.savePreset(searchName, { query, sort, limit }, presetOrigin)
+    const saved = await savePreset(
+      searchName,
+      { query, sort, limit },
+      presetOrigin
     );
     await loginManager.refreshUserInfo(true);
     if (saved)

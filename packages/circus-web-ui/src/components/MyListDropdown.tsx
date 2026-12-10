@@ -6,8 +6,7 @@ import type {
 import Button from '#components/Button.tsx';
 import { useQueryClient } from '@tanstack/react-query';
 import React from 'react';
-import { useAppDispatch } from '#store/index.ts';
-import { showMessage } from '#store/messages.ts';
+import { showMessage } from '#utils/messages.ts';
 import { api } from '#utils/api.ts';
 import { type ListState, useSelection } from '#utils/searchList.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
@@ -24,7 +23,6 @@ const MyListDropdown: React.FC<{
   const { resourceType, resourceIds, list } = props;
 
   const user = useLoginUser()!;
-  const dispatch = useAppDispatch();
   const queryClient = useQueryClient();
   const { deselect } = useSelection(list.listName);
 
@@ -43,7 +41,7 @@ const MyListDropdown: React.FC<{
     const message = `${changedCount}${
       changedCount === 1 ? ' item was' : ' items were'
     } ${operation === 'add' ? 'added to the list.' : 'removed from the list.'}`;
-    dispatch(showMessage(message, 'info', { short: true }));
+    showMessage(message, 'info', { short: true });
     const listEnd = `/list/${myListId}`;
     // Removed from the list shown, they are no longer there to select
     if (operation === 'remove' && list.endPoint.endsWith(listEnd))

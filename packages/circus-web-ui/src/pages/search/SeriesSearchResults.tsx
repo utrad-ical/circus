@@ -16,13 +16,12 @@ import { searchPages } from '#utils/searchPresets.ts';
 import * as mr from 'multi-integer-range';
 import React, { Fragment } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { dispatch } from '#store/index.ts';
 import {
   invalidateLists,
   type ListState,
   useSelection
 } from '#utils/searchList.ts';
-import { showMessage } from '#store/messages.ts';
+import { showMessage } from '#utils/messages.ts';
 import { api } from '#utils/api.ts';
 import { useLoginManager } from '#utils/loginManager.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
@@ -75,26 +74,22 @@ const Operation: DataGridRenderer<Series> = props => {
         method: 'delete',
         handleErrors: [400]
       });
-      dispatch(
-        showMessage(
-          <>
-            Deleted the following series.
-            <DataGrid
-              className="series-search-result"
-              itemPrimaryKey="seriesUid"
-              columns={columns.slice(0, 5)}
-              value={[series]}
-              itemSelectable={false}
-            />
-          </>,
-          'warning',
-          { short: true }
-        )
+      showMessage(
+        <>
+          Deleted the following series.
+          <DataGrid
+            className="series-search-result"
+            itemPrimaryKey="seriesUid"
+            columns={columns.slice(0, 5)}
+            value={[series]}
+            itemSelectable={false}
+          />
+        </>,
+        'warning',
+        { short: true }
       );
     } catch (err: any) {
-      dispatch(
-        showMessage(<>Failed to delete: {err.response.data.error}</>, 'danger')
-      );
+      showMessage(<>Failed to delete: {err.response.data.error}</>, 'danger');
     }
     loginmanager.refreshUserInfo(true);
     invalidateLists(queryClient, 'series');

@@ -50,8 +50,7 @@ import PluginJobSearch from '#pages/search/PluginJobSearch.tsx';
 import SeriesSearch from '#pages/search/SeriesSearch.tsx';
 import SeriesDetail from '#pages/SeriesDetail.tsx';
 import TokenManagement from '#pages/TokenManagement.tsx';
-import { dismissMessageOnPageChange } from '#store/messages.ts';
-import { store } from '#store/index.ts';
+import { dismissMessagesOnPageChange } from '#utils/messages.ts';
 import { queryClient } from './queryClient.ts';
 import {
   lastSearch,
@@ -85,12 +84,13 @@ import {
   tokensQuery
 } from './queries.ts';
 import { appLoginManager } from './session.ts';
+import { getLoginUser } from '#utils/useLoginUser.ts';
 
 const Root: FC = () => {
   const pathname = useLocation({ select: location => location.pathname });
   useEffect(() => {
     // Hide message boxes which should not persist across page changes
-    store.dispatch(dismissMessageOnPageChange());
+    dismissMessagesOnPageChange();
   }, [pathname]);
 
   return (
@@ -176,13 +176,13 @@ const appRoute = createRoute({
   id: 'app',
   beforeLoad: async ({ preload }) => {
     if (hasSessionUserChanged()) throw new SessionUserChangedError();
-    if (store.getState().loginUser.data) {
+    if (getLoginUser()) {
       // Check the login state without waiting, as before
       if (!preload) appLoginManager.refreshUserInfo(false);
       return;
     }
     await appLoginManager.refreshUserInfo(true);
-    if (!store.getState().loginUser.data) throw new NotLoggedInError();
+    if (!getLoginUser()) throw new NotLoggedInError();
   },
   component: () => <AppLayout />,
   errorComponent: props => (
@@ -277,7 +277,7 @@ const searchPage = <TPath extends string>(
       const preset =
         'presetName' in params
           ? findPreset(
-              store.getState().loginUser.data?.preferences,
+              getLoginUser()?.preferences,
               searchName,
               params.presetName as string
             )
@@ -342,7 +342,7 @@ const caseDetailRoute = createRoute({
   loader: async ({ context: { queryClient }, params }) => {
     // Always fresh, as the page edits the latest revision
     const caseData = await queryClient.fetchQuery(caseQuery(params.caseId));
-    const projects = store.getState().loginUser.data?.accessibleProjects ?? [];
+    const projects = getLoginUser()?.accessibleProjects ?? [];
     if (!projects.some(p => p.projectId === caseData.projectId)) {
       throw new Error('You do not have access to this project.');
     }

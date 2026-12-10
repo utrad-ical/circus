@@ -9,8 +9,7 @@ import { confirm, prompt } from '#components/dialogs.tsx';
 import Icon from '#components/Icon.tsx';
 import MyListArray from './MyListArray.tsx';
 import React from 'react';
-import { dispatch } from '#store/index.ts';
-import { showMessage } from '#store/messages.ts';
+import { showMessage } from '#utils/messages.ts';
 import { api } from '#utils/api.ts';
 import { useLoginManager } from '#utils/loginManager.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
@@ -33,14 +32,12 @@ const MyListHome: React.FC<{
       method: 'post',
       data: { name, resourceType, public: false }
     });
-    dispatch(
-      showMessage(
-        <>
-          Created <b>{name}</b>.
-        </>,
-        'success',
-        { short: true }
-      )
+    showMessage(
+      <>
+        Created <b>{name}</b>.
+      </>,
+      'success',
+      { short: true }
     );
     loginmanager.refreshUserInfo(true);
   };
@@ -53,14 +50,12 @@ const MyListHome: React.FC<{
       method: 'patch',
       data: { name }
     });
-    dispatch(
-      showMessage(
-        <>
-          Renamed <b>{list.name}</b> to <b>{name}</b>.
-        </>,
-        'success',
-        { short: true, tag: 'mylist-rename' }
-      )
+    showMessage(
+      <>
+        Renamed <b>{list.name}</b> to <b>{name}</b>.
+      </>,
+      'success',
+      { short: true, tag: 'mylist-rename' }
     );
     loginmanager.refreshUserInfo(true);
   };
@@ -74,14 +69,12 @@ const MyListHome: React.FC<{
     );
     if (!ans) return;
     await api(`/mylists/${list.myListId}`, { method: 'delete' });
-    dispatch(
-      showMessage(
-        <>
-          Deleted <b>{list.name}</b>.
-        </>,
-        'warning',
-        { short: true }
-      )
+    showMessage(
+      <>
+        Deleted <b>{list.name}</b>.
+      </>,
+      'warning',
+      { short: true }
     );
     loginmanager.refreshUserInfo(true);
   };

@@ -5,7 +5,12 @@ import {
   type SearchFields,
   type SearchNode
 } from '@utrad-ical/circus-api-schema/searchQuery';
-import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import {
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearch
+} from '@tanstack/react-router';
 import React, { type FC, useEffect, useRef, useState } from 'react';
 import Button from '#components/Button.tsx';
 import type { UiFields } from '#components/searchCondition/model.ts';
@@ -48,6 +53,7 @@ const SearchPanel: FC<{
 
   const { presetName } = useParams({ strict: false });
   const { q } = useSearch({ strict: false }) as { q?: string };
+  const pathname = useLocation({ select: l => l.pathname });
   const navigate = useNavigate();
   const user = useLoginUser()!;
   const dispatch = useAppDispatch();
@@ -86,8 +92,7 @@ const SearchPanel: FC<{
   };
 
   const writeUrl = (query: string) => {
-    // Without `q`, a preset path would bring back the preset
-    written.current = query || (presetName ? '' : undefined);
+    written.current = query || undefined;
     navigate({
       to: '.',
       search: (prev: object) => ({ ...prev, q: written.current }),
@@ -96,15 +101,27 @@ const SearchPanel: FC<{
   };
 
   const changeQuery = (query: string) => {
+    if (presetName) {
+      // A changed condition leaves the preset. Searching first lets the page
+      // there take an empty condition as that of the last search
+      runSearch(query);
+      navigate({
+        to: pathname.replace(/\/preset\/[^/]*$/, ''),
+        search: { q: query || undefined },
+        replace: true
+      } as any);
+      return;
+    }
     setQuery(query);
     runSearch(query);
     writeUrl(query);
   };
 
-  // The first search; a condition from a preset is shown in the URL, too
+  // The first search; the condition of the last search is shown in the URL
+  // (that of a preset is not, as the path shows it)
   useEffect(() => {
     runSearch(query);
-    if (query && q === undefined) writeUrl(query);
+    if (query && q === undefined && !presetName) writeUrl(query);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -117,7 +134,7 @@ const SearchPanel: FC<{
     const next = q ?? presetQuery() ?? '';
     setQuery(next);
     runSearch(next);
-    if (q === undefined && next) writeUrl(next);
+    if (q === undefined && next && !presetName) writeUrl(next);
     else written.current = q;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);

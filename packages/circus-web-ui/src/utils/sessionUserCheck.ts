@@ -1,5 +1,5 @@
-import { getStore } from '#store/storeAccess.ts';
 import { showMessage } from './messages.ts';
+import { getLoginUser } from './useLoginUser.ts';
 import { ApiHttpError } from './apiHttpError.ts';
 
 /**
@@ -16,7 +16,7 @@ const sessionUserChangedHeaderName = 'x-circus-session-user-changed';
 
 /** Returns the user this tab believes it is logged in as */
 export const currentUserEmail = (): string | undefined =>
-  getStore().getState().loginUser.data?.userEmail;
+  getLoginUser()?.userEmail;
 
 export const isSessionUserChangedError = (err: unknown) =>
   err instanceof ApiHttpError &&

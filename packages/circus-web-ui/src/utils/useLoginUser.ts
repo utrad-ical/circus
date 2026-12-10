@@ -1,33 +1,65 @@
+import { queryOptions, useQuery } from '@tanstack/react-query';
+import type {
+  LoginInfoFull,
+  UserPreferences
+} from '@utrad-ical/circus-api-schema';
 import { useCallback } from 'react';
-import { useAppDispatch, useAppSelector } from '#store/index.ts';
-import type { UserPreferences } from '@utrad-ical/circus-api-schema';
-import { userPreferencesUpdated } from '#store/loginUser.ts';
+import { queryClient } from '../queryClient.ts';
 import { api } from './api.ts';
 
 /**
- * A React cutsom hook to fetch login user from redux store.
+ * The login user, `null` if not logged in.
+ * Only `loginManager` loads it; the others read it.
+ */
+export const loginUserQuery = () =>
+  queryOptions<LoginInfoFull | null>({
+    queryKey: ['login-info'],
+    queryFn: () => {
+      throw new Error('Loaded by loginManager');
+    },
+    enabled: false,
+    staleTime: Infinity,
+    gcTime: Infinity
+  });
+
+/** Reads the login user outside React */
+export const getLoginUser = () =>
+  queryClient.getQueryData(loginUserQuery().queryKey) ?? null;
+
+export const setLoginUser = (
+  update: (prev: LoginInfoFull | null) => LoginInfoFull | null
+) =>
+  queryClient.setQueryData(loginUserQuery().queryKey, prev =>
+    update(prev ?? null)
+  );
+
+/** The login user and whether it is being loaded */
+export const useLoginUserState = () => {
+  const { data, isFetching } = useQuery(loginUserQuery());
+  return { user: data ?? null, isFetching, isLoaded: data !== undefined };
+};
+
+/**
+ * The login user.
  * This assumes you are using this hook after a successful login.
  */
-const useLoginUser = () => useAppSelector(state => state.loginUser.data!);
+const useLoginUser = () => useLoginUserState().user!;
 
 export const useUserPreferences = (): [
   UserPreferences,
   (updates: UserPreferences) => Promise<void>
 ] => {
-  const preferences = useAppSelector(
-    state => state.loginUser.data?.preferences!
-  );
-  const dispatch = useAppDispatch();
-  const updatePreferences = useCallback(
-    async (updates: UserPreferences) => {
-      dispatch(userPreferencesUpdated({ updates }));
-      await api<unknown, UserPreferences>('preferences', {
-        method: 'patch',
-        data: updates
-      });
-    },
-    [dispatch]
-  );
+  const preferences = useLoginUser()?.preferences;
+  const updatePreferences = useCallback(async (updates: UserPreferences) => {
+    setLoginUser(
+      prev =>
+        prev && { ...prev, preferences: { ...prev.preferences, ...updates } }
+    );
+    await api<unknown, UserPreferences>('preferences', {
+      method: 'patch',
+      data: updates
+    });
+  }, []);
 
   return [preferences, updatePreferences];
 };

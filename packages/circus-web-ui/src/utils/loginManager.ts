@@ -5,25 +5,24 @@ import {
   isSessionUserChangedError,
   resetSessionUserChanged
 } from './sessionUserCheck.ts';
-import type { Dispatch } from '@reduxjs/toolkit';
 import type {
   LoginInfo,
   LoginInfoFull,
   SessionCreate
 } from '@utrad-ical/circus-api-schema';
-import * as actions from '#store/loginUser.ts';
+import { loginUserQuery, setLoginUser } from './useLoginUser.ts';
+import { queryClient } from '../queryClient.ts';
 
 /**
  * Creates a loginManager.
  * The login state is kept in an HttpOnly session cookie set by the API server,
  * so it is shared by all tabs and is not visible from JavaScript.
+ * The login user is kept by TanStack Query (`loginUserQuery`).
  * @param apiServer API server root string
- * @param dispatch The redux store's dispatch object
  * @param clearUserData Discards the data read by the previous user
  */
 const loginManager = (
   apiServer: string,
-  dispatch: Dispatch,
   clearUserData: () => void = () => {}
 ) => {
   const api = createApiCaller(apiServer);
@@ -49,7 +48,7 @@ const loginManager = (
     clearUserData();
     resetSessionUserChanged();
     // Learn who we are now, and tell other tabs
-    const userEmail = await loadUserInfo(true);
+    const userEmail = await loadFullUserInfo();
     if (userEmail) broadcastSessionChange(userEmail);
   };
 
@@ -76,58 +75,65 @@ const loginManager = (
     return promise;
   };
 
-  const loadUserInfo = async (full: boolean): Promise<string | undefined> => {
-    dispatch(actions.loginInfoRequest());
+  const loggedOut = () => {
+    setLoginUser(() => null);
+    clearUserData();
+  };
+
+  const checkUserEmail = (user: LoginInfo) => {
+    if (typeof user.userEmail !== 'string') {
+      throw Error('Server did not respond with valid user data');
+    }
+    return user.userEmail;
+  };
+
+  /** Loads the full information, which (re)establishes the user of this tab */
+  const loadFullUserInfo = async () => {
     try {
-      const options = {
-        handleErrors: [401],
-        // Loading the full info (re)establishes the user of this tab
-        checkUser: !full
-      };
-      const result = full
-        ? {
-            full: true as const,
-            user: await api<LoginInfoFull>('login-info/full', options)
-          }
-        : {
-            full: false as const,
-            user: await api<LoginInfo>('login-info', options)
-          };
-      if (typeof result.user.userEmail !== 'string') {
-        throw Error('Server did not respond with valid user data');
-      }
-      if (result.full) {
-        dispatch(actions.fullLoginInfoLoaded(result.user));
-      } else {
-        dispatch(actions.loginInfoConfirmed());
-      }
-      return result.user.userEmail;
+      const user = await queryClient.fetchQuery({
+        ...loginUserQuery(),
+        queryFn: async () => {
+          const user = await api<LoginInfoFull>('login-info/full', {
+            handleErrors: [401],
+            checkUser: false
+          });
+          checkUserEmail(user);
+          return user;
+        },
+        // Shares the request in progress, such as one from an effect run twice
+        staleTime: 0
+      });
+      return user?.userEmail;
     } catch (err) {
       // Keep the state of this tab; the user is asked to reload the page
       if (isSessionUserChangedError(err)) return;
-      dispatch(actions.loggedOut());
-      clearUserData();
+      loggedOut();
     }
   };
 
-  const inFlight = new Map<boolean, Promise<string | undefined>>();
+  /** Checks the login state only */
+  let checking: Promise<string | undefined> | undefined;
+  const checkLoginState = () =>
+    (checking ??= (async () => {
+      try {
+        const user = await api<LoginInfo>('login-info', {
+          handleErrors: [401],
+          checkUser: true
+        });
+        return checkUserEmail(user);
+      } catch (err) {
+        if (isSessionUserChangedError(err)) return;
+        loggedOut();
+      }
+    })().finally(() => (checking = undefined)));
 
-  /**
-   * Loads the user information.
-   * Shares the request in progress, such as one from an effect run twice.
-   */
-  const refreshUserInfo = (full = false) => {
-    const existing = inFlight.get(full);
-    if (existing) return existing;
-    const promise = loadUserInfo(full).finally(() => inFlight.delete(full));
-    inFlight.set(full, promise);
-    return promise;
-  };
+  /** Loads the user information, or only checks the login state */
+  const refreshUserInfo = (full = false) =>
+    full ? loadFullUserInfo() : checkLoginState();
 
   const logout = async () => {
     await api('session', { ...sessionOptions, method: 'DELETE' });
-    dispatch(actions.loggedOut());
-    clearUserData();
+    loggedOut();
     broadcastSessionChange(null);
   };
 

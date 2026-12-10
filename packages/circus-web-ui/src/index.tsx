@@ -2,13 +2,13 @@ import React, { StrictMode, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
-import useLoginUser from '#utils/useLoginUser.ts';
+import useLoginUser, { useLoginUserState } from '#utils/useLoginUser.ts';
 import { queryClient } from './queryClient.ts';
 import { router } from './router.tsx';
 import { appLoginManager as manager } from './session.ts';
 
 import { Provider as ReduxStoreProvider } from 'react-redux';
-import { store, useAppSelector } from './store/index.ts';
+import { store } from './store/index.ts';
 
 import type { VolumeLoaderManager } from '@utrad-ical/circus-ui-kit';
 import {
@@ -21,9 +21,7 @@ import './styles/foundation.css';
 const VolumeLoaderFactoryProvider: React.FC<{
   children?: React.ReactNode;
 }> = ({ children }) => {
-  const server = useAppSelector(
-    state => state.loginUser.data?.dicomImageServer
-  );
+  const server = useLoginUserState().user?.dicomImageServer;
   // The session cookie authenticates both HTTP and WebSocket requests to RS
   const provider = useMemo<VolumeLoaderManager>(
     () => (server ? createVolumeLoaderManager({ server }) : (null as any)),

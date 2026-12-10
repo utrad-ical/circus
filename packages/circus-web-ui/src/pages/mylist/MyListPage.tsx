@@ -1,45 +1,39 @@
 import type { MyListResourceType } from '@utrad-ical/circus-api-schema';
 import Icon from '#components/Icon.tsx';
-import React, { useEffect } from 'react';
-import { useAppDispatch } from '#store/index.ts';
-import * as s from '#store/searches.ts';
+import React from 'react';
+import { type ListState, useUrlList } from '#utils/searchList.ts';
+import { listPages } from '#utils/searchPresets.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
 import MyListHome from './MyListHome.tsx';
 
-const MyListPage: React.FC<{
+const MyListPage = <T,>(props: {
   myListId: string | undefined;
-  searchName: string;
+  listName: 'mySeriesList' | 'myCaseList' | 'myPluginJobList';
   title: string;
-  resource: s.SearchResource;
   resourceType: MyListResourceType;
   toUrl: (myListId: string) => string;
   resultsView: React.ComponentType<{
-    searchName: string;
+    list: ListState<T>;
     refreshable?: boolean;
   }>;
-}> = props => {
+}) => {
   const {
     myListId,
-    searchName,
+    listName,
     title,
-    resource,
     resourceType,
     toUrl,
     resultsView: ResultsView
   } = props;
   const user = useLoginUser()!;
   const list = user.myLists?.find(l => l.myListId === myListId);
-  const dispatch = useAppDispatch();
-
-  useEffect(() => {
-    if (!myListId) return;
-    const params = {
-      resource,
-      filter: {},
-      sort: JSON.stringify({ createdAt: -1 })
-    };
-    dispatch(s.newSearch(searchName, params, true));
-  }, [dispatch, myListId, resource, searchName]);
+  const { endPoint, defaultSort } = listPages[listName];
+  const results = useUrlList<T>({
+    listName,
+    endPoint: `${endPoint}/${myListId}`,
+    filter: myListId ? {} : undefined,
+    defaultSort
+  });
 
   if (!myListId) {
     return (
@@ -54,7 +48,7 @@ const MyListPage: React.FC<{
       <h1>
         <Icon icon="material-folder_open" /> {title}: {list.name}
       </h1>
-      <ResultsView searchName={searchName} refreshable={false} />
+      <ResultsView list={results} refreshable={false} />
     </div>
   );
 };

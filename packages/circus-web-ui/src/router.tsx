@@ -9,6 +9,7 @@ import {
   createRoute,
   createRouter,
   Outlet,
+  redirect,
   useLocation,
   useRouterState
 } from '@tanstack/react-router';
@@ -52,6 +53,20 @@ import TokenManagement from '#pages/TokenManagement.tsx';
 import { dismissMessageOnPageChange } from '#store/messages.ts';
 import { store } from '#store/index.ts';
 import { queryClient } from './queryClient.ts';
+import {
+  lastSearch,
+  type ListSearch,
+  optionalString,
+  searchQuery,
+  validateListSearch
+} from '#utils/searchList.ts';
+import {
+  listPages,
+  type PresetSearchName,
+  presetQuery,
+  readCondition,
+  searchPages
+} from '#utils/searchPresets.ts';
 import { defaultLimit, isValidLimit } from '#components/ResultsView.tsx';
 import {
   adminPageQuery,
@@ -70,9 +85,6 @@ import {
   tokensQuery
 } from './queries.ts';
 import { appLoginManager } from './session.ts';
-
-const optionalString = (value: unknown) =>
-  typeof value === 'string' ? value : undefined;
 
 const Root: FC = () => {
   const pathname = useLocation({ select: location => location.pathname });
@@ -229,21 +241,93 @@ const adminListPage = <TPath extends string>(
     component
   });
 
-/** The search condition of a search page, as text */
-export interface QuerySearch {
-  q?: string;
-}
+const listView = (search: ListSearch, defaultSort: string) => ({
+  sort: search.sort ?? defaultSort,
+  page: search.page ?? 1,
+  limit: search.limit ?? defaultLimit
+});
 
-/** A search page with a search condition bar */
-const searchPage = <TPath extends string>(path: TPath, component: FC) =>
-  createRoute({
+/**
+ * A search page with a condition bar.
+ * Opened without a search, it shows the last one.
+ */
+const searchPage = <TPath extends string>(
+  path: TPath,
+  component: FC,
+  searchName: PresetSearchName
+) => {
+  const { endPoint, fields, defaultSort } = searchPages[searchName];
+  return createRoute({
     getParentRoute: () => appRoute,
     path,
-    validateSearch: (search: Record<string, unknown>): QuerySearch => ({
-      q: optionalString(search.q)
-    }),
+    validateSearch: validateListSearch,
+    beforeLoad: ({ search, params, location }) => {
+      if ('presetName' in params) return;
+      if (Object.values(search).some(v => v !== undefined)) return;
+      const last = lastSearch(searchName);
+      if (last && Object.values(last).some(v => v !== undefined))
+        throw redirect({
+          to: location.pathname,
+          search: last,
+          replace: true
+        } as any);
+    },
+    loaderDeps: ({ search }) => search,
+    loader: ({ context: { queryClient }, deps, params }) => {
+      const query =
+        deps.q ??
+        ('presetName' in params
+          ? presetQuery(
+              store.getState().loginUser.data?.preferences,
+              searchName,
+              params.presetName as string
+            )
+          : '');
+      const { filter } = readCondition(query, fields);
+      if (!filter) return; // The page shows the error
+      // A failure is shown as a message, keeping the page
+      return queryClient.prefetchQuery(
+        searchQuery(endPoint, filter, listView(deps, defaultSort))
+      );
+    },
     component
   });
+};
+
+/**
+ * A page with a list, such as a my list.
+ * @param endPoint The end point, if it depends on the path.
+ */
+const listPage = <TPath extends string>(
+  path: TPath,
+  component: FC,
+  listName: keyof typeof listPages,
+  endPointOf: (
+    endPoint: string,
+    params: Record<string, string | undefined>
+  ) => string | undefined = endPoint => endPoint
+) => {
+  const { endPoint, defaultSort } = listPages[listName];
+  return createRoute({
+    getParentRoute: () => appRoute,
+    path,
+    validateSearch: validateListSearch,
+    loaderDeps: ({ search }) => search,
+    loader: ({ context: { queryClient }, deps, params }) => {
+      const theEndPoint = endPointOf(endPoint, params as any);
+      if (!theEndPoint) return;
+      return queryClient.prefetchQuery(
+        searchQuery(theEndPoint, {}, listView(deps, defaultSort))
+      );
+    },
+    component
+  });
+};
+
+const myListEndPoint = (
+  endPoint: string,
+  params: Record<string, string | undefined>
+) => (params.myListId ? `${endPoint}/${params.myListId}` : undefined);
 
 const caseDetailRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -293,7 +377,7 @@ const routeTree = rootRoute.addChildren([
   oneTimeLoginRoute,
   appRoute.addChildren([
     page('home', HomePage),
-    page('plugin-job-queue', PluginJobQueueSearch),
+    listPage('plugin-job-queue', PluginJobQueueSearch, 'pluginJobQueue'),
     page('import-series', ImportSeries),
     page('import-case', ImportCase),
     page('new-case/$seriesUid', CreateNewCase),
@@ -312,16 +396,35 @@ const routeTree = rootRoute.addChildren([
       pluginJobManagerQuery
     ]),
     adminListPage('admin/plugins', PluginAdmin, 'admin/plugins'),
-    page('admin/plugin-job-queue', PluginJobQueueAdmin),
-    searchPage('browse/series', SeriesSearch),
-    searchPage('browse/series/preset/$presetName', SeriesSearch),
-    page('browse/series/mylist/{-$myListId}', MySeriesList),
-    searchPage('browse/case', CaseSearch),
-    searchPage('browse/case/preset/$presetName', CaseSearch),
-    page('browse/case/mylist/{-$myListId}', MyCaseList),
-    searchPage('browse/plugin-jobs', PluginJobSearch),
-    searchPage('browse/plugin-jobs/preset/$presetName', PluginJobSearch),
-    page('browse/plugin-jobs/mylist/{-$myListId}', MyPluginJobList),
+    listPage('admin/plugin-job-queue', PluginJobQueueAdmin, 'globalJobQueue'),
+    searchPage('browse/series', SeriesSearch, 'series'),
+    searchPage('browse/series/preset/$presetName', SeriesSearch, 'series'),
+    listPage(
+      'browse/series/mylist/{-$myListId}',
+      MySeriesList,
+      'mySeriesList',
+      myListEndPoint
+    ),
+    searchPage('browse/case', CaseSearch, 'case'),
+    searchPage('browse/case/preset/$presetName', CaseSearch, 'case'),
+    listPage(
+      'browse/case/mylist/{-$myListId}',
+      MyCaseList,
+      'myCaseList',
+      myListEndPoint
+    ),
+    searchPage('browse/plugin-jobs', PluginJobSearch, 'pluginJob'),
+    searchPage(
+      'browse/plugin-jobs/preset/$presetName',
+      PluginJobSearch,
+      'pluginJob'
+    ),
+    listPage(
+      'browse/plugin-jobs/mylist/{-$myListId}',
+      MyPluginJobList,
+      'myPluginJobList',
+      myListEndPoint
+    ),
     seriesDetailRoute,
     caseDetailRoute,
     pluginJobDetailRoute,

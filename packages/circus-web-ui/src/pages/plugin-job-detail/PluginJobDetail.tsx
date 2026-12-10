@@ -36,9 +36,8 @@ import {
   useSuspenseQueries,
   useSuspenseQuery
 } from '@tanstack/react-query';
-import { useAppDispatch } from '#store/index.ts';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
-import { newSearch } from '#store/searches.ts';
+import { useLocalList } from '#utils/searchList.ts';
 import { api } from '#utils/api.ts';
 import { pluginJobQuery, pluginQuery, seriesQuery } from '../../queries.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
@@ -83,8 +82,15 @@ const Menu: React.FC<{
 
 const RelevantJobs: React.FC<{
   currentJobId: string;
+  patientId: string | undefined;
 }> = props => {
-  const { currentJobId } = props;
+  const { currentJobId, patientId } = props;
+  const list = useLocalList<PluginJobSearchItem>({
+    listName: 'relevantJobs',
+    endPoint: 'plugin-jobs',
+    filter: patientId ? { 'patientInfo.patientId': patientId } : undefined,
+    defaultSort: '-createdAt'
+  });
 
   const RelevantJobsDataView: React.FC<{ value: PluginJobSearchItem[] }> =
     React.memo(props => {
@@ -128,7 +134,11 @@ const RelevantJobs: React.FC<{
   return (
     <div style={{ whiteSpace: 'nowrap', margin: '1em' }}>
       <div>Showing jobs from the same patient</div>
-      <SearchResultsView name="relevantJobs" dataView={RelevantJobsDataView} />
+      <SearchResultsView
+        list={list}
+        primaryKey="jobId"
+        dataView={RelevantJobsDataView}
+      />
     </div>
   );
 };
@@ -153,7 +163,6 @@ const PluginJobDetail: React.FC<{}> = props => {
     () => user.accessiblePlugins,
     [user]
   );
-  const dispatchForJobSearch = useAppDispatch();
   const queryClient = useQueryClient();
 
   // Loaded by the route; reloaded only after the feedback changes,
@@ -205,17 +214,6 @@ const PluginJobDetail: React.FC<{}> = props => {
     setFeedbackJobId(job.jobId);
     setResetCount(c => c + 1);
   }, [dispatch, job, user.userEmail, initialMode]);
-
-  useEffect(() => {
-    if (!primaryPatientId) return;
-    dispatchForJobSearch(
-      newSearch('relevantJobs', {
-        resource: { endPoint: 'plugin-jobs', primaryKey: 'jobId' },
-        filter: { 'patientInfo.patientId': primaryPatientId },
-        sort: '{"createdAt":-1}'
-      })
-    );
-  }, [dispatchForJobSearch, primaryPatientId]);
 
   const handleMenuSelect = useCallback(async (selected: string) => {
     switch (selected) {
@@ -357,7 +355,7 @@ const PluginJobDetail: React.FC<{}> = props => {
               disabled={busy}
               style={{ textAlign: 'left', border: 'none', padding: '0px' }}
             >
-              <RelevantJobs currentJobId={jobId} />
+              <RelevantJobs currentJobId={jobId} patientId={primaryPatientId} />
             </DropdownButton>
           ) : (
             <PatientInfoBox value={seriesData[primarySeriesUid].patientInfo} />

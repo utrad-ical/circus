@@ -1,6 +1,5 @@
 import type { Plugin } from '@utrad-ical/circus-api-schema';
 import { pluginJobStatus } from '@utrad-ical/circus-api-schema';
-import { pluginJobSearchFields } from '@utrad-ical/circus-api-schema/searchQuery';
 import { useQuery } from '@tanstack/react-query';
 import React, { type FC, useMemo } from 'react';
 import PluginSelectorMultiple from '#components/PluginSelectorMultiple.tsx';
@@ -28,15 +27,7 @@ const PluginJobSearchCondition: FC = () => {
       pluginJobStatus.options
     );
   }, [plugins]);
-  return (
-    <SearchPanel
-      searchName="pluginJob"
-      resource={{ endPoint: 'plugin-jobs', primaryKey: 'jobId' }}
-      defaultSort='{"createdAt":-1}'
-      fields={fields}
-      schemaFields={pluginJobSearchFields}
-    />
-  );
+  return <SearchPanel searchName="pluginJob" fields={fields} />;
 };
 
 export default PluginJobSearchCondition;

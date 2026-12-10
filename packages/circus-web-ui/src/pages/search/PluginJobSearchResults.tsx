@@ -1,3 +1,11 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useSetAtom } from 'jotai';
+import {
+  invalidateLists,
+  type ListState,
+  nextPreviousListAtom,
+  useSelection
+} from '#utils/searchList.ts';
 import type {
   PluginJobPatch,
   PluginJobSearchItem
@@ -16,12 +24,11 @@ import MenuItem from '#components/MenuItem.tsx';
 import MyListDropdown from '#components/MyListDropdown.tsx';
 import SearchResultsView, {
   makeSortOptions,
+  ResultIdsContext,
   patientInfoSearchOptions
 } from '#components/SearchResultsView.tsx';
-import React, { Fragment } from 'react';
-import { useAppDispatch, useAppSelector } from '#store/index.ts';
-import { useMatch, useNavigate } from '@tanstack/react-router';
-import * as searches from '#store/searches.ts';
+import React, { Fragment, useContext } from 'react';
+import { useNavigate } from '@tanstack/react-router';
 import styles from './PluginJobSearchResults.module.css';
 import { api } from '#utils/api.ts';
 import useShowMessage from '#utils/useShowMessage.ts';
@@ -37,20 +44,15 @@ import {
 
 const Operation: DataGridRenderer<PluginJobSearchItem> = props => {
   const { value: job } = props;
-  const dispatch = useAppDispatch();
   const showMessage = useShowMessage();
-  const searchName = useMatch({
-    from: '/app/browse/plugin-jobs/mylist/{-$myListId}',
-    shouldThrow: false
-  })
-    ? 'myPluginJobList'
-    : 'pluginJob';
-  const search = useAppSelector(state => state.searches.searches[searchName]);
+  const ids = useContext(ResultIdsContext);
+  const setNextPreviousList = useSetAtom(nextPreviousListAtom);
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
 
   const handleViewClick = () => {
     if (job.status !== 'finished') return;
-    dispatch(searches.setNextPreviousList(search?.results?.indexes ?? []));
+    setNextPreviousList(ids);
     navigate({ to: '/plugin-job/$jobId', params: { jobId: job.jobId } });
   };
 
@@ -63,7 +65,7 @@ const Operation: DataGridRenderer<PluginJobSearchItem> = props => {
       data: { status: selection === 'cancel' ? 'cancelled' : 'invalidated' }
     });
     showMessage(`Job ${selection}ed successfully.`, 'success', { short: true });
-    dispatch(searches.updateSearch(searchName, {}));
+    invalidateLists(queryClient, 'plugin-jobs');
   };
 
   return (
@@ -136,26 +138,26 @@ const sortOptions = makeSortOptions({
 });
 
 const PluginSearchResults: React.FC<{
-  searchName: string;
+  list: ListState<PluginJobSearchItem>;
   refreshable?: boolean;
 }> = props => {
-  const { searchName, refreshable = true } = props;
-  const search = useAppSelector(state => state.searches.searches[searchName]);
-  const selected = search?.selected ?? [];
+  const { list, refreshable = true } = props;
+  const { selected } = useSelection(list.listName);
 
   return (
     <SearchResultsView
+      list={list}
+      primaryKey="jobId"
       sortOptions={sortOptions}
       dataView={DataView}
       refreshable={refreshable}
-      name={searchName}
     >
       {selected.length > 0 && (
         <>
           <MyListDropdown
             resourceType="pluginJobs"
             resourceIds={selected}
-            searchName={searchName}
+            list={list}
           />
         </>
       )}

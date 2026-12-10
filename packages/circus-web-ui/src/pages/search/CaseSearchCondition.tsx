@@ -1,4 +1,3 @@
-import { caseSearchFields } from '@utrad-ical/circus-api-schema/searchQuery';
 import React, { type FC, useMemo } from 'react';
 import ProjectSelectorMultiple from '#components/ProjectSelectorMultiple.tsx';
 import type { UiField } from '#components/searchCondition/model.ts';
@@ -23,15 +22,7 @@ const CaseSearchCondition: FC = () => {
     );
     return caseUiFields(projects, selector, [...tags]);
   }, [accessibleProjects]);
-  return (
-    <SearchPanel
-      searchName="case"
-      resource={{ endPoint: 'cases', primaryKey: 'caseId' }}
-      defaultSort='{"createdAt":-1}'
-      fields={fields}
-      schemaFields={caseSearchFields}
-    />
-  );
+  return <SearchPanel searchName="case" fields={fields} />;
 };
 
 export default CaseSearchCondition;

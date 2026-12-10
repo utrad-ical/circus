@@ -1,6 +1,6 @@
-import React, { useMemo } from 'react';
+import type { CaseSearchItem } from '@utrad-ical/circus-api-schema';
+import React from 'react';
 import { useParams } from '@tanstack/react-router';
-import type { SearchResource } from '#store/searches.ts';
 import CaseSearchResultsView from '../search/CaseSearchResults.tsx';
 import MyListPage from './MyListPage.tsx';
 
@@ -9,22 +9,12 @@ const MyCaseList: React.FC<{}> = props => {
     from: '/app/browse/case/mylist/{-$myListId}'
   });
 
-  const resource = useMemo<SearchResource>(
-    () => ({
-      endPoint: `cases/list/${myListId}`,
-      resourceType: 'cases',
-      primaryKey: 'caseId'
-    }),
-    [myListId]
-  );
-
   return (
-    <MyListPage
+    <MyListPage<CaseSearchItem>
       title="My Case List"
-      resource={resource}
       resourceType="clinicalCases"
       toUrl={myListId => `/browse/case/mylist/${myListId}`}
-      searchName="myCaseList"
+      listName="myCaseList"
       myListId={myListId}
       resultsView={CaseSearchResultsView}
     />

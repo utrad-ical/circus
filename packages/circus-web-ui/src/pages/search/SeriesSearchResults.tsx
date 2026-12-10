@@ -17,7 +17,13 @@ import SearchResultsView, {
 } from '#components/SearchResultsView.tsx';
 import * as mr from 'multi-integer-range';
 import React, { Fragment } from 'react';
-import { dispatch, useAppSelector } from '#store/index.ts';
+import { useQueryClient } from '@tanstack/react-query';
+import { dispatch } from '#store/index.ts';
+import {
+  invalidateLists,
+  type ListState,
+  useSelection
+} from '#utils/searchList.ts';
 import { showMessage } from '#store/messages.ts';
 import { api } from '#utils/api.ts';
 import { useLoginManager } from '#utils/loginManager.ts';
@@ -32,6 +38,7 @@ import {
 const Operation: DataGridRenderer<Series> = props => {
   const { value: series } = props;
   const loginmanager = useLoginManager();
+  const queryClient = useQueryClient();
   const user = useLoginUser()!;
   const canDownload = user.globalPrivileges.includes('downloadVolume');
   const canDelete = user.globalPrivileges.includes('manageServer');
@@ -92,6 +99,7 @@ const Operation: DataGridRenderer<Series> = props => {
       );
     }
     loginmanager.refreshUserInfo(true);
+    invalidateLists(queryClient, 'series');
   };
 
   return (
@@ -206,26 +214,26 @@ const sortOptions = makeSortOptions({
 });
 
 const SeriesSearchResults: React.FC<{
-  searchName: string;
+  list: ListState<Series>;
   refreshable?: boolean;
 }> = props => {
-  const { searchName, refreshable = true } = props;
-  const search = useAppSelector(state => state.searches.searches[searchName]);
-  const selected = search?.selected ?? [];
+  const { list, refreshable = true } = props;
+  const { selected } = useSelection(list.listName);
 
   return (
     <SearchResultsView
+      list={list}
+      primaryKey="seriesUid"
       sortOptions={sortOptions}
       dataView={DataView}
       refreshable={refreshable}
-      name={searchName}
     >
       {selected.length > 0 && (
         <>
           <MyListDropdown
             resourceType="series"
             resourceIds={selected}
-            searchName={searchName}
+            list={list}
           />
         </>
       )}

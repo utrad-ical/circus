@@ -35,12 +35,16 @@ const SearchPanel: FC<{
   const loginManager = useLoginManager();
   const { presetName, query, node, error } = useSearchCondition(searchName);
 
-  // Opened again without a search (not a preset, which the path shows)
-  const searchKey = JSON.stringify(search);
+  // Opened again without a search; that of a preset is its condition
+  const searchKey = JSON.stringify([search, query]);
   useEffect(() => {
-    if (!presetName) rememberSearch(searchName, { ...search, page: undefined });
+    rememberSearch(searchName, {
+      ...search,
+      q: query || undefined,
+      page: undefined
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchName, presetName, searchKey]);
+  }, [searchName, searchKey]);
 
   /** Searches with another condition, leaving the preset if any */
   const goTo = (query: string, replace = true) => {

@@ -5,7 +5,7 @@ import {
   useQuery,
   useQueryClient
 } from '@tanstack/react-query';
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { atom, getDefaultStore, useAtom } from 'jotai';
 import { useEffect, useMemo, useState } from 'react';
 import { defaultLimit, isValidLimit } from '#components/ResultsView.tsx';
@@ -183,6 +183,7 @@ export const useUrlList = <T>(options: {
 }): ListState<T> => {
   const { listName, endPoint, filter, defaultSort, searchName } = options;
   const search = useSearch({ strict: false }) as ListSearch;
+  const { presetName } = useParams({ strict: false });
   const navigate = useNavigate();
   const view: ListView = {
     sort: search.sort ?? defaultSort,
@@ -201,7 +202,9 @@ export const useUrlList = <T>(options: {
       page: next.page > 1 ? next.page : undefined,
       limit: next.limit !== defaultLimit ? next.limit : undefined
     };
-    if (searchName)
+    // Before leaving the page empty, which would bring back the last search
+    // (a preset page remembers its condition by itself)
+    if (searchName && !presetName)
       rememberSearch(searchName, { ...newSearch, page: undefined });
     navigate({
       to: '.',
@@ -220,14 +223,20 @@ export const useLocalList = <T>(options: {
   defaultSort: string;
 }): ListState<T> => {
   const { listName, endPoint, filter, defaultSort } = options;
-  const [view, setView] = useState<ListView>({
-    sort: defaultSort,
-    page: 1,
-    limit: defaultLimit
-  });
+  const searchKey = JSON.stringify([endPoint, filter]);
+  const [state, setState] = useState(() => ({
+    searchKey,
+    view: { sort: defaultSort, page: 1, limit: defaultLimit }
+  }));
+  // Another search starts from the first page
+  const view =
+    state.searchKey === searchKey ? state.view : { ...state.view, page: 1 };
   const list = useListQuery<T>(listName, endPoint, filter, view);
   const changeView = (change: Partial<ListView>) =>
-    setView(view => ({ ...view, ...change, page: change.page ?? 1 }));
+    setState({
+      searchKey,
+      view: { ...view, ...change, page: change.page ?? 1 }
+    });
   return { ...list, view, changeView };
 };
 

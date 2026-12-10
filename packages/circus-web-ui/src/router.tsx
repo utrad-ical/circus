@@ -50,7 +50,7 @@ import PluginJobSearch from '#pages/search/PluginJobSearch.tsx';
 import SeriesSearch from '#pages/search/SeriesSearch.tsx';
 import SeriesDetail from '#pages/SeriesDetail.tsx';
 import TokenManagement from '#pages/TokenManagement.tsx';
-import { dismissMessageOnPageChange } from '#store/messages.ts';
+import { dismissMessagesOnPageChange } from '#utils/messages.ts';
 import { store } from '#store/index.ts';
 import { queryClient } from './queryClient.ts';
 import {
@@ -90,7 +90,7 @@ const Root: FC = () => {
   const pathname = useLocation({ select: location => location.pathname });
   useEffect(() => {
     // Hide message boxes which should not persist across page changes
-    store.dispatch(dismissMessageOnPageChange());
+    dismissMessagesOnPageChange();
   }, [pathname]);
 
   return (

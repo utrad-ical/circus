@@ -1,7 +1,6 @@
 import Button, { type ButtonSize } from '#components/Button.tsx';
 import React from 'react';
-import { useAppDispatch } from '#store/index.ts';
-import { showMessage } from '#store/messages.ts';
+import { showMessage } from '#utils/messages.ts';
 
 /**
  * Copies the text using a temporary textarea and `execCommand('copy')`.
@@ -47,17 +46,11 @@ const CopyToClipboardButton: React.FC<{
   size?: ButtonSize;
 }> = props => {
   const { string, size } = props;
-  const dispatch = useAppDispatch();
 
   const handleClick = async () => {
     const ok = await copyText(string);
-    dispatch(
-      ok
-        ? showMessage('Copied to clipboard.', 'info', { short: true })
-        : showMessage('Could not copy to clipboard.', 'danger', {
-            short: true
-          })
-    );
+    if (ok) showMessage('Copied to clipboard.', 'info', { short: true });
+    else showMessage('Could not copy to clipboard.', 'danger', { short: true });
   };
 
   return (

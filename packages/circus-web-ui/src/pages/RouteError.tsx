@@ -7,7 +7,8 @@ import {
   sessionUserChangedMessage,
   sessionUserChangedTag
 } from '#utils/sessionUserCheck.ts';
-import { useAppSelector } from '#store/index.ts';
+import { useAtomValue } from 'jotai';
+import { messagesAtom } from '#utils/messages.ts';
 
 /** Thrown before loading a page when the user is not logged in */
 export class NotLoggedInError extends Error {
@@ -41,8 +42,8 @@ const messageOf = (error: unknown) => {
 /** Shows an error that occurred while loading a page */
 const RouteError: FC<ErrorComponentProps> = props => {
   const { error } = props;
-  const reloadMessageShown = useAppSelector(state =>
-    state.messages.some(box => box.tag === sessionUserChangedTag)
+  const reloadMessageShown = useAtomValue(messagesAtom).some(
+    box => box.tag === sessionUserChangedTag
   );
   // `Application` asks the user to log in
   if (error instanceof NotLoggedInError) return null;

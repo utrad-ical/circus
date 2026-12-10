@@ -8,28 +8,13 @@ import type {
 import { combineReducers, configureStore } from '@reduxjs/toolkit';
 import { useDispatch, useSelector } from 'react-redux';
 import loginUser from './loginUser.ts';
-import messages from './messages.ts';
 import { setStore } from './storeAccess.ts';
 
 const reducer = combineReducers({
-  loginUser,
-  messages
+  loginUser
 });
 
-export const store = configureStore({
-  reducer,
-  // turnoff warnings by non-serializable value (type of message in messages/addMessage is React.ReactChild)
-  // https://redux-toolkit.js.org/usage/usage-guide#working-with-non-serializable-data
-  middleware: getDefaultMiddleware =>
-    getDefaultMiddleware({
-      serializableCheck: {
-        // Ignore these action types
-        ignoredActions: ['messages/addMessage'],
-        // Ignore these paths in the state
-        ignoredPaths: ['messages']
-      }
-    })
-});
+export const store = configureStore({ reducer });
 setStore(store);
 export const dispatch = store.dispatch;
 

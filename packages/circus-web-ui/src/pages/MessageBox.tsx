@@ -1,12 +1,11 @@
 import React from 'react';
-import { dismissMessage } from '#store/messages.ts';
+import { useAtomValue } from 'jotai';
 import Alert, { type AlertVariant } from '#components/Alert.tsx';
-import { useAppDispatch, useAppSelector } from '#store/index.ts';
+import { dismissMessage, messagesAtom } from '#utils/messages.ts';
 import styles from './MessageBox.module.css';
 
 const MessageBox: React.FC<{}> = React.memo(props => {
-  const messages = useAppSelector(state => state.messages);
-  const dispatch = useAppDispatch();
+  const messages = useAtomValue(messagesAtom);
 
   if (!messages.length) return null;
   return (
@@ -16,7 +15,7 @@ const MessageBox: React.FC<{}> = React.memo(props => {
           <Alert
             key={m.id}
             variant={(m.style || 'success') as AlertVariant}
-            onDismiss={() => dispatch(dismissMessage({ id: m.id }))}
+            onDismiss={() => dismissMessage(m.id)}
           >
             {m.message}
           </Alert>

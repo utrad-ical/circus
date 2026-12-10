@@ -1,5 +1,5 @@
 import { getStore } from '#store/storeAccess.ts';
-import { showMessage } from '#store/messages.ts';
+import { showMessage } from './messages.ts';
 import { ApiHttpError } from './apiHttpError.ts';
 
 /**
@@ -45,12 +45,10 @@ export const sessionUserChangedTag = 'sessionUserChanged';
 
 export const showSessionUserChangedMessage = () => {
   sessionUserChanged = true;
-  getStore().dispatch(
-    showMessage(sessionUserChangedMessage, 'danger', {
-      tag: sessionUserChangedTag,
-      dismissOnPageChange: false
-    })
-  );
+  showMessage(sessionUserChangedMessage, 'danger', {
+    tag: sessionUserChangedTag,
+    dismissOnPageChange: false
+  });
 };
 
 const channel =

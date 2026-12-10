@@ -1,5 +1,4 @@
-import { getStore } from '#store/storeAccess.ts';
-import { showMessage } from '#store/messages.ts';
+import { showMessage } from './messages.ts';
 import { ApiHttpError } from './apiHttpError.ts';
 import type { ApiResponse } from './apiHttpError.ts';
 import {
@@ -212,7 +211,7 @@ const showErrorMessage = (status?: number) => {
       ? 'The server did not respond.'
       : (messages[status] ??
         `Unknown server error (${status}). Please consult the administrator.`);
-  getStore().dispatch(showMessage(message, 'danger', { tag: 'apiResult' }));
+  showMessage(message, 'danger', { tag: 'apiResult' });
 };
 
 /** The CIRCUS API accessor, authenticated with the HttpOnly session cookie. */

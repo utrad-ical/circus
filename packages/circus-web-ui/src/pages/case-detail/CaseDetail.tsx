@@ -24,9 +24,8 @@ import {
   useSuspenseQueries,
   useSuspenseQuery
 } from '@tanstack/react-query';
-import { useAppDispatch } from '#store/index.ts';
 import { Link, useBlocker, useParams } from '@tanstack/react-router';
-import { showMessage } from '#store/messages.ts';
+import { showMessage } from '#utils/messages.ts';
 import { useLocalList } from '#utils/searchList.ts';
 import { api } from '#utils/api.ts';
 import useKeyboardShortcut from '#utils/useKeyboardShortcut.ts';
@@ -99,7 +98,6 @@ const CaseDetail: React.FC<{}> = () => {
       );
     }
   );
-  const dispatch = useAppDispatch();
 
   const { busy, caseData, seriesData, projectData, refreshCounter } = caseStore;
   const editingData = c.current(caseStore);
@@ -174,11 +172,9 @@ const CaseDetail: React.FC<{}> = () => {
     setSaveDialogOpen(false);
     try {
       await saveRevision(caseId, revision, message);
-      dispatch(
-        showMessage('Successfully registered a revision.', 'success', {
-          short: true
-        })
-      );
+      showMessage('Successfully registered a revision.', 'success', {
+        short: true
+      });
       const caseData = await queryClient.fetchQuery(caseQuery(caseId));
       caseDispatch(
         c.loadRevisions({

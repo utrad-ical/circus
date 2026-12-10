@@ -15,9 +15,9 @@ const presets: {
   today: { caption: 'Today', from: today, to: today },
   yesterday: { caption: 'Yesterday', from: [-1, 'day'], to: [-1, 'day'] },
   last2days: { caption: 'Last 2 days', from: [-1, 'day'], to: today },
-  last1week: { caption: 'Last 1 Week', from: [-6, 'day'], to: today },
+  last1week: { caption: 'Last 1 week', from: [-6, 'day'], to: today },
   last1month: { caption: 'Last 1 month', from: [-1, 'month'], to: today },
-  last6months: { caption: 'Last 3 months', from: [-3, 'month'], to: today },
+  last3months: { caption: 'Last 3 months', from: [-3, 'month'], to: today },
   last1year: { caption: 'Last 1 year', from: [-1, 'year'], to: today },
   all: { caption: 'All', from: null, to: null }
 };

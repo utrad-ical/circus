@@ -54,6 +54,8 @@ const SearchPanel: FC<{
   const { presetName } = useParams({ strict: false });
   const { q } = useSearch({ strict: false }) as { q?: string };
   const pathname = useLocation({ select: l => l.pathname });
+  /** The path of the search page without the preset */
+  const basePath = pathname.replace(/\/preset\/[^/]*$/, '');
   const navigate = useNavigate();
   const user = useLoginUser()!;
   const dispatch = useAppDispatch();
@@ -106,7 +108,7 @@ const SearchPanel: FC<{
       // there take an empty condition as that of the last search
       runSearch(query);
       navigate({
-        to: pathname.replace(/\/preset\/[^/]*$/, ''),
+        to: basePath,
         search: { q: query || undefined },
         replace: true
       } as any);
@@ -142,9 +144,21 @@ const SearchPanel: FC<{
   const handleChange = (node: SearchNode | null) =>
     changeQuery(printSearchQuery(node));
 
+  // On a preset page, Save is pressed; pressing it again removes the preset
   const handleSavePresetClick = async () => {
-    await dispatch(searches.savePreset(searchName, query));
-    loginManager.refreshUserInfo(true);
+    if (presetName) {
+      if (!(await dispatch(searches.deletePreset(searchName, presetName))))
+        return;
+      await loginManager.refreshUserInfo(true);
+      navigate({ to: basePath, search: { q: query || undefined } } as any);
+      return;
+    }
+    const saved = await dispatch(searches.savePreset(searchName, query));
+    await loginManager.refreshUserInfo(true);
+    if (saved)
+      navigate({
+        to: `${basePath}/preset/${encodeURIComponent(saved)}`
+      } as any);
   };
 
   return (
@@ -159,8 +173,13 @@ const SearchPanel: FC<{
             <Button
               size="small"
               icon="material-bookmark"
-              disabled={!query || !!error}
-              title="Save this condition as a preset"
+              pressed={!!presetName}
+              disabled={!presetName && (!query || !!error)}
+              title={
+                presetName
+                  ? `Remove the preset "${presetName}"`
+                  : 'Save this condition as a preset'
+              }
               onClick={handleSavePresetClick}
             >
               Save

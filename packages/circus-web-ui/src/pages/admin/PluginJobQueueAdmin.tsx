@@ -1,6 +1,8 @@
 import type { PluginJob } from '@utrad-ical/circus-api-schema';
 import Alert from '#components/Alert.tsx';
+import { useSuspenseQuery } from '@tanstack/react-query';
 import React from 'react';
+import { allPluginsQuery } from '../../queries.ts';
 import AdminContainer from './AdminContainer.tsx';
 import SearchResultsView from '#components/SearchResultsView.tsx';
 import { useUrlList } from '#utils/searchList.ts';
@@ -15,8 +17,12 @@ import {
   Times
 } from '#pages/search/SearchResultRenderer.tsx';
 
+/** Any plug-in on the server, as the queue has the jobs of everyone */
+const useAnyPlugin = (pluginId: string) =>
+  useSuspenseQuery(allPluginsQuery()).data.find(p => p.pluginId === pluginId);
+
 const columns: DataGridColumnDefinition<PluginJob>[] = [
-  { caption: 'Plugin', renderer: PluginRenderer() },
+  { caption: 'Plugin', renderer: PluginRenderer('lg', useAnyPlugin) },
   { caption: 'Job ID', renderer: JobId },
   { caption: 'Executed by', renderer: Executer },
   { caption: 'Registered', renderer: Times('createdAt') },

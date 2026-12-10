@@ -296,7 +296,8 @@ const searchPage = <TPath extends string>(
 
 /**
  * A page with a list, such as a my list.
- * @param endPoint The end point, if it depends on the path.
+ * @param endPointOf The end point, if it depends on the path.
+ * @param queries The other data to load before showing the page.
  */
 const listPage = <TPath extends string>(
   path: TPath,
@@ -305,7 +306,8 @@ const listPage = <TPath extends string>(
   endPointOf: (
     endPoint: string,
     params: Record<string, string | undefined>
-  ) => string | undefined = endPoint => endPoint
+  ) => string | undefined = endPoint => endPoint,
+  queries: (() => QueryToLoad)[] = []
 ) => {
   const { endPoint, defaultSort } = listPages[listName];
   return createRoute({
@@ -315,10 +317,13 @@ const listPage = <TPath extends string>(
     loaderDeps: ({ search }) => search,
     loader: ({ context: { queryClient }, deps, params }) => {
       const theEndPoint = endPointOf(endPoint, params as any);
-      if (!theEndPoint) return;
-      return queryClient.prefetchQuery(
-        searchQuery(theEndPoint, {}, listView(deps, defaultSort))
-      );
+      return Promise.all([
+        theEndPoint &&
+          queryClient.prefetchQuery(
+            searchQuery(theEndPoint, {}, listView(deps, defaultSort))
+          ),
+        ...queries.map(q => queryClient.ensureQueryData(q()))
+      ]);
     },
     component
   });
@@ -396,7 +401,13 @@ const routeTree = rootRoute.addChildren([
       pluginJobManagerQuery
     ]),
     adminListPage('admin/plugins', PluginAdmin, 'admin/plugins'),
-    listPage('admin/plugin-job-queue', PluginJobQueueAdmin, 'globalJobQueue'),
+    listPage(
+      'admin/plugin-job-queue',
+      PluginJobQueueAdmin,
+      'globalJobQueue',
+      undefined,
+      [allPluginsQuery]
+    ),
     searchPage('browse/series', SeriesSearch, 'series'),
     searchPage('browse/series/preset/$presetName', SeriesSearch, 'series'),
     listPage(

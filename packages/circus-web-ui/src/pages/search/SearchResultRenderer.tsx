@@ -10,6 +10,10 @@ import IdDisplay from '#components/IdDisplay.tsx';
 import PatientInfoBox from '#components/PatientInfoBox.tsx';
 import PluginDisplay from '#components/PluginDisplay.tsx';
 import ProjectDisplay from '#components/ProjectDisplay.tsx';
+import {
+  useAccessiblePlugin,
+  useAccessibleProject
+} from '#utils/accessible.ts';
 import { TagList } from '#components/Tag.tsx';
 import TimeDisplay from '#components/TimeDisplay.tsx';
 import UserDisplay from '#components/UserDisplay.tsx';
@@ -51,7 +55,15 @@ export const Project =
   (size = 'lg') =>
   (props: { value: Pick<CaseSearchItem, 'projectId'> }) => {
     const item = props.value;
-    return <ProjectDisplay projectId={item.projectId} size={size} withName />;
+    const project = useAccessibleProject(item.projectId);
+    return (
+      <ProjectDisplay
+        project={project}
+        projectId={item.projectId}
+        size={size}
+        withName
+      />
+    );
   };
 
 export const CaseId = (props: { value: Pick<CaseSearchItem, 'caseId'> }) => {
@@ -60,13 +72,17 @@ export const CaseId = (props: { value: Pick<CaseSearchItem, 'caseId'> }) => {
   return <IdDisplay value={ids} />;
 };
 
+/**
+ * @param usePlugin Where the plug-in is read from (e.g., the admin list).
+ */
 export const PluginRenderer =
-  (size = 'lg') =>
+  (size = 'lg', usePlugin = useAccessiblePlugin) =>
   (props: { value: Pick<PluginJob, 'pluginId'> }) => {
     const {
       value: { pluginId }
     } = props;
-    return <PluginDisplay size={size} pluginId={pluginId} />;
+    const plugin = usePlugin(pluginId);
+    return <PluginDisplay size={size} plugin={plugin} pluginId={pluginId} />;
   };
 
 export const JobId = (props: { value: Pick<PluginJob, 'jobId'> }) => {

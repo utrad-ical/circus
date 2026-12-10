@@ -56,13 +56,6 @@ export const userQuery = (userEmail: string) =>
     staleTime: Infinity
   });
 
-/** The plug-ins that the user can see */
-export const pluginsQuery = () =>
-  queryOptions({
-    queryKey: ['plugins'],
-    queryFn: ({ signal }) => get<Plugin[]>('plugins', signal)
-  });
-
 export const tokensQuery = () =>
   queryOptions({
     queryKey: ['tokens'],

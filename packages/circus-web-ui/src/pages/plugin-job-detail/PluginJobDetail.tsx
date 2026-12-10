@@ -375,7 +375,11 @@ const PluginJobDetail: React.FC<{}> = props => {
               onChange={handleChangeFeedbackMode}
             />
           </div>
-          <PluginDisplay pluginId={job.pluginId} size="xl" />
+          <PluginDisplay
+            plugin={pluginData}
+            pluginId={job.pluginId}
+            size="xl"
+          />
           <Menu onMenuSelect={handleMenuSelect} />
         </div>
         <CsResultsContext.Provider value={resultsContext}>

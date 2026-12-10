@@ -4,8 +4,8 @@ import type {
   OrientationString,
   Section
 } from '@utrad-ical/circus-rs';
-import type { LayoutInfo } from '#components/GridContainer.tsx';
-import { layoutReducer } from '#components/GridContainer.tsx';
+import type { LayoutInfo } from '#components/gridLayout.ts';
+import { layoutReducer } from '#components/gridLayout.ts';
 import type { Project } from '@utrad-ical/circus-api-schema';
 import type { Series } from '@utrad-ical/circus-api-schema';
 import type { PatientInfo } from '@utrad-ical/circus-api-schema';

@@ -167,6 +167,14 @@ describe('drafts', () => {
     );
   });
 
+  test('date ranges may be open on one side', () => {
+    roundTrip('seriesDate:<=2026-01-01');
+    const [chip] = chipsOf('seriesDate:>=-7d');
+    const draft = itemToDraft(chip as any, field('seriesDate'));
+    assert.deepEqual([draft.op, draft.a, draft.b], ['between', '-7d', '']);
+    assert.equal(newDraft(field('seriesDate')).op, 'between');
+  });
+
   test('new text drafts use the default way of matching', () => {
     assert.equal(newDraft(field('seriesDescription')).mode, 'contains');
     assert.equal(newDraft(field('age')).mode, 'exact');

@@ -1,3 +1,5 @@
+import classnames from 'classnames';
+import styles from './Dialog.module.css';
 import u from './utilities.module.css';
 import React, {
   type ComponentType,
@@ -228,6 +230,8 @@ export const prompt = (
   options: DialogOptions & {
     password?: boolean;
     validator?: (value: string) => string | null | undefined;
+    /** Shown below the input; replaced by the error if any */
+    note?: (value: string) => ReactNode;
   } = {}
 ): Promise<string | null> => {
   const {
@@ -236,7 +240,8 @@ export const prompt = (
     cancelable = true,
     size,
     password,
-    validator
+    validator,
+    note
   } = options;
   const PromptDialog: DialogContent<string | null> = props => {
     const { onResolve } = props;
@@ -267,7 +272,17 @@ export const prompt = (
             onKeyDown={handleKeyDown}
             onFocus={ev => ev.target.select()}
           />
-          {error !== null && <div className={u.danger}>{error}</div>}
+          {error !== null ? (
+            <div className={classnames(styles.promptNote, u.danger)}>
+              {error}
+            </div>
+          ) : (
+            note && (
+              <div className={classnames(styles.promptNote, u.muted)}>
+                {note(input)}
+              </div>
+            )
+          )}
         </DialogBody>
         <DialogFooter>
           <Button variant="primary" disabled={error !== null} onClick={submit}>

@@ -108,12 +108,23 @@ export const nextPreviousListAtom = atom<string[]>([]);
 /** The last search of each search page, opened again without a search */
 export const lastSearchesAtom = atom<Record<string, ListSearch>>({});
 
+/** The preset each search page last left; saved over by default */
+export const presetOriginsAtom = atom<Record<string, string | undefined>>({});
+
+/** Remembers the preset the search leaves (or none) */
+export const setPresetOrigin = (searchName: string, presetName?: string) =>
+  getDefaultStore().set(presetOriginsAtom, prev => ({
+    ...prev,
+    [searchName]: presetName
+  }));
+
 /** Discards the state of the lists, as on logging out */
 export const resetListState = () => {
   const store = getDefaultStore();
   store.set(selectionsAtom, {});
   store.set(nextPreviousListAtom, []);
   store.set(lastSearchesAtom, {});
+  store.set(presetOriginsAtom, {});
 };
 
 export const rememberSearch = (searchName: string, search: ListSearch) => {
@@ -214,7 +225,10 @@ export const useUrlList = <T>(options: {
         sort: next.sort !== options.defaultSort ? next.sort : undefined,
         limit: next.limit !== defaultLimit ? next.limit : undefined
       };
-      if (searchName) rememberSearch(searchName, newSearch);
+      if (searchName) {
+        rememberSearch(searchName, newSearch);
+        setPresetOrigin(searchName, presetName);
+      }
       navigate({
         to: pathname.replace(/\/preset\/[^/]*$/, ''),
         search: newSearch

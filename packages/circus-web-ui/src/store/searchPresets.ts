@@ -7,10 +7,12 @@ import { api } from '#utils/api.ts';
 /**
  * Saves a preset, asking its name; resolves to the name if saved.
  * Leave out the sort order and page size if they are the defaults.
+ * `origin` is the preset the search came from, offered to be saved over.
  */
 export const savePreset = (
   searchName: PresetSearchName,
-  search: Omit<SearchPreset, 'name'>
+  search: Omit<SearchPreset, 'name'>,
+  origin?: string
 ): AppThunk<Promise<string | undefined>> => {
   return async (dispatch, getState) => {
     const state = getState();
@@ -18,10 +20,21 @@ export const savePreset = (
     const key = `${searchName}SearchPresets` as const;
     const presets = user.preferences[key];
 
-    const presetName = await prompt('Preset name');
+    const exists = (name: string) =>
+      !!presets?.some(preset => preset.name === name);
+    const defaultName = origin && exists(origin) ? origin : undefined;
+    const presetName = await prompt('Preset name', defaultName, {
+      title: 'Save Preset',
+      icon: 'material-bookmark',
+      note: name =>
+        exists(name)
+          ? `The preset "${name}" will be overwritten.`
+          : 'A new preset will be made.'
+    });
     if (!presetName || !presetName.length) return;
 
-    if (presets && presets.some(preset => preset.name === presetName)) {
+    // Saving over the original preset needs no more confirmation
+    if (presetName !== defaultName && exists(presetName)) {
       const message = `Overwrite the existing preset "${presetName}"?`;
       if (!(await confirm(message))) return;
     }

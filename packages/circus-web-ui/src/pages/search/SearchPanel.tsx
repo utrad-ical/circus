@@ -3,6 +3,7 @@ import {
   type SearchNode
 } from '@utrad-ical/circus-api-schema/searchQuery';
 import { useLocation, useNavigate, useSearch } from '@tanstack/react-router';
+import { useAtomValue } from 'jotai';
 import React, { type FC, useEffect } from 'react';
 import Button from '#components/Button.tsx';
 import type { UiFields } from '#components/searchCondition/model.ts';
@@ -10,7 +11,12 @@ import SearchConditionBar from '#components/searchCondition/SearchConditionBar.t
 import { useAppDispatch } from '#store/index.ts';
 import * as searches from '#store/searchPresets.ts';
 import { useLoginManager } from '#utils/loginManager.ts';
-import { type ListSearch, rememberSearch } from '#utils/searchList.ts';
+import {
+  type ListSearch,
+  presetOriginsAtom,
+  rememberSearch,
+  setPresetOrigin
+} from '#utils/searchList.ts';
 import { type PresetSearchName, searchPages } from '#utils/searchPresets.ts';
 import styles from './SearchPanel.module.css';
 import useSearchCondition from './useSearchCondition.ts';
@@ -38,6 +44,7 @@ const SearchPanel: FC<{
   // Those of the preset, if not in the URL
   const sort = search.sort ?? preset?.sort;
   const limit = search.limit ?? preset?.limit;
+  const presetOrigin = useAtomValue(presetOriginsAtom)[searchName];
 
   // Opened again without a search; that of a preset is its condition
   const searchKey = JSON.stringify([search, query, sort, limit]);
@@ -46,10 +53,14 @@ const SearchPanel: FC<{
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchName, searchKey]);
 
-  /** Searches with another condition, leaving the preset if any */
-  const goTo = (query: string, replace = true) => {
+  /**
+   * Searches with another condition, leaving the preset if any.
+   * The preset left can be saved over later.
+   */
+  const goTo = (query: string, replace = true, origin = presetName) => {
     const next: ListSearch = { q: query || undefined, sort, limit };
     rememberSearch(searchName, next);
+    if (presetName) setPresetOrigin(searchName, origin);
     navigate({ to: basePath, search: next, replace } as any);
   };
 
@@ -62,12 +73,12 @@ const SearchPanel: FC<{
       if (!(await dispatch(searches.deletePreset(searchName, presetName))))
         return;
       await loginManager.refreshUserInfo(true);
-      goTo(query, false);
+      goTo(query, false, undefined);
       return;
     }
     // The sort order and page size are saved, too, if not the defaults
     const saved = await dispatch(
-      searches.savePreset(searchName, { query, sort, limit })
+      searches.savePreset(searchName, { query, sort, limit }, presetOrigin)
     );
     await loginManager.refreshUserInfo(true);
     if (saved)

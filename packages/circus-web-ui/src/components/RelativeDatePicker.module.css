@@ -15,6 +15,11 @@
   margin-top: 10px;
 }
 
-.relative input {
-  width: 80px;
+.relative {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  input {
+    width: 80px;
+  }
 }

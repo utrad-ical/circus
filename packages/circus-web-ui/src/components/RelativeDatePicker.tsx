@@ -4,6 +4,7 @@ import Button, { type ButtonSize } from './Button.tsx';
 import Calendar from './Calendar.tsx';
 import NumberInput from './NumberInput.tsx';
 import PopoverButton from './PopoverButton.tsx';
+import Select from './Select.tsx';
 import styles from './RelativeDatePicker.module.css';
 
 export type RelativeDate =
@@ -29,6 +30,13 @@ const dateToString = (input: RelativeDate): string => {
     : `${delta} ${unitStr} from now`;
 };
 
+const unitCaptions = {
+  day: 'days',
+  week: 'weeks',
+  month: 'months',
+  year: 'years'
+};
+
 const modeOf = (value: RelativeDate): Mode =>
   value === null ? 'all' : Array.isArray(value) ? 'relative' : 'absolute';
 
@@ -40,6 +48,8 @@ const RelativeDatePicker: FC<{
 }> = props => {
   const { value, onChange, disabled, size } = props;
   const [mode, setMode] = useState<Mode>('all');
+  // Kept when the number is changed (e.g., 3 months ago)
+  const [amount, unit] = Array.isArray(value) ? value : [0, 'day' as const];
 
   const handleChangeMode = (mode: Mode) => {
     if (mode === 'relative') onChange([0, 'day']);
@@ -76,11 +86,17 @@ const RelativeDatePicker: FC<{
                 <NumberInput
                   size="small"
                   min={0}
-                  value={Array.isArray(value) ? -value[0] : 0}
+                  value={-amount}
                   // Clearing the box keeps the previous value
-                  onChange={v => v !== undefined && onChange([-v, 'day'])}
+                  onChange={v => v !== undefined && onChange([-v, unit])}
                 />
-                &ensp;days ago
+                <Select
+                  size="small"
+                  options={unitCaptions}
+                  value={unit}
+                  onChange={unit => onChange([amount, unit])}
+                />
+                ago
               </div>
             ) : (
               <Calendar

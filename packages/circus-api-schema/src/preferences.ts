@@ -1,8 +1,18 @@
 import { z } from 'zod';
 import { num } from './formats.ts';
 
-/** A saved search condition, written as a search query */
-const searchPreset = z.strictObject({ name: z.string(), query: z.string() });
+/** A saved search: the condition as a search query, and how it is shown */
+const searchPreset = z.strictObject({
+  name: z.string(),
+  query: z.string(),
+  /** The sort order such as `-createdAt`; the default of the page if absent */
+  sort: z
+    .string()
+    .regex(/^-?[\w.]+$/)
+    .optional(),
+  /** The number of items per page; the default if absent */
+  limit: z.number().int().positive().optional()
+});
 
 export const preferences = z
   .strictObject({

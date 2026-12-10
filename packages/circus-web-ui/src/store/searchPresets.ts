@@ -1,13 +1,16 @@
 import { confirm, prompt } from '#components/dialogs.tsx';
 import type { AppThunk } from '#store/index.ts';
-import type { PresetSearchName } from '#utils/searchPresets.ts';
+import type { PresetSearchName, SearchPreset } from '#utils/searchPresets.ts';
 import type { UserPreferences } from '@utrad-ical/circus-api-schema';
 import { api } from '#utils/api.ts';
 
-/** Saves a preset, asking its name; resolves to the name if saved */
+/**
+ * Saves a preset, asking its name; resolves to the name if saved.
+ * Leave out the sort order and page size if they are the defaults.
+ */
 export const savePreset = (
   searchName: PresetSearchName,
-  query: string
+  search: Omit<SearchPreset, 'name'>
 ): AppThunk<Promise<string | undefined>> => {
   return async (dispatch, getState) => {
     const state = getState();
@@ -24,7 +27,7 @@ export const savePreset = (
     }
 
     const newPresets = [
-      { name: presetName, query },
+      { name: presetName, ...search },
       ...(presets ?? []).filter(preset => preset.name !== presetName)
     ];
     await api<unknown, UserPreferences>('preferences', {

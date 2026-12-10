@@ -5,7 +5,12 @@ import {
   useQuery,
   useQueryClient
 } from '@tanstack/react-query';
-import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import {
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearch
+} from '@tanstack/react-router';
 import { atom, getDefaultStore, useAtom } from 'jotai';
 import { useEffect, useMemo, useState } from 'react';
 import { defaultLimit, isValidLimit } from '#components/ResultsView.tsx';
@@ -173,6 +178,8 @@ export interface ListState<T> {
  * A list whose view is in the URL (`sort`, `page`, `limit`).
  * @param filter `undefined` searches nothing (e.g., an invalid condition).
  * @param searchName The name to remember the last search, for search pages.
+ * @param preset The preset of the page, whose view is the default there.
+ *   Another sort order or page size leaves the preset.
  */
 export const useUrlList = <T>(options: {
   listName: string;
@@ -180,15 +187,19 @@ export const useUrlList = <T>(options: {
   filter: object | undefined;
   defaultSort: string;
   searchName?: string;
+  preset?: { query: string; sort?: string; limit?: number };
 }): ListState<T> => {
-  const { listName, endPoint, filter, defaultSort, searchName } = options;
+  const { listName, endPoint, filter, searchName, preset } = options;
   const search = useSearch({ strict: false }) as ListSearch;
   const { presetName } = useParams({ strict: false });
+  const pathname = useLocation({ select: l => l.pathname });
   const navigate = useNavigate();
+  const defaultSort = preset?.sort ?? options.defaultSort;
+  const defaultLimitHere = preset?.limit ?? defaultLimit;
   const view: ListView = {
     sort: search.sort ?? defaultSort,
     page: search.page ?? 1,
-    limit: search.limit ?? defaultLimit
+    limit: search.limit ?? defaultLimitHere
   };
   const list = useListQuery<T>(listName, endPoint, filter, view);
 
@@ -196,11 +207,25 @@ export const useUrlList = <T>(options: {
     const next = { ...view, ...change };
     // Another order or size starts from the first page
     if (!('page' in change)) next.page = 1;
+    const leavesPreset = presetName && !('page' in change);
+    if (leavesPreset) {
+      const newSearch: ListSearch = {
+        q: preset?.query || undefined,
+        sort: next.sort !== options.defaultSort ? next.sort : undefined,
+        limit: next.limit !== defaultLimit ? next.limit : undefined
+      };
+      if (searchName) rememberSearch(searchName, newSearch);
+      navigate({
+        to: pathname.replace(/\/preset\/[^/]*$/, ''),
+        search: newSearch
+      } as any);
+      return;
+    }
     const newSearch: ListSearch = {
       q: search.q,
       sort: next.sort !== defaultSort ? next.sort : undefined,
       page: next.page > 1 ? next.page : undefined,
-      limit: next.limit !== defaultLimit ? next.limit : undefined
+      limit: next.limit !== defaultLimitHere ? next.limit : undefined
     };
     // Before leaving the page empty, which would bring back the last search
     // (a preset page remembers its condition by itself)

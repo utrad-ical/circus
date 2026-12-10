@@ -33,26 +33,22 @@ const SearchPanel: FC<{
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const loginManager = useLoginManager();
-  const { presetName, query, node, error } = useSearchCondition(searchName);
+  const { presetName, preset, query, node, error } =
+    useSearchCondition(searchName);
+  // Those of the preset, if not in the URL
+  const sort = search.sort ?? preset?.sort;
+  const limit = search.limit ?? preset?.limit;
 
   // Opened again without a search; that of a preset is its condition
-  const searchKey = JSON.stringify([search, query]);
+  const searchKey = JSON.stringify([search, query, sort, limit]);
   useEffect(() => {
-    rememberSearch(searchName, {
-      ...search,
-      q: query || undefined,
-      page: undefined
-    });
+    rememberSearch(searchName, { q: query || undefined, sort, limit });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchName, searchKey]);
 
   /** Searches with another condition, leaving the preset if any */
   const goTo = (query: string, replace = true) => {
-    const next: ListSearch = {
-      q: query || undefined,
-      sort: search.sort,
-      limit: search.limit
-    };
+    const next: ListSearch = { q: query || undefined, sort, limit };
     rememberSearch(searchName, next);
     navigate({ to: basePath, search: next, replace } as any);
   };
@@ -69,12 +65,14 @@ const SearchPanel: FC<{
       goTo(query, false);
       return;
     }
-    const saved = await dispatch(searches.savePreset(searchName, query));
+    // The sort order and page size are saved, too, if not the defaults
+    const saved = await dispatch(
+      searches.savePreset(searchName, { query, sort, limit })
+    );
     await loginManager.refreshUserInfo(true);
     if (saved)
       navigate({
-        to: `${basePath}/preset/${encodeURIComponent(saved)}`,
-        search: { sort: search.sort, limit: search.limit }
+        to: `${basePath}/preset/${encodeURIComponent(saved)}`
       } as any);
   };
 

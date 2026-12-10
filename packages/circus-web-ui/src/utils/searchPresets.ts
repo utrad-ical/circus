@@ -39,15 +39,19 @@ export const searchPages: {
   }
 };
 
-/** The query of a preset; an unknown preset has no condition */
-export const presetQuery = (
+export type SearchPreset = NonNullable<
+  UserPreferences['seriesSearchPresets']
+>[number];
+
+/** A saved preset; `undefined` if not found */
+export const findPreset = (
   preferences: UserPreferences | undefined,
   searchName: PresetSearchName,
   presetName: string
-) =>
+): SearchPreset | undefined =>
   preferences?.[`${searchName}SearchPresets`]?.find(
     preset => preset.name === presetName
-  )?.query ?? '';
+  );
 
 /**
  * Reads a condition; an invalid one has no filter and an error to show.

@@ -221,7 +221,7 @@ export const useUrlList = <T>(options: {
     const leavesPreset = presetName && !('page' in change);
     if (leavesPreset) {
       const newSearch: ListSearch = {
-        q: preset?.query || undefined,
+        q: (search.q ?? preset?.query) || undefined,
         sort: next.sort !== options.defaultSort ? next.sort : undefined,
         limit: next.limit !== defaultLimit ? next.limit : undefined
       };

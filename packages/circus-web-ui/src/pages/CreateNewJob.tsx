@@ -114,7 +114,9 @@ const CreateNewJob: React.FC<{}> = props => {
   const pluginOptions: { [pluginId: string]: any } = {};
   accessiblePlugins.forEach(plugin => {
     pluginOptions[plugin.pluginId] = {
-      caption: <PluginDisplay pluginId={plugin.pluginId} />
+      caption: (
+        <PluginDisplay plugin={plugin.plugin} pluginId={plugin.pluginId} />
+      )
     };
   });
 

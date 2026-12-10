@@ -65,6 +65,7 @@ const MyProjects: React.FC<{}> = props => {
           <PanelListItem key={p.project.projectId}>
             <div>
               <ProjectDisplay
+                project={p.project}
                 projectId={p.projectId}
                 size="lg"
                 withName

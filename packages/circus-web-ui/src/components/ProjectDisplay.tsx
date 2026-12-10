@@ -1,29 +1,36 @@
+import type { Project } from '@utrad-ical/circus-api-schema';
 import React from 'react';
 import IconDisplay from '#components/IconDisplay.tsx';
-import useLoginUser from '#utils/useLoginUser.ts';
+import u from '#components/utilities.module.css';
 
+/**
+ * Shows a project; its ID if the project is not available.
+ */
 const ProjectDisplay: React.FC<{
+  project: Project | undefined;
   projectId: string;
   withName: boolean;
   withDescription?: boolean;
   size?: string;
   [key: string]: any;
 }> = props => {
-  const { projectId, withName, withDescription, size = 'lg', ...rest } = props;
+  const {
+    project,
+    projectId,
+    withName,
+    withDescription,
+    size = 'lg',
+    ...rest
+  } = props;
 
-  const user = useLoginUser()!;
-
-  const project = user.accessibleProjects.find(p => p.projectId === projectId);
-  if (!project) {
-    throw new Error('Tried to render icon for an inaccessible project');
-  }
+  if (!project) return <span className={u.muted}>{projectId}</span>;
 
   return (
     <IconDisplay
-      toolTip={withDescription ? undefined : project.project.description}
-      icon={project.project.icon}
-      title={withName && project.project.projectName}
-      description={withDescription && project.project.description}
+      toolTip={withDescription ? undefined : project.description}
+      icon={project.icon}
+      title={withName && project.projectName}
+      description={withDescription && project.description}
       size={size}
       {...rest}
     />

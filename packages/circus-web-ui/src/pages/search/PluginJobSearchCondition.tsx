@@ -1,17 +1,20 @@
-import type { Plugin } from '@utrad-ical/circus-api-schema';
 import { pluginJobStatus } from '@utrad-ical/circus-api-schema';
-import { useQuery } from '@tanstack/react-query';
 import React, { type FC, useMemo } from 'react';
 import PluginSelectorMultiple from '#components/PluginSelectorMultiple.tsx';
 import type { UiField } from '#components/searchCondition/model.ts';
 import { pluginJobUiFields } from '#utils/searchFields.ts';
-import { pluginsQuery } from '../../queries.ts';
+import useLoginUser from '#utils/useLoginUser.ts';
 import SearchPanel from './SearchPanel.tsx';
 
-const noPlugins: Plugin[] = [];
-
 const PluginJobSearchCondition: FC = () => {
-  const { data: plugins = noPlugins } = useQuery(pluginsQuery());
+  const { accessiblePlugins } = useLoginUser();
+  const plugins = useMemo(
+    () =>
+      accessiblePlugins
+        .filter(p => p.roles.includes('readPlugin'))
+        .map(p => p.plugin),
+    [accessiblePlugins]
+  );
   const fields = useMemo(() => {
     const selector: UiField['selector'] = props => (
       <PluginSelectorMultiple

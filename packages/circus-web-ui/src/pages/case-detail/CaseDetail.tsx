@@ -244,6 +244,7 @@ const CaseDetail: React.FC<{}> = () => {
             <PatientInfoBox value={caseStore.patientInfo} />
           )}
           <ProjectDisplay
+            project={projectData}
             projectId={projectData.projectId}
             withName
             withDescription

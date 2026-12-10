@@ -1,6 +1,6 @@
 {
   "name": "@utrad-ical/circus-web-ui",
-  "version": "2.0.0-alpha.4",
+  "version": "2.0.0-alpha.5",
   "description": "Medical lesion database for CAD research",
   "main": "index.js",
   "type": "module",

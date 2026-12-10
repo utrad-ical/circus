@@ -7,9 +7,6 @@ import { queryClient } from './queryClient.ts';
 import { router } from './router.tsx';
 import { appLoginManager as manager } from './session.ts';
 
-import { Provider as ReduxStoreProvider } from 'react-redux';
-import { store } from './store/index.ts';
-
 import type { VolumeLoaderManager } from '@utrad-ical/circus-ui-kit';
 import {
   createVolumeLoaderManager,
@@ -69,14 +66,12 @@ const TheApp: React.FC<{}> = () => {
 
   return (
     <LoginManagerContext.Provider value={manager}>
-      <ReduxStoreProvider store={store}>
-        <QueryClientProvider client={queryClient}>
-          <VolumeLoaderFactoryProvider>
-            <Theme />
-            <RouterProvider router={router} />
-          </VolumeLoaderFactoryProvider>
-        </QueryClientProvider>
-      </ReduxStoreProvider>
+      <QueryClientProvider client={queryClient}>
+        <VolumeLoaderFactoryProvider>
+          <Theme />
+          <RouterProvider router={router} />
+        </VolumeLoaderFactoryProvider>
+      </QueryClientProvider>
     </LoginManagerContext.Provider>
   );
 };

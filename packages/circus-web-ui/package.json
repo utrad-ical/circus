@@ -7,7 +7,6 @@
   "imports": {
     "#components/*": "./src/components/*",
     "#pages/*": "./src/pages/*",
-    "#store/*": "./src/store/*",
     "#types/*": "./src/types/*",
     "#utils/*": "./src/utils/*"
   },
@@ -56,7 +55,6 @@
     "multi-integer-range": "^6.1.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-redux": "^9.3.1",
     "rusha": "^0.8.13",
     "ulid": "^2.3.0"
   }

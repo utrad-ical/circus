@@ -694,9 +694,6 @@ importers:
       react-dom:
         specifier: ^18.3.1
         version: 18.3.1(react@18.3.1)
-      react-redux:
-        specifier: ^9.3.1
-        version: 9.3.1(@types/react@18.3.31)(react@18.3.1)(redux@5.0.1)
       rusha:
         specifier: ^0.8.13
         version: 0.8.14
@@ -4605,7 +4602,8 @@ snapshots:
 
   '@types/three@0.93.31': {}
 
-  '@types/use-sync-external-store@0.0.6': {}
+  '@types/use-sync-external-store@0.0.6':
+    optional: true
 
   '@types/validator@6.3.0': {}
 
@@ -5969,6 +5967,7 @@ snapshots:
     optionalDependencies:
       '@types/react': 18.3.31
       redux: 5.0.1
+    optional: true
 
   react@18.3.1:
     dependencies:

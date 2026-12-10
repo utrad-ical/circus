@@ -2,9 +2,8 @@ import type { PartialVolumeDescriptor } from '@utrad-ical/circus-rs';
 import type { SeriesEntry } from '#components/SeriesSelector.tsx';
 import { createDraft, finishDraft } from 'immer';
 import * as mr from 'multi-integer-range';
-import type { Series } from '@utrad-ical/circus-api-schema';
-import type { RootState } from '../store/index.ts';
-import { api } from './api.ts';
+import { seriesQuery } from '../queries.ts';
+import { queryClient } from '../queryClient.ts';
 import asyncMap from './asyncMap.ts';
 
 export const defaultPvd = (images: string): PartialVolumeDescriptor => {
@@ -15,13 +14,8 @@ export const defaultPvd = (images: string): PartialVolumeDescriptor => {
   return { start: firstSegment[0], end: firstSegment[1], delta: 1 };
 };
 
-export const defaultPvdFromSeries = async (
-  seriesUid: string,
-  state?: RootState
-) => {
-  const series =
-    state?.searches.items.series?.[seriesUid] ||
-    (await api<Series>('series/' + seriesUid));
+export const defaultPvdFromSeries = async (seriesUid: string) => {
+  const series = await queryClient.ensureQueryData(seriesQuery(seriesUid));
   return defaultPvd(series.images);
 };
 
@@ -30,8 +24,7 @@ export const defaultPvdFromSeries = async (
  * returns an array of `SeriesEntry` suitable for job/case registration.
  */
 export const fillPartialVolumeDescriptors = async (
-  entries: SeriesEntry[],
-  state?: RootState
+  entries: SeriesEntry[]
 ): Promise<SeriesEntry[]> => {
   const draft = createDraft(entries);
   await asyncMap(draft, async entry => {
@@ -40,8 +33,7 @@ export const fillPartialVolumeDescriptors = async (
       entry.partialVolumeDescriptor === 'auto'
     ) {
       entry.partialVolumeDescriptor = await defaultPvdFromSeries(
-        entry.seriesUid,
-        state
+        entry.seriesUid
       );
     }
   });

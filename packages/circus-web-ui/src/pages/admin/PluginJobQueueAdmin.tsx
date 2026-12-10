@@ -1,10 +1,10 @@
 import type { PluginJob } from '@utrad-ical/circus-api-schema';
 import Alert from '#components/Alert.tsx';
-import React, { useEffect } from 'react';
+import React from 'react';
 import AdminContainer from './AdminContainer.tsx';
 import SearchResultsView from '#components/SearchResultsView.tsx';
-import { newSearch } from '#store/searches.ts';
-import { useAppDispatch } from '#store/index.ts';
+import { useUrlList } from '#utils/searchList.ts';
+import { listPages } from '#utils/searchPresets.ts';
 import type { DataGridColumnDefinition } from '#components/DataGrid.tsx';
 import DataGrid from '#components/DataGrid.tsx';
 import {
@@ -32,21 +32,15 @@ const DataView: React.FC<{ value: PluginJob[] }> = props => {
 };
 
 const PluginJobQueueAdmin: React.FC<{}> = props => {
-  const dispatch = useAppDispatch();
-
-  useEffect(() => {
-    dispatch(
-      newSearch('globalJobQueue', {
-        resource: { endPoint: 'admin/plugin-job-queue', primaryKey: 'jobId' },
-        filter: {},
-        sort: '{ createdAt: -1 }'
-      })
-    );
-  }, [dispatch]);
+  const list = useUrlList<PluginJob>({
+    listName: 'globalJobQueue',
+    filter: {},
+    ...listPages.globalJobQueue
+  });
 
   return (
     <AdminContainer title="Plugin Job Queue" icon="material-pending_actions">
-      <SearchResultsView name="globalJobQueue" dataView={DataView} />
+      <SearchResultsView list={list} primaryKey="jobId" dataView={DataView} />
     </AdminContainer>
   );
 };

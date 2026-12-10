@@ -11,10 +11,10 @@ import SearchResultsView from '#components/SearchResultsView.tsx';
 import { produce } from 'immer';
 import * as mr from 'multi-integer-range';
 import React, { useEffect, useMemo, useState } from 'react';
-import { useAppDispatch, useAppSelector } from '#store/index.ts';
-import { newSearch } from '#store/searches.ts';
+import { useQueryClient } from '@tanstack/react-query';
+import { useLocalList } from '#utils/searchList.ts';
+import { seriesQuery } from '../queries.ts';
 import type { CaseCreate, Series } from '@utrad-ical/circus-api-schema';
-import { api } from '#utils/api.ts';
 import { UidDisplay } from '../pages/search/SearchResultRenderer.tsx';
 import PartialVolumeDescriptorEditor from './PartialVolumeDescriptorEditor.tsx';
 import styles from './SeriesSelector.module.css';
@@ -42,9 +42,17 @@ const PartialVolumeRenderer: React.FC<{
 };
 
 const RelevantSeries: React.FC<{
+  filter: object;
   onSeriesRegister: (seriesUid: string, studyUid: string) => void;
 }> = props => {
-  const { onSeriesRegister } = props;
+  const { filter, onSeriesRegister } = props;
+  const queryClient = useQueryClient();
+  const list = useLocalList<Series>({
+    listName: 'relevantSeries',
+    endPoint: 'series',
+    filter,
+    defaultSort: '-seriesDate'
+  });
 
   const RelevantSeriesDataView: React.FC<{ value: Series[] }> = useMemo(
     () => props => {
@@ -67,7 +75,14 @@ const RelevantSeries: React.FC<{
               icon="material-keyboard_arrow_up"
               size="xsmall"
               variant="primary"
-              onClick={() => onSeriesRegister(value.seriesUid, value.studyUid)}
+              onClick={() => {
+                // Shown at once, without loading it again
+                queryClient.setQueryData(
+                  seriesQuery(value.seriesUid).queryKey,
+                  value
+                );
+                onSeriesRegister(value.seriesUid, value.studyUid);
+              }}
             >
               Add
             </Button>
@@ -76,12 +91,13 @@ const RelevantSeries: React.FC<{
       ];
       return <DataGrid value={value} columns={columns} />;
     },
-    [onSeriesRegister]
+    [onSeriesRegister, queryClient]
   );
 
   return (
     <SearchResultsView
-      name="relevantSeries"
+      list={list}
+      primaryKey="seriesUid"
       dataView={RelevantSeriesDataView}
     />
   );
@@ -112,10 +128,7 @@ const SeriesSelector: React.FC<{
   const [showRelevantSeries, setShowRelevantSeries] = useState(
     !!alwaysShowRelevantSeries
   );
-  const dispatch = useAppDispatch();
-  const searchedSeries = useAppSelector(
-    state => state.searches.items.series ?? {}
-  );
+  const queryClient = useQueryClient();
 
   const [seriesData, setSeriesData] = useState<{
     [seriesUid: string]: Series | null; // null means "now loading"
@@ -128,7 +141,7 @@ const SeriesSelector: React.FC<{
   useEffect(() => {
     const loadSeriesData = async (seriesUid: string) => {
       if (seriesUid in seriesData) return;
-      const data = searchedSeries[seriesUid];
+      const data = queryClient.getQueryData(seriesQuery(seriesUid).queryKey);
       if (data) {
         setSeriesData(
           produce(seriesData, seriesData => {
@@ -141,7 +154,7 @@ const SeriesSelector: React.FC<{
             seriesData[seriesUid] = null; // "now loading"
           })
         );
-        const data = await api<Series>('series/' + seriesUid);
+        const data = await queryClient.fetchQuery(seriesQuery(seriesUid));
         setSeriesData(
           produce(seriesData, seriesData => {
             seriesData[seriesUid] = data;
@@ -150,29 +163,15 @@ const SeriesSelector: React.FC<{
       }
     };
     value.forEach(value => loadSeriesData(value.seriesUid));
-  }, [searchedSeries, seriesData, value]);
+  }, [queryClient, seriesData, value]);
 
-  useEffect(() => {
-    if (!showRelevantSeries || !primarySeries) return;
-    if (seriesSearchTarget === 'patientId' && !primarySeries.patientInfo) {
-      return;
-    }
-    const filter =
+  const relevantFilter = useMemo(
+    () =>
       seriesSearchTarget === 'patientId'
-        ? {
-            'patientInfo.patientId': primarySeries.patientInfo!.patientId
-          }
-        : {
-            studyUid: primarySeries.studyUid
-          };
-    dispatch(
-      newSearch('relevantSeries', {
-        resource: { endPoint: 'series', primaryKey: 'seriesUid' },
-        filter,
-        sort: '{"seriesDate":-1}'
-      })
-    );
-  }, [dispatch, primarySeries, showRelevantSeries, seriesSearchTarget]);
+        ? { 'patientInfo.patientId': primarySeries?.patientInfo?.patientId }
+        : { studyUid: primarySeries?.studyUid },
+    [primarySeries, seriesSearchTarget]
+  );
 
   const handleAddSeriesClick = () => {
     setShowRelevantSeries(s => !s);
@@ -344,7 +343,10 @@ const SeriesSelector: React.FC<{
         {showRelevantSeries &&
           primarySeries &&
           (seriesSearchTarget === 'studyUid' || primarySeries.patientInfo ? (
-            <RelevantSeries onSeriesRegister={handleSeriesRegister} />
+            <RelevantSeries
+              filter={relevantFilter}
+              onSeriesRegister={handleSeriesRegister}
+            />
           ) : (
             <span className={styles.warningMessage}>
               You don&rsquo;t have permission to access personal information.

@@ -1,5 +1,5 @@
 import type { PluginJob } from '@utrad-ical/circus-api-schema';
-import React, { useEffect } from 'react';
+import React from 'react';
 import DataGrid, {
   type DataGridColumnDefinition
 } from '#components/DataGrid.tsx';
@@ -10,8 +10,8 @@ import {
   Status,
   Times
 } from './SearchResultRenderer.tsx';
-import { newSearch } from '#store/searches.ts';
-import { useAppDispatch } from '#store/index.ts';
+import { useUrlList } from '#utils/searchList.ts';
+import { listPages } from '#utils/searchPresets.ts';
 import SearchResultsView, {
   makeSortOptions
 } from '#components/SearchResultsView.tsx';
@@ -35,36 +35,25 @@ const DataView: React.FC<{ value: PluginJob[] }> = props => {
   return <DataGrid columns={columns} itemPrimaryKey="jobId" value={value} />;
 };
 
-const PluginJobQueueSearchResults: React.FC<{}> = props => {
-  return (
-    <SearchResultsView
-      sortOptions={sortOptions}
-      dataView={DataView}
-      refreshable
-      name="pluingJobQueue"
-    />
-  );
-};
-
 const PluginJobQueueSearch: React.FC<{}> = props => {
-  const dispatch = useAppDispatch();
-
-  useEffect(() => {
-    dispatch(
-      newSearch('pluingJobQueue', {
-        resource: { endPoint: 'plugin-job-queue', primaryKey: 'jobId' },
-        filter: {},
-        sort: '{"jobId":-1}'
-      })
-    );
-  }, [dispatch]);
+  const list = useUrlList<PluginJob>({
+    listName: 'pluginJobQueue',
+    filter: {},
+    ...listPages.pluginJobQueue
+  });
 
   return (
     <div>
       <h1>
         <Icon icon="circus-case" /> Plug-in Job Queue
       </h1>
-      <PluginJobQueueSearchResults />
+      <SearchResultsView
+        list={list}
+        primaryKey="jobId"
+        sortOptions={sortOptions}
+        dataView={DataView}
+        refreshable
+      />
     </div>
   );
 };

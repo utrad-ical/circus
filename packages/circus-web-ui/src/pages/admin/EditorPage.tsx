@@ -15,7 +15,6 @@ import ResultsView, { defaultLimit } from '#components/ResultsView.tsx';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import type { SearchItem, SearchResource } from '#store/searches.ts';
 import { adminPageQuery } from '../../queries.ts';
 import type { PageSearch } from '../../router.tsx';
 import styles from './EditorPage.module.css';
@@ -25,9 +24,9 @@ import AdminContainer from './AdminContainer.tsx';
 
 type Subtitle = { icon?: string; title: string };
 
-const EditorPage = <Item extends SearchItem>(props: {
+const EditorPage = <Item extends object>(props: {
   listColumns: DataGridColumnDefinition<Item>[];
-  resource: SearchResource & { primaryKey: keyof Item & string };
+  resource: { endPoint: string; primaryKey: keyof Item & string };
   title: string;
   subtitles?: Subtitle[];
   targetName?: (item: Item) => string;

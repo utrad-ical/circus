@@ -15,15 +15,21 @@ import MenuItem from '#components/MenuItem.tsx';
 import MyListDropdown from '#components/MyListDropdown.tsx';
 import SearchResultsView, {
   makeSortOptions,
+  ResultIdsContext,
   patientInfoSearchOptions
 } from '#components/SearchResultsView.tsx';
 import { namedProjectTags } from '#utils/projectTags.ts';
 import { PhysicalTag } from '#components/Tag.tsx';
-import React, { useMemo, useState } from 'react';
-import { useAppDispatch, useAppSelector } from '#store/index.ts';
-import { Link, useMatch } from '@tanstack/react-router';
-import * as searches from '#store/searches.ts';
-import { updateSearch } from '#store/searches.ts';
+import { useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { useSetAtom } from 'jotai';
+import React, { useContext, useMemo, useState } from 'react';
+import {
+  invalidateLists,
+  type ListState,
+  nextPreviousListAtom,
+  useSelection
+} from '#utils/searchList.ts';
 import { api } from '#utils/api.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
 import {
@@ -38,17 +44,9 @@ const Operation: React.FC<{
   value: CaseSearchItem;
 }> = props => {
   const item = props.value;
-  const dispatch = useAppDispatch();
-  const searchName = useMatch({
-    from: '/app/browse/case/mylist/{-$myListId}',
-    shouldThrow: false
-  })
-    ? 'myCaseList'
-    : 'case';
-  const search = useAppSelector(state => state.searches.searches[searchName]);
-  const handleClick = () => {
-    dispatch(searches.setNextPreviousList(search?.results?.indexes ?? []));
-  };
+  const ids = useContext(ResultIdsContext);
+  const setNextPreviousList = useSetAtom(nextPreviousListAtom);
+  const handleClick = () => setNextPreviousList(ids);
 
   return (
     <div className="register">
@@ -103,23 +101,21 @@ const sortOptions = makeSortOptions({
 });
 
 const CaseSearchResultsView: React.FC<{
-  searchName: string;
+  list: ListState<CaseSearchItem>;
   refreshable?: boolean;
 }> = props => {
-  const { searchName, refreshable = true } = props;
-  const search = useAppSelector(state => state.searches.searches[searchName]);
-  const items = useAppSelector(state => state.searches.items.cases);
-  const selected = useMemo(() => search?.selected ?? [], [search]);
+  const { list, refreshable = true } = props;
+  const { selected, selectedItems, changeItems } = useSelection<CaseSearchItem>(
+    list.listName
+  );
   const { accessibleProjects } = useLoginUser()!;
   const user = useLoginUser();
-  const dispatch = useAppDispatch();
+  const queryClient = useQueryClient();
   const [showExportModal, setShowExportModal] = useState(false);
 
   const availableTags = useMemo(() => {
     const projectIds = Array.from(
-      new Set(
-        selected.flatMap(caseId => items?.[caseId]?.projectId ?? [])
-      ).values()
+      new Set(selectedItems.map(item => item.projectId)).values()
     );
     return Array.from(
       new Map(
@@ -132,7 +128,7 @@ const CaseSearchResultsView: React.FC<{
         ).map(tag => [tag.name, tag])
       ).values()
     );
-  }, [accessibleProjects, items, selected]);
+  }, [accessibleProjects, selectedItems]);
 
   const handleSetTags = async (
     op: 'add' | 'remove' | 'clear',
@@ -151,7 +147,17 @@ const CaseSearchResultsView: React.FC<{
         tags: op === 'clear' ? [] : [tag!]
       }
     });
-    dispatch(updateSearch(searchName, {}));
+    // Also those selected in other pages, which are not loaded again
+    changeItems(item => ({
+      ...item,
+      tags:
+        op === 'clear'
+          ? []
+          : op === 'add'
+            ? [...new Set([...item.tags, tag!])]
+            : item.tags.filter(t => t !== tag)
+    }));
+    invalidateLists(queryClient, 'cases');
   };
 
   const handleExportMhd = () => {
@@ -161,10 +167,11 @@ const CaseSearchResultsView: React.FC<{
 
   return (
     <SearchResultsView
+      list={list}
+      primaryKey="caseId"
       sortOptions={sortOptions}
       dataView={DataView}
       refreshable={refreshable}
-      name={searchName}
     >
       {selected.length > 0 && (
         <>
@@ -174,8 +181,8 @@ const CaseSearchResultsView: React.FC<{
             title={<Icon icon="material-sell" />}
           >
             {availableTags.map(tag => {
-              const count = selected.filter(cid =>
-                items?.[cid]?.tags.includes(tag.name)
+              const count = selectedItems.filter(item =>
+                item.tags.includes(tag.name)
               ).length;
               return (
                 <MenuItem key={tag.name}>
@@ -204,7 +211,7 @@ const CaseSearchResultsView: React.FC<{
           <MyListDropdown
             resourceType="clinicalCases"
             resourceIds={selected}
-            searchName={searchName}
+            list={list}
           />
           <DropdownButton
             id="case-export-dropdown"

@@ -1,3 +1,4 @@
+import type { CaseSearchItem } from '@utrad-ical/circus-api-schema';
 import type { CaseTags } from '@utrad-ical/circus-api-schema';
 import Button from '#components/Button.tsx';
 import LoadingIndicator from '#components/LoadingIndicator.tsx';
@@ -26,7 +27,7 @@ import {
 import { useAppDispatch } from '#store/index.ts';
 import { Link, useBlocker, useParams } from '@tanstack/react-router';
 import { showMessage } from '#store/messages.ts';
-import { newSearch } from '#store/searches.ts';
+import { useLocalList } from '#utils/searchList.ts';
 import { api } from '#utils/api.ts';
 import useKeyboardShortcut from '#utils/useKeyboardShortcut.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
@@ -129,27 +130,6 @@ const CaseDetail: React.FC<{}> = () => {
     };
     loadRevisionData();
   }, [caseStore.caseData, caseStore.editingRevisionIndex, f]);
-
-  useEffect(() => {
-    if (
-      !activeRelevantCases ||
-      !caseStore.patientInfo ||
-      !caseStore.patientInfo.patientId
-    )
-      return;
-
-    const filter = {
-      'patientInfo.patientId': caseStore.patientInfo.patientId
-    };
-
-    dispatch(
-      newSearch('relevantCases', {
-        resource: { endPoint: 'cases', primaryKey: 'caseId' },
-        filter,
-        sort: '{"updatedAt":-1}'
-      })
-    );
-  }, [dispatch, caseStore.patientInfo, activeRelevantCases]);
 
   const updateEditingData = useCallback<EditingDataUpdater>(
     (updater, tag) => {
@@ -255,7 +235,10 @@ const CaseDetail: React.FC<{}> = () => {
               disabled={busy}
               className={styles.patientButton}
             >
-              <RelevantCases currentCaseId={caseId} />
+              <RelevantCases
+                currentCaseId={caseId}
+                patientId={caseStore.patientInfo?.patientId}
+              />
             </DropdownButton>
           ) : (
             <PatientInfoBox value={caseStore.patientInfo} />
@@ -428,8 +411,15 @@ const MenuBar: React.FC<{
 
 const RelevantCases: React.FC<{
   currentCaseId: string;
+  patientId: string | undefined;
 }> = props => {
-  const { currentCaseId } = props;
+  const { currentCaseId, patientId } = props;
+  const list = useLocalList<CaseSearchItem>({
+    listName: 'relevantCases',
+    endPoint: 'cases',
+    filter: patientId ? { 'patientInfo.patientId': patientId } : undefined,
+    defaultSort: '-updatedAt'
+  });
 
   const RelevantCasesDataView: React.FC<any> = React.memo(props => {
     const { value } = props;
@@ -461,7 +451,8 @@ const RelevantCases: React.FC<{
     <div className={styles.relevantCases}>
       <div>Showing cases from the same patient</div>
       <SearchResultsView
-        name="relevantCases"
+        list={list}
+        primaryKey="caseId"
         dataView={RelevantCasesDataView}
       />
     </div>

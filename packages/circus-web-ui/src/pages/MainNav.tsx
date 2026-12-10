@@ -2,7 +2,8 @@ import classnames from 'classnames';
 import Icon from '#components/Icon.tsx';
 import NavMenu, { NavMenuHeader, NavSubMenu } from '#components/NavMenu.tsx';
 import React, { type FC, type MouseEvent } from 'react';
-import { useAppSelector } from '#store/index.ts';
+import { useAtomValue } from 'jotai';
+import { nextPreviousListAtom } from '#utils/searchList.ts';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import type { MyList, MyListResourceType } from '@utrad-ical/circus-api-schema';
 import useLoginUser from '#utils/useLoginUser.ts';
@@ -72,9 +73,7 @@ const MyListMenuItems: FC<{
 const MainNav: FC<{}> = props => {
   const user = useLoginUser();
   const pathname = useLocation().pathname;
-  let nextPreviousList = useAppSelector(
-    state => state.searches.nextPreviousList
-  );
+  let nextPreviousList = useAtomValue(nextPreviousListAtom);
   const navigate = useNavigate();
 
   if (!user) return null;

@@ -4,14 +4,13 @@ import type {
   MyListResourceType
 } from '@utrad-ical/circus-api-schema';
 import Button from '#components/Button.tsx';
+import { useQueryClient } from '@tanstack/react-query';
 import React from 'react';
 import { useAppDispatch } from '#store/index.ts';
 import { showMessage } from '#store/messages.ts';
-import { updateSearch } from '#store/searches.ts';
 import { api } from '#utils/api.ts';
+import { type ListState, useSelection } from '#utils/searchList.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
-import type { SearchResult } from '../store/searches.ts';
-import { selectionStatusChanged } from '../store/searches.ts';
 import DropdownButton from './DropdownButton.tsx';
 import Icon from './Icon.tsx';
 import MenuItem from './MenuItem.tsx';
@@ -19,12 +18,15 @@ import MenuItem from './MenuItem.tsx';
 const MyListDropdown: React.FC<{
   resourceType: MyListResourceType;
   resourceIds: string[];
-  searchName: string; // for refreshing search
+  /** The list the items are selected in */
+  list: Pick<ListState<unknown>, 'listName' | 'endPoint'>;
 }> = props => {
-  const { resourceType, resourceIds, searchName } = props;
+  const { resourceType, resourceIds, list } = props;
 
   const user = useLoginUser()!;
   const dispatch = useAppDispatch();
+  const queryClient = useQueryClient();
+  const { deselect } = useSelection(list.listName);
 
   const handleAddRemove = async (
     operation: MyListItemsPatch['operation'],
@@ -41,26 +43,17 @@ const MyListDropdown: React.FC<{
     const message = `${changedCount}${
       changedCount === 1 ? ' item was' : ' items were'
     } ${operation === 'add' ? 'added to the list.' : 'removed from the list.'}`;
-    const onExecutePostProcess = (search: SearchResult) => {
-      if (!search.params.resource.endPoint.includes(myListId)) return;
-      const removedIds = search.selected.filter(
-        selectedId => !search.results?.indexes.some(id => id === selectedId)
-      );
-      for (const removedId of removedIds) {
-        dispatch(
-          selectionStatusChanged({
-            searchName,
-            id: removedId,
-            isSelected: false
-          })
-        );
-      }
-    };
-
     dispatch(showMessage(message, 'info', { short: true }));
-    operation === 'remove' && searchName === 'myCaseList'
-      ? dispatch(updateSearch(searchName, {}, onExecutePostProcess))
-      : dispatch(updateSearch(searchName, {}));
+    const listEnd = `/list/${myListId}`;
+    // Removed from the list shown, they are no longer there to select
+    if (operation === 'remove' && list.endPoint.endsWith(listEnd))
+      deselect(resourceIds);
+    await queryClient.invalidateQueries({
+      predicate: query => {
+        const [endPoint] = query.queryKey;
+        return typeof endPoint === 'string' && endPoint.endsWith(listEnd);
+      }
+    });
   };
 
   const myLists = user.myLists.filter(

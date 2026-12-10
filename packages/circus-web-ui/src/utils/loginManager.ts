@@ -12,7 +12,6 @@ import type {
   SessionCreate
 } from '@utrad-ical/circus-api-schema';
 import * as actions from '#store/loginUser.ts';
-import * as searchActions from '#store/searches.ts';
 
 /**
  * Creates a loginManager.
@@ -107,7 +106,6 @@ const loginManager = (
       // Keep the state of this tab; the user is asked to reload the page
       if (isSessionUserChangedError(err)) return;
       dispatch(actions.loggedOut());
-      dispatch(searchActions.reset());
       clearUserData();
     }
   };
@@ -129,7 +127,6 @@ const loginManager = (
   const logout = async () => {
     await api('session', { ...sessionOptions, method: 'DELETE' });
     dispatch(actions.loggedOut());
-    dispatch(searchActions.reset());
     clearUserData();
     broadcastSessionChange(null);
   };

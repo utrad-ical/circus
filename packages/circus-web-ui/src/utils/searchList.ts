@@ -7,7 +7,7 @@ import {
 } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { atom, getDefaultStore, useAtom } from 'jotai';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { defaultLimit, isValidLimit } from '#components/ResultsView.tsx';
 import { api } from '#utils/api.ts';
 
@@ -88,8 +88,14 @@ export const invalidateLists = (
     }
   });
 
-/** The selected items of each list */
-export const selectionsAtom = atom<Record<string, string[]>>({});
+/** A selected item, kept so that it can be read on another page */
+interface Selected {
+  id: string;
+  item: unknown;
+}
+
+/** The selected items of each list, in the order of selection */
+export const selectionsAtom = atom<Record<string, Selected[]>>({});
 
 /** The items to go through with the "next" and "previous" buttons */
 export const nextPreviousListAtom = atom<string[]>([]);
@@ -113,29 +119,42 @@ export const rememberSearch = (searchName: string, search: ListSearch) => {
 export const lastSearch = (searchName: string): ListSearch | undefined =>
   getDefaultStore().get(lastSearchesAtom)[searchName];
 
-const noSelection: string[] = [];
+const noSelection: Selected[] = [];
 
-export const useSelection = (listName: string) => {
+export const useSelection = <T = unknown>(listName: string) => {
   const [selections, setSelections] = useAtom(selectionsAtom);
-  const selected = selections[listName] ?? noSelection;
-  const setSelected = (update: (ids: string[]) => string[]) =>
+  const entries = selections[listName] ?? noSelection;
+  const selected = useMemo(() => entries.map(e => e.id), [entries]);
+  const selectedItems = useMemo(() => entries.map(e => e.item as T), [entries]);
+  const update = (change: (entries: Selected[]) => Selected[]) =>
     setSelections(prev => ({
       ...prev,
-      [listName]: update(prev[listName] ?? [])
+      [listName]: change(prev[listName] ?? [])
     }));
   return {
     selected,
-    onSelectionChange: (id: string, isSelected: boolean) =>
-      setSelected(ids =>
-        isSelected
-          ? ids.includes(id)
-            ? ids
-            : [...ids, id]
-          : ids.filter(i => i !== id)
+    selectedItems,
+    select: (id: string, item: T) =>
+      update(entries =>
+        entries.some(e => e.id === id) ? entries : [...entries, { id, item }]
       ),
     deselect: (removed: string[]) =>
-      setSelected(ids => ids.filter(id => !removed.includes(id))),
-    clear: () => setSelected(() => [])
+      update(entries => entries.filter(e => !removed.includes(e.id))),
+    /** Takes the new contents of the items loaded again */
+    refreshItems: (items: Map<string, T>) =>
+      update(entries =>
+        entries.some(e => items.has(e.id) && items.get(e.id) !== e.item)
+          ? entries.map(e =>
+              items.has(e.id) ? { id: e.id, item: items.get(e.id) } : e
+            )
+          : entries
+      ),
+    /** Changes the selected items, as after editing them */
+    changeItems: (change: (item: T) => T) =>
+      update(entries =>
+        entries.map(e => ({ id: e.id, item: change(e.item as T) }))
+      ),
+    clear: () => update(entries => (entries.length ? [] : entries))
   };
 };
 

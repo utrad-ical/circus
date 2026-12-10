@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import React, { createContext } from 'react';
+import React, { createContext, useEffect, useMemo } from 'react';
 import LoadingIndicator from '#components/LoadingIndicator.tsx';
 import { type ListState, useSelection } from '#utils/searchList.ts';
 import type { ResultsDataView } from './ResultsView.tsx';
@@ -46,11 +46,25 @@ const SearchResultsView = <Item,>(props: {
     children
   } = props;
   const { data, isFetching, view, changeView } = list;
-  const { selected, onSelectionChange } = useSelection(list.listName);
+  const { selected, select, deselect, refreshItems } = useSelection<Item>(
+    list.listName
+  );
+  const itemsById = useMemo(
+    () => new Map(data?.items.map(item => [String(item[primaryKey]), item])),
+    [data, primaryKey]
+  );
+
+  // The selected items shown again may have changed (e.g., their tags)
+  useEffect(() => {
+    refreshItems(itemsById);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [itemsById]);
 
   if (!data) return isFetching ? <LoadingIndicator delay={1000} /> : null;
 
-  const ids = data.items.map(item => String(item[primaryKey]));
+  const ids = [...itemsById.keys()];
+  const handleSelectionChange = (id: string, isSelected: boolean) =>
+    isSelected ? select(id, itemsById.get(id)!) : deselect([id]);
 
   return (
     <ResultIdsContext.Provider value={ids}>
@@ -68,7 +82,7 @@ const SearchResultsView = <Item,>(props: {
         busy={isFetching}
         dataView={DataView}
         selected={selected}
-        onSelectionChange={onSelectionChange}
+        onSelectionChange={handleSelectionChange}
         active={active}
       >
         {children}

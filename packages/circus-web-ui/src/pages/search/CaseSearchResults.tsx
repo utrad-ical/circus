@@ -105,10 +105,8 @@ const CaseSearchResultsView: React.FC<{
   refreshable?: boolean;
 }> = props => {
   const { list, refreshable = true } = props;
-  const { selected } = useSelection(list.listName);
-  const items = useMemo(
-    () => new Map(list.data?.items.map(item => [item.caseId, item])),
-    [list.data]
+  const { selected, selectedItems, changeItems } = useSelection<CaseSearchItem>(
+    list.listName
   );
   const { accessibleProjects } = useLoginUser()!;
   const user = useLoginUser();
@@ -117,9 +115,7 @@ const CaseSearchResultsView: React.FC<{
 
   const availableTags = useMemo(() => {
     const projectIds = Array.from(
-      new Set(
-        selected.flatMap(caseId => items.get(caseId)?.projectId ?? [])
-      ).values()
+      new Set(selectedItems.map(item => item.projectId)).values()
     );
     return Array.from(
       new Map(
@@ -132,7 +128,7 @@ const CaseSearchResultsView: React.FC<{
         ).map(tag => [tag.name, tag])
       ).values()
     );
-  }, [accessibleProjects, items, selected]);
+  }, [accessibleProjects, selectedItems]);
 
   const handleSetTags = async (
     op: 'add' | 'remove' | 'clear',
@@ -151,6 +147,16 @@ const CaseSearchResultsView: React.FC<{
         tags: op === 'clear' ? [] : [tag!]
       }
     });
+    // Also those selected in other pages, which are not loaded again
+    changeItems(item => ({
+      ...item,
+      tags:
+        op === 'clear'
+          ? []
+          : op === 'add'
+            ? [...new Set([...item.tags, tag!])]
+            : item.tags.filter(t => t !== tag)
+    }));
     invalidateLists(queryClient, 'cases');
   };
 
@@ -175,8 +181,8 @@ const CaseSearchResultsView: React.FC<{
             title={<Icon icon="material-sell" />}
           >
             {availableTags.map(tag => {
-              const count = selected.filter(cid =>
-                items.get(cid)?.tags.includes(tag.name)
+              const count = selectedItems.filter(item =>
+                item.tags.includes(tag.name)
               ).length;
               return (
                 <MenuItem key={tag.name}>

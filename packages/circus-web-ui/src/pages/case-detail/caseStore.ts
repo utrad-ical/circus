@@ -1,5 +1,4 @@
-import type { PayloadAction } from '@reduxjs/toolkit';
-import { createSlice } from '@reduxjs/toolkit';
+import { produce } from 'immer';
 import type {
   PartialVolumeDescriptor,
   OrientationString,
@@ -123,61 +122,97 @@ export const newViewerCellItem = (
 const pvdEquals = (a: PartialVolumeDescriptor, b: PartialVolumeDescriptor) =>
   a && b && a.start === b.start && a.end === b.end && a.delta === b.delta;
 
-const slice = createSlice({
-  name: 'caseData',
-  initialState: {
-    busy: false,
-    caseData: null,
-    patientInfo: undefined,
-    editingRevisionIndex: -1,
-    history: [],
-    currentHistoryIndex: 0,
-    refreshCounter: 0,
-    caseAttributesAreValid: true,
-    labelsWithInvalidAttributes: []
-  } as CaseDetailState,
-  reducers: {
-    setBusy: (s, action: PayloadAction<boolean>) => {
-      s.busy = action.payload;
-    },
-    loadInitialCaseData: (
-      s,
-      action: PayloadAction<{
+export const initialState: CaseDetailState = {
+  busy: false,
+  caseData: null,
+  patientInfo: undefined,
+  editingRevisionIndex: -1,
+  history: [],
+  currentHistoryIndex: 0,
+  refreshCounter: 0,
+  caseAttributesAreValid: true,
+  labelsWithInvalidAttributes: []
+};
+
+export type CaseDetailAction =
+  | { type: 'setBusy'; payload: boolean }
+  | {
+      type: 'loadInitialCaseData';
+      payload: {
         caseData: CaseDetail;
         patientInfo?: PatientInfo;
         seriesData: { [seriesUid: string]: Series };
         projectData: Project;
-      }>
-    ) => {
+      };
+    }
+  | {
+      type: 'loadRevisions';
+      payload: { revisions: CaseRevision[]; revisionIndex: number };
+    }
+  | { type: 'startLoadRevision'; payload: { revisionIndex: number } }
+  | { type: 'loadRevision'; payload: { revision: Revision } }
+  | {
+      type: 'initialLayoutDetermined';
+      payload: {
+        layoutItems: ViewerDef[];
+        layout: LayoutInfo;
+        activeLayoutKey: string | null;
+      };
+    }
+  | {
+      type: 'change';
+      payload: {
+        newData: EditingData;
+        /**
+         * Tag is used to avoid pushing too many similar history items.
+         * Changes with the same tag will be coalesced into one history item.
+         * Pass nothing if each history item is important!
+         */
+        tag?: string;
+      };
+    }
+  | { type: 'undo' }
+  | { type: 'redo' }
+  | { type: 'validateCaseAttributes'; payload: boolean }
+  | {
+      type: 'validateLabelAttributes';
+      payload: { key: string; valid: boolean };
+    }
+  | {
+      type: 'updateSeriesData';
+      payload: { seriesData: { [seriesUid: string]: Series } };
+    };
+
+const reducer = produce((s: CaseDetailState, action: CaseDetailAction) => {
+  switch (action.type) {
+    case 'setBusy': {
+      s.busy = action.payload;
+      break;
+    }
+    case 'loadInitialCaseData': {
       const { caseData, patientInfo, seriesData, projectData } = action.payload;
       s.caseData = caseData;
       s.patientInfo = patientInfo;
       s.seriesData = seriesData;
       s.projectData = projectData;
-    },
-    loadRevisions: (
-      s,
-      action: PayloadAction<{
-        revisions: CaseRevision[];
-        revisionIndex: number;
-      }>
-    ) => {
+      break;
+    }
+    case 'loadRevisions': {
       const { revisions, revisionIndex } = action.payload;
       s.caseData!.revisions = revisions;
       s.editingRevisionIndex = revisionIndex;
       s.busy = true;
-    },
-    startLoadRevision: (
-      s,
-      action: PayloadAction<{ revisionIndex: number }>
-    ) => {
+      break;
+    }
+    case 'startLoadRevision': {
       const { revisionIndex } = action.payload;
       if (s.editingRevisionIndex !== revisionIndex) {
         s.editingRevisionIndex = revisionIndex;
         s.busy = true;
       }
-    },
-    loadRevision: (s, action: PayloadAction<{ revision: Revision }>) => {
+      break;
+    }
+    case 'loadRevision': {
       const { revision } = action.payload;
       const prev = s.history[s.currentHistoryIndex];
       const sameSeriesSet =
@@ -208,15 +243,9 @@ const slice = createSlice({
       s.currentHistoryIndex = 0;
       s.refreshCounter++;
       s.busy = false;
-    },
-    initialLayoutDetermined: (
-      s,
-      action: PayloadAction<{
-        layoutItems: ViewerDef[];
-        layout: LayoutInfo;
-        activeLayoutKey: string | null;
-      }>
-    ) => {
+      break;
+    }
+    case 'initialLayoutDetermined': {
       if (s.busy) throw new Error('Tried to change revision while loading');
       const { layoutItems, layout, activeLayoutKey } = action.payload;
       if (
@@ -241,19 +270,9 @@ const slice = createSlice({
         i.layoutItems = layoutItems;
         i.activeLayoutKey = activeLayoutKey;
       });
-    },
-    change: (
-      s,
-      action: PayloadAction<{
-        newData: EditingData;
-        /**
-         * Tag is used to avoid pushing too many similar history items.
-         * Changes with the same tag will be coalesced into one history item.
-         * Pass nothing if each history item is important!
-         */
-        tag?: string;
-      }>
-    ) => {
+      break;
+    }
+    case 'change': {
       if (s.busy) throw new Error('Tried to change revision while loading');
 
       const currentHistory = s.history[s.currentHistoryIndex];
@@ -279,30 +298,31 @@ const slice = createSlice({
         s.currentHistoryIndex = s.history.length - 1;
       }
       s.historyTag = tag;
-    },
-    undo: s => {
+      break;
+    }
+    case 'undo': {
       if (s.currentHistoryIndex > 0) {
         s.currentHistoryIndex--;
         s.refreshCounter++;
         // The next change is not coalesced with the one before
         s.historyTag = undefined;
       }
-    },
-    redo: s => {
+      break;
+    }
+    case 'redo': {
       if (s.currentHistoryIndex < s.history.length - 1) {
         s.currentHistoryIndex++;
         s.refreshCounter++;
         s.historyTag = undefined;
       }
-    },
-    validateCaseAttributes: (s, action: PayloadAction<boolean>) => {
+      break;
+    }
+    case 'validateCaseAttributes': {
       const valid = action.payload;
       s.caseAttributesAreValid = valid;
-    },
-    validateLabelAttributes: (
-      s,
-      action: PayloadAction<{ key: string; valid: boolean }>
-    ) => {
+      break;
+    }
+    case 'validateLabelAttributes': {
       const { key, valid } = action.payload;
       s.labelsWithInvalidAttributes = s.labelsWithInvalidAttributes.filter(
         s => s !== key
@@ -310,35 +330,79 @@ const slice = createSlice({
       if (!valid) {
         s.labelsWithInvalidAttributes.push(key);
       }
-    },
-    updateSeriesData: (
-      s,
-      action: PayloadAction<{
-        seriesData: { [seriesUid: string]: Series };
-      }>
-    ) => {
+      break;
+    }
+    case 'updateSeriesData': {
       const { seriesData } = action.payload;
       s.seriesData = seriesData;
+      break;
     }
   }
 });
 
-const reducer: (state: CaseDetailState, action: any) => CaseDetailState =
-  slice.reducer;
-
 export default reducer;
 
-export const {
-  setBusy,
-  loadInitialCaseData,
-  loadRevisions,
-  startLoadRevision,
-  loadRevision,
-  initialLayoutDetermined,
-  change,
-  undo,
-  redo,
-  validateCaseAttributes,
-  validateLabelAttributes,
-  updateSeriesData
-} = slice.actions;
+/** The payload of the action of the type */
+type PayloadOf<T extends CaseDetailAction['type']> =
+  Extract<CaseDetailAction, { type: T }> extends { payload: infer P }
+    ? P
+    : never;
+
+export const setBusy = (payload: PayloadOf<'setBusy'>): CaseDetailAction => ({
+  type: 'setBusy',
+  payload
+});
+export const loadInitialCaseData = (
+  payload: PayloadOf<'loadInitialCaseData'>
+): CaseDetailAction => ({
+  type: 'loadInitialCaseData',
+  payload
+});
+export const loadRevisions = (
+  payload: PayloadOf<'loadRevisions'>
+): CaseDetailAction => ({
+  type: 'loadRevisions',
+  payload
+});
+export const startLoadRevision = (
+  payload: PayloadOf<'startLoadRevision'>
+): CaseDetailAction => ({
+  type: 'startLoadRevision',
+  payload
+});
+export const loadRevision = (
+  payload: PayloadOf<'loadRevision'>
+): CaseDetailAction => ({
+  type: 'loadRevision',
+  payload
+});
+export const initialLayoutDetermined = (
+  payload: PayloadOf<'initialLayoutDetermined'>
+): CaseDetailAction => ({
+  type: 'initialLayoutDetermined',
+  payload
+});
+export const change = (payload: PayloadOf<'change'>): CaseDetailAction => ({
+  type: 'change',
+  payload
+});
+export const undo = (): CaseDetailAction => ({ type: 'undo' });
+export const redo = (): CaseDetailAction => ({ type: 'redo' });
+export const validateCaseAttributes = (
+  payload: PayloadOf<'validateCaseAttributes'>
+): CaseDetailAction => ({
+  type: 'validateCaseAttributes',
+  payload
+});
+export const validateLabelAttributes = (
+  payload: PayloadOf<'validateLabelAttributes'>
+): CaseDetailAction => ({
+  type: 'validateLabelAttributes',
+  payload
+});
+export const updateSeriesData = (
+  payload: PayloadOf<'updateSeriesData'>
+): CaseDetailAction => ({
+  type: 'updateSeriesData',
+  payload
+});

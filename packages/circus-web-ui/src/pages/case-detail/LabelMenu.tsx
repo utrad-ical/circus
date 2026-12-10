@@ -52,7 +52,7 @@ const LabelMenu: React.FC<{
   editingData: EditingData;
   onReveal: () => void;
   updateEditingData: EditingDataUpdater;
-  caseDispatch: React.Dispatch<any>;
+  caseDispatch: React.Dispatch<c.CaseDetailAction>;
   viewers: { [index: string]: Viewer };
   disabled?: boolean;
   metadata: (DicomVolumeMetadata | undefined)[];

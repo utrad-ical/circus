@@ -4,8 +4,7 @@ import type {
   PluginJobFeedbackCreate
 } from '@utrad-ical/circus-api-schema';
 import { formatDistanceToNow, formatISO } from 'date-fns';
-import type { PayloadAction } from '@reduxjs/toolkit';
-import { createSlice } from '@reduxjs/toolkit';
+import { produce } from 'immer';
 import UserDisplay from '#components/UserDisplay.tsx';
 
 const registeredMessage = (feedback: PluginJobFeedback) => {
@@ -47,18 +46,27 @@ const initialState: FeedbackState = {
   myUserEmail: ''
 };
 
-const slice = createSlice({
-  name: 'feedback',
-  initialState,
-  reducers: {
-    reset: (
-      state,
-      action: PayloadAction<{
+export type FeedbackAction =
+  | {
+      type: 'reset';
+      payload: {
         feedbacks: PluginJobFeedback[];
         myUserEmail: string;
         preferMode: 'personal' | 'consensual' | null;
-      }>
-    ) => {
+      };
+    }
+  | { type: 'validFeedbackEntered'; payload: { value?: unknown } }
+  | {
+      type: 'invalidFeedbackEntered';
+      payload: { total: number; finished: number };
+    }
+  | { type: 'enterConsensualMode'; payload: {} }
+  | { type: 'enterPersonalMode'; payload: {} }
+  | { type: 'logEventHappened'; payload: ActionLogEntry };
+
+const reducer = produce((state: FeedbackState, action: FeedbackAction) => {
+  switch (action.type) {
+    case 'reset': {
       const { feedbacks, myUserEmail, preferMode } = action.payload;
       // Nothing is kept from the previous job or feedback
       Object.assign(state, initialState, { feedbacks, myUserEmail });
@@ -95,32 +103,30 @@ const slice = createSlice({
       }
       // 3. Otherwise, enter personal mode and show empty feedback
       state.editable = true;
-    },
-    validFeedbackEntered: (
-      state,
-      action: PayloadAction<{ value?: unknown }>
-    ) => {
+      break;
+    }
+    case 'validFeedbackEntered': {
       const { value } = action.payload;
       state.valid = true;
       state.count = { total: 1, finished: 1 };
       state.currentData = value;
-    },
-    invalidFeedbackEntered: (
-      state,
-      action: PayloadAction<{ total: number; finished: number }>
-    ) => {
+      break;
+    }
+    case 'invalidFeedbackEntered': {
       state.valid = false;
       state.count = action.payload;
-    },
-    enterConsensualMode: (state, action: PayloadAction<{}>) => {
+      break;
+    }
+    case 'enterConsensualMode': {
       const consensual = state.feedbacks.find(f => f.isConsensual);
       state.isConsensual = true;
       state.editable = !consensual;
       state.currentData = consensual ? consensual.data : {};
       state.message = consensual ? registeredMessage(consensual) : '';
       state.actionLog = [];
-    },
-    enterPersonalMode: (state, action: PayloadAction<{}>) => {
+      break;
+    }
+    case 'enterPersonalMode': {
       const consensual = state.feedbacks.find(f => f.isConsensual);
       const myPersonal = state.feedbacks.find(
         f => !f.isConsensual && f.userEmail === state.myUserEmail
@@ -130,20 +136,61 @@ const slice = createSlice({
       state.currentData = myPersonal ? myPersonal.data : {};
       state.message = myPersonal ? registeredMessage(myPersonal) : '';
       state.actionLog = [];
-    },
-    logEventHappened: (state, action: PayloadAction<ActionLogEntry>) => {
+      break;
+    }
+    case 'logEventHappened': {
       const { date, action: logAction, data } = action.payload;
       const entry: ActionLogEntry = { date, action: logAction };
       if (data) entry.data = data;
       state.actionLog.push(entry);
+      break;
     }
   }
 });
 
 const useFeedback = () => {
-  return useReducer(slice.reducer, initialState);
+  return useReducer(reducer, initialState);
 };
 
-export const actions = slice.actions;
+/** The payload of the action of the type */
+type PayloadOf<T extends FeedbackAction['type']> =
+  Extract<FeedbackAction, { type: T }> extends { payload: infer P } ? P : never;
+
+export const actions = {
+  reset: (payload: PayloadOf<'reset'>): FeedbackAction => ({
+    type: 'reset',
+    payload
+  }),
+  validFeedbackEntered: (
+    payload: PayloadOf<'validFeedbackEntered'>
+  ): FeedbackAction => ({
+    type: 'validFeedbackEntered',
+    payload
+  }),
+  invalidFeedbackEntered: (
+    payload: PayloadOf<'invalidFeedbackEntered'>
+  ): FeedbackAction => ({
+    type: 'invalidFeedbackEntered',
+    payload
+  }),
+  enterConsensualMode: (
+    payload: PayloadOf<'enterConsensualMode'>
+  ): FeedbackAction => ({
+    type: 'enterConsensualMode',
+    payload
+  }),
+  enterPersonalMode: (
+    payload: PayloadOf<'enterPersonalMode'>
+  ): FeedbackAction => ({
+    type: 'enterPersonalMode',
+    payload
+  }),
+  logEventHappened: (
+    payload: PayloadOf<'logEventHappened'>
+  ): FeedbackAction => ({
+    type: 'logEventHappened',
+    payload
+  })
+};
 
 export default useFeedback;

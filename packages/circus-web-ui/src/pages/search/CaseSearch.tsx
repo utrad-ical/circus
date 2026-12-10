@@ -8,14 +8,15 @@ import CaseSearchCondition from '#pages/search/CaseSearchCondition.tsx';
 import Icon from '#components/Icon.tsx';
 
 const CaseSearch: React.FC<{}> = props => {
-  const { filter } = useSearchCondition('case');
+  const { filter, preset } = useSearchCondition('case');
   const { endPoint, defaultSort } = searchPages.case;
   const list = useUrlList<CaseSearchItem>({
     listName: 'case',
     endPoint,
     filter,
     defaultSort,
-    searchName: 'case'
+    searchName: 'case',
+    preset
   });
   return (
     <div>

@@ -8,14 +8,15 @@ import PluginJobSearchCondition from './PluginJobSearchCondition.tsx';
 import Icon from '#components/Icon.tsx';
 
 const PluginSearch: React.FC<{}> = props => {
-  const { filter } = useSearchCondition('pluginJob');
+  const { filter, preset } = useSearchCondition('pluginJob');
   const { endPoint, defaultSort } = searchPages.pluginJob;
   const list = useUrlList<PluginJobSearchItem>({
     listName: 'pluginJob',
     endPoint,
     filter,
     defaultSort,
-    searchName: 'pluginJob'
+    searchName: 'pluginJob',
+    preset
   });
   return (
     <div>

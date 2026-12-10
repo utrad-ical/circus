@@ -1,0 +1,68 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 1em;
+}
+
+.kind {
+  margin: 0 0 0.4em;
+  font-size: 1em;
+  font-weight: bold;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+}
+
+.preset {
+  display: grid;
+  grid-template-columns: minmax(8em, 12em) 1fr auto auto;
+  align-items: center;
+  gap: 1em;
+  padding: 0.45em 0.6em;
+  & + & {
+    border-top: 1px solid var(--border);
+  }
+  &:hover {
+    background-color: var(--circus-secondary-background);
+  }
+}
+
+.name {
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+
+.query {
+  font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;
+  font-variant-ligatures: none;
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+
+.none,
+.empty {
+  color: var(--muted);
+}
+
+.none {
+  font-family: inherit;
+}
+
+.view {
+  color: var(--muted);
+  font-size: 0.9em;
+  white-space: nowrap;
+}
+
+.tools {
+  display: inline-flex;
+  /* Joined like a button group; the borders overlap */
+  & > * + * {
+    margin-inline-start: -1px;
+  }
+}

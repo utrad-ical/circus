@@ -63,7 +63,7 @@ import {
 import {
   listPages,
   type PresetSearchName,
-  presetQuery,
+  findPreset,
   readCondition,
   searchPages
 } from '#utils/searchPresets.ts';
@@ -274,20 +274,22 @@ const searchPage = <TPath extends string>(
     },
     loaderDeps: ({ search }) => search,
     loader: ({ context: { queryClient }, deps, params }) => {
-      const query =
-        deps.q ??
-        ('presetName' in params
-          ? presetQuery(
+      const preset =
+        'presetName' in params
+          ? findPreset(
               store.getState().loginUser.data?.preferences,
               searchName,
               params.presetName as string
             )
-          : '');
-      const { filter } = readCondition(query, fields);
+          : undefined;
+      const { filter } = readCondition(deps.q ?? preset?.query ?? '', fields);
       if (!filter) return; // The page shows the error
+      const search = { ...deps };
+      search.sort ??= preset?.sort;
+      search.limit ??= preset?.limit;
       // A failure is shown as a message, keeping the page
       return queryClient.prefetchQuery(
-        searchQuery(endPoint, filter, listView(deps, defaultSort))
+        searchQuery(endPoint, filter, listView(search, defaultSort))
       );
     },
     component

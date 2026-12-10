@@ -8,14 +8,15 @@ import SeriesSearchResults from './SeriesSearchResults.tsx';
 import Icon from '#components/Icon.tsx';
 
 const SeriesSearch: React.FC<{}> = props => {
-  const { filter } = useSearchCondition('series');
+  const { filter, preset } = useSearchCondition('series');
   const { endPoint, defaultSort } = searchPages.series;
   const list = useUrlList<Series>({
     listName: 'series',
     endPoint,
     filter,
     defaultSort,
-    searchName: 'series'
+    searchName: 'series',
+    preset
   });
   return (
     <div>

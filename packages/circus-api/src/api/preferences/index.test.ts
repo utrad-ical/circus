@@ -28,6 +28,34 @@ describe('PATCH', () => {
     assert.equal(res2.data.theme, 'mode_black');
   });
 
+  test('saves a search preset with its sort order and page size', async () => {
+    const preset = {
+      name: 'CT',
+      query: 'modality:CT',
+      sort: '-seriesDate',
+      limit: 50
+    };
+    const res1 = await client.request({
+      url: 'api/preferences',
+      method: 'patch',
+      data: { seriesSearchPresets: [preset, { name: 'All', query: '' }] }
+    });
+    assert.equal(res1.status, 204);
+    const res2 = await client.get('api/preferences');
+    assert.deepEqual(res2.data.seriesSearchPresets[0], preset);
+  });
+
+  test('rejects a search preset with an invalid sort order', async () => {
+    const res = await client.request({
+      url: 'api/preferences',
+      method: 'patch',
+      data: {
+        seriesSearchPresets: [{ name: 'A', query: '', sort: '{"a":1}' }]
+      }
+    });
+    assert.equal(res.status, 400);
+  });
+
   test('rejects an invalid preference update', async () => {
     const res = await client.request({
       url: 'api/preferences',

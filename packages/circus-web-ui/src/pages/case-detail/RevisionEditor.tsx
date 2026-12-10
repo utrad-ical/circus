@@ -177,7 +177,7 @@ const RevisionEditor: React.FC<{
   editingData: EditingData;
   initEditingDataLayout: EditingDataLayoutInitializer;
   updateEditingData: EditingDataUpdater;
-  caseDispatch: React.Dispatch<any>;
+  caseDispatch: React.Dispatch<c.CaseDetailAction>;
   seriesData: { [seriesUid: string]: Series };
   projectData: Project;
   refreshCounter: number;

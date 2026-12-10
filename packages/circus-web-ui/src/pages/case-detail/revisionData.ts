@@ -2,7 +2,7 @@ import type {
   CaseRevision,
   CaseRevisionCreate
 } from '@utrad-ical/circus-api-schema';
-import type { LayoutInfo } from '#components/GridContainer.tsx';
+import type { LayoutInfo } from '#components/gridLayout.ts';
 import { api } from '#utils/api.ts';
 import asyncMap from '../../utils/asyncMap.ts';
 import type { InternalLabel } from './labelData.ts';

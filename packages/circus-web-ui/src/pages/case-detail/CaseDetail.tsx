@@ -92,10 +92,7 @@ const CaseDetail: React.FC<{}> = () => {
         c.startLoadRevision({
           revisionIndex: initialCaseData.revisions.length - 1
         })
-      ].reduce(
-        caseStoreReducer,
-        caseStoreReducer(undefined as any, { type: 'dummy' }) // initial state
-      );
+      ].reduce(caseStoreReducer, c.initialState);
     }
   );
 

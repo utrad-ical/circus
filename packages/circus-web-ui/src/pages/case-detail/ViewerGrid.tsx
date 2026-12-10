@@ -11,8 +11,9 @@ import type {
 import { sectionTo2dViewState, toolFactory } from '@utrad-ical/circus-rs';
 import classnames from 'classnames';
 import DropdownButton from '#components/DropdownButton.tsx';
-import type { LayoutInfo } from '#components/GridContainer.tsx';
-import GridContainer, { layoutReducer } from '#components/GridContainer.tsx';
+import type { LayoutInfo } from '#components/gridLayout.ts';
+import GridContainer from '#components/GridContainer.tsx';
+import { layoutReducer } from '#components/gridLayout.ts';
 import Icon from '#components/Icon.tsx';
 import type {
   InitialStateSetterFunc,

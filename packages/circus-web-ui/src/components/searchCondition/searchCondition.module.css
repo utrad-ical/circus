@@ -14,8 +14,11 @@
 /* Kept together at the end, even when wrapped */
 .tools {
   display: inline-flex;
-  gap: 0.35em;
   margin-inline-start: auto;
+  /* Joined like a button group; the borders overlap */
+  & > * + * {
+    margin-inline-start: -1px;
+  }
 }
 
 /* A chip: the button to edit it and the button to remove it */

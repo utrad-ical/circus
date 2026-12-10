@@ -284,12 +284,15 @@ const slice = createSlice({
       if (s.currentHistoryIndex > 0) {
         s.currentHistoryIndex--;
         s.refreshCounter++;
+        // The next change is not coalesced with the one before
+        s.historyTag = undefined;
       }
     },
     redo: s => {
       if (s.currentHistoryIndex < s.history.length - 1) {
         s.currentHistoryIndex++;
         s.refreshCounter++;
+        s.historyTag = undefined;
       }
     },
     validateCaseAttributes: (s, action: PayloadAction<boolean>) => {

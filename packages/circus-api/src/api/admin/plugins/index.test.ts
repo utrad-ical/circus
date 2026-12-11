@@ -55,7 +55,7 @@ describe('admin/plugins', () => {
 
   test('denies access to the plug-in list without the manageServer privilege', async () => {
     const res = await apiTest.clients.bob.get('api/admin/plugins');
-    assert.equal(res.status, httpStatus.UNAUTHORIZED);
+    assert.equal(res.status, httpStatus.FORBIDDEN);
   });
 
   test('identifies the invalid field in a plug-in update', async () => {

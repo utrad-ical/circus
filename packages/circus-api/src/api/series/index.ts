@@ -213,7 +213,7 @@ export const handleSearch: RouteMiddleware<
       const { list, readable } = await loadMyList(ctx, models, myListId);
       if (!readable)
         throw httpError(
-          status.UNAUTHORIZED,
+          status.FORBIDDEN,
           'You cannot read the items of this my list.'
         );
       if (list.resourceType !== 'series')

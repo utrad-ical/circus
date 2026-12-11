@@ -296,7 +296,7 @@ describe('get one case', () => {
 
   test('rejects revision reads from an unauthorized user', async () => {
     const res = await ax.guest.get(`api/cases/${cid}`);
-    assert.equal(res.status, 401);
+    assert.equal(res.status, 403);
     assert.match(res.data.error, /read/);
   });
 });
@@ -600,7 +600,7 @@ describe('add revision', () => {
       method: 'post',
       data: { anything: 'can be used' }
     });
-    assert.equal(res.status, 401);
+    assert.equal(res.status, 403);
     assert.match(res.data.error, /write/);
   });
 });
@@ -626,7 +626,7 @@ describe('put tags', () => {
 
   test('rejects tag writes from an unauthorized user', async () => {
     const res = await ax.guest.put(`api/cases/${cid}/tags`, []);
-    assert.equal(res.status, 401);
+    assert.equal(res.status, 403);
     assert.match(res.data.error, /write/);
   });
 });
@@ -655,9 +655,9 @@ describe('search by mylist', () => {
     assert.equal(res.status, 404);
   });
 
-  test('returns 401 for a private my list of another user', async () => {
+  test('returns 403 for a private my list of another user', async () => {
     const res = await ax.bob.get('api/cases/list/01ex36f2n99kjaqvpfrerrsryp');
-    assert.equal(res.status, 401);
+    assert.equal(res.status, 403);
   });
 
   test('opens a private my list of another user as an editor', async () => {
@@ -737,7 +737,7 @@ describe('patch tags', () => {
       caseIds: [cid],
       tags: ['check']
     });
-    assert.equal(res.status, 401);
+    assert.equal(res.status, 403);
   });
 });
 
@@ -765,12 +765,12 @@ describe('delete', () => {
     assert.deepEqual(aCase, null);
   });
 
-  test('returns 401 for an unauthorized user', async () => {
+  test('returns 403 for an unauthorized user', async () => {
     const res = await ax.alice.request({
       url: `api/cases/${caseId}`,
       method: 'delete'
     });
-    assert.equal(res.status, 401);
+    assert.equal(res.status, 403);
     assert.equal(
       res.data.error,
       'You do not have "moderate" privilege of this project.'
@@ -923,7 +923,7 @@ describe('export-mhd', () => {
     const issued = await ax.bob.post('api/progress', {});
     const { progressId } = issued.data;
     const res = await download({ caseIds: 'export-a,export-b', progressId });
-    assert.equal(res.status, 401);
+    assert.equal(res.status, 403);
     const sse = await ax.bob.get(`api/progress/${progressId}`, {
       responseType: 'stream'
     });
@@ -965,9 +965,9 @@ describe('export-mhd', () => {
 
   test('rejects users without enough privileges', async () => {
     const res1 = await download({ caseIds: 'export-a' }, 'alice');
-    assert.equal(res1.status, 401); // no downloadVolume
+    assert.equal(res1.status, 403); // no downloadVolume
     const res2 = await download({ caseIds: 'export-a,export-b' });
-    assert.equal(res2.status, 401); // cannot read the project
+    assert.equal(res2.status, 403); // cannot read the project
   });
 
   test("rejects someone else's progress ID", async () => {

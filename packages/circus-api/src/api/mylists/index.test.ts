@@ -54,9 +54,9 @@ describe('get one my list', () => {
       .updateOne({ myListId }, { $set: { public: true } });
   });
 
-  test('returns 401 if not granted as editor', async () => {
+  test('returns 403 if not granted as editor', async () => {
     const res = await ax.bob.get('api/mylists/01ez9knaakz9tgd2hpyceagj11');
-    assert.equal(res.status, 401);
+    assert.equal(res.status, 403);
   });
 });
 
@@ -112,14 +112,14 @@ describe('patch list', () => {
     assert.equal(changedList?.public, true);
   });
 
-  test('returns 401 for my list the user does not own', async () => {
+  test('returns 403 for my list the user does not own', async () => {
     const myListId = '01ex36f2n99kjaqvpfrerrsryp';
     const res = await ax.bob.request({
       url: `api/mylists/${myListId}`,
       method: 'patch',
       data: { name: 'new name' }
     });
-    assert.equal(res.status, 401);
+    assert.equal(res.status, 403);
   });
 
   test('returns 400 when the new list name is empty', async () => {
@@ -212,13 +212,13 @@ describe('delete list', () => {
     assert.deepEqual(myList, null);
   });
 
-  test('returns 401 for my list the user does not own', async () => {
+  test('returns 403 for my list the user does not own', async () => {
     const myListId = '01ex36f2n99kjaqvpfrerrsryp';
     const res = await ax.bob.request({
       url: `api/mylists/${myListId}`,
       method: 'delete'
     });
-    assert.equal(res.status, 401);
+    assert.equal(res.status, 403);
   });
 
   test('returns 404 for a nonexistent my list', async () => {
@@ -318,7 +318,7 @@ describe('patch list item', () => {
       assert.equal(res.data.changedCount, 1);
     });
 
-    test('returns 401 if not granted as editor', async () => {
+    test('returns 403 if not granted as editor', async () => {
       const res = await ax.bob.patch(
         'api/mylists/01ex36f2n99kjaqvpfrerrsryp/items',
         {
@@ -328,7 +328,7 @@ describe('patch list item', () => {
           ]
         }
       );
-      assert.equal(res.status, 401);
+      assert.equal(res.status, 403);
     });
   });
 });

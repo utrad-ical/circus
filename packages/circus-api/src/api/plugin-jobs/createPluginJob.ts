@@ -20,7 +20,7 @@ const createPluginJob: RouteMiddleware<typeof postPluginJob> = ({
     );
     if (!canExecute) {
       throw httpError(
-        status.UNAUTHORIZED,
+        status.FORBIDDEN,
         'You do not have "executePlugin" privilege of this plugin.'
       );
     }

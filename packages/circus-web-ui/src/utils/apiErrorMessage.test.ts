@@ -20,15 +20,18 @@ test('asks to log in again when the session is not valid', () => {
 
 test('shows the reason for a lack of privilege', () => {
   const message = 'You do not have "executePlugin" privilege of this plugin.';
+  assert.equal(apiErrorMessage(error(403, { error: message })), message);
   assert.equal(apiErrorMessage(error(401, { error: message })), message);
 });
 
-test('shows a general message for a 401 without a reason', () => {
-  for (const data of [null, '', {}, { error: '' }]) {
-    assert.equal(
-      apiErrorMessage(error(401, data)),
-      'You are not authorized to perform this operation.'
-    );
+test('shows a general message without a reason', () => {
+  for (const status of [401, 403]) {
+    for (const data of [null, '', {}, { error: '' }]) {
+      assert.equal(
+        apiErrorMessage(error(status, data)),
+        'You are not authorized to perform this operation.'
+      );
+    }
   }
 });
 

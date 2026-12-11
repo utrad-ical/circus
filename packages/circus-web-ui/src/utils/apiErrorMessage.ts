@@ -10,10 +10,10 @@ const statusMessages: Record<number, string> = {
 export const apiErrorMessage = (err: unknown): string => {
   if (!(err instanceof ApiHttpError)) return 'The server did not respond.';
   const { status, headers, data } = err.response;
-  if (status === 401) {
-    // The API asks for authentication only when the session is not valid
-    if (headers.has('WWW-Authenticate'))
-      return 'Authorization error. Please log-in again.';
+  // The API asks for authentication only when the session is not valid
+  if (status === 401 && headers.has('WWW-Authenticate'))
+    return 'Authorization error. Please log-in again.';
+  if (status === 401 || status === 403) {
     const error = (data as { error?: unknown } | null)?.error;
     return typeof error === 'string' && error
       ? error

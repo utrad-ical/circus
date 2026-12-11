@@ -48,7 +48,7 @@ export const handleGet: RouteMiddleware<typeof routes.getMyList> = ({
       ctx.req.param().myListId
     );
     if (!readable)
-      throw httpError(401, 'You cannot read the items of this my list.');
+      throw httpError(403, 'You cannot read the items of this my list.');
     return json({
       ...toUserMyList(list),
       resourceIds: list.items.map(item => item.resourceId)
@@ -85,7 +85,7 @@ export const handlePatchList: RouteMiddleware<typeof routes.patchMyList> = ({
         { withLock: true }
       );
       if (!isOwner)
-        throw httpError(401, 'You cannot edit a my list you do not own');
+        throw httpError(403, 'You cannot edit a my list you do not own');
       const { editors } = ctx.req.valid('json');
       for (const editor of editors ?? []) {
         if (editor.type === 'user') {
@@ -112,7 +112,7 @@ export const handleDelete: RouteMiddleware<typeof routes.deleteMyList> = ({
       ctx.req.param().myListId
     );
     if (!isOwner)
-      throw httpError(401, 'You cannot delete a my list you do not own');
+      throw httpError(403, 'You cannot delete a my list you do not own');
     await models.myList.deleteOne({ myListId: list.myListId });
     return ctx.body(null, 204);
   };
@@ -139,7 +139,7 @@ export const handlePatchItems: RouteMiddleware<
           { withLock: true }
         );
         if (!editable)
-          throw httpError(401, 'You cannot edit the items of this my list.');
+          throw httpError(403, 'You cannot edit the items of this my list.');
 
         const coll = collectionOf[list.resourceType];
         const items = [...list.items];

@@ -8,7 +8,7 @@ let apiTest: ApiTest;
 before(async () => (apiTest = await setUpAppForRoutesTest()));
 after(async () => await apiTest.tearDown());
 
-test('returns 401 for admin requests without the required privilege', async () => {
+test('returns 403 for admin requests without the required privilege', async () => {
   const targets = [
     'groups',
     'groups/1',
@@ -31,7 +31,7 @@ test('returns 401 for admin requests without the required privilege', async () =
         method,
         data
       });
-      assert.equal(res.status, 401);
+      assert.equal(res.status, 403);
       assert.match(res.data.error, /privilege/);
     };
 

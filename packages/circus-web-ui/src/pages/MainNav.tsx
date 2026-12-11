@@ -1,4 +1,3 @@
-import classnames from 'classnames';
 import Icon from '#components/Icon.tsx';
 import NavMenu, { NavMenuHeader, NavSubMenu } from '#components/NavMenu.tsx';
 import React, { type FC, type MouseEvent } from 'react';
@@ -9,35 +8,44 @@ import type { MyList, MyListResourceType } from '@utrad-ical/circus-api-schema';
 import useLoginUser from '#utils/useLoginUser.ts';
 import styles from './MainNav.module.css';
 
+/** A link to a neighbor in the search results, or a disabled label */
+const NeighborLink: FC<{
+  kind: 'case' | 'pluginJob';
+  id: string | undefined;
+  children: React.ReactNode;
+}> = props => {
+  const { kind, id, children } = props;
+  if (id === undefined)
+    return <span className={styles.disabled}>{children}</span>;
+  return kind === 'case' ? (
+    <Link to="/case/$caseId" params={{ caseId: id }}>
+      {children}
+    </Link>
+  ) : (
+    <Link to="/plugin-job/$jobId" params={{ jobId: id }}>
+      {children}
+    </Link>
+  );
+};
+
 const NextPreviousButtons: FC<{
   list: string[];
   current: string;
-  prefix: string;
+  kind: 'case' | 'pluginJob';
 }> = props => {
-  const currentPosition = props.list.indexOf(props.current);
-  if (currentPosition < 0) {
-    return null;
-  }
-  const prevLink = `${props.prefix}/${props.list[currentPosition - 1]}`;
-  const nextLink = `${props.prefix}/${props.list[currentPosition + 1]}`;
-  const prevLinkDisabled = 0 >= currentPosition;
-  const nextLinkDisabled = currentPosition >= props.list.length - 1;
+  const { list, current, kind } = props;
+  const currentPosition = list.indexOf(current);
+  if (currentPosition < 0) return null;
   return (
     <li className={styles.nextPrevious}>
-      <Link
-        to={prevLink}
-        className={classnames({ [styles.disabled]: prevLinkDisabled })}
-      >
+      <NeighborLink kind={kind} id={list[currentPosition - 1]}>
         <Icon icon="material-arrow_left_alt" />
         Prev
-      </Link>
-      <Link
-        to={nextLink}
-        className={classnames({ [styles.disabled]: nextLinkDisabled })}
-      >
+      </NeighborLink>
+      <NeighborLink kind={kind} id={list[currentPosition + 1]}>
         Next
         <Icon icon="material-arrow_right_alt" />
-      </Link>
+      </NeighborLink>
     </li>
   );
 };
@@ -144,7 +152,7 @@ const MainNav: FC<{}> = props => {
               <NextPreviousButtons
                 list={nextPreviousList}
                 current={currentCase}
-                prefix="/case"
+                kind="case"
               />
             )}
             <NavSubMenu
@@ -173,7 +181,7 @@ const MainNav: FC<{}> = props => {
               <NextPreviousButtons
                 list={nextPreviousList}
                 current={currentCase}
-                prefix="/plugin-job"
+                kind="pluginJob"
               />
             )}
             <NavSubMenu

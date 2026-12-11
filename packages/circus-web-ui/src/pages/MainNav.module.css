@@ -52,7 +52,8 @@
 .menu .nextPrevious {
   display: flex;
   border-bottom: 1px solid gray;
-  > a {
+  > a,
+  > span {
     flex: 0 0 50%;
     display: flex;
     align-items: center;
@@ -61,15 +62,14 @@
     color: inherit;
     text-decoration: none;
     user-select: none;
-    &:hover,
-    &:focus-visible {
+    &:is(a):hover,
+    &:is(a):focus-visible {
       background-color: var(--theme);
       color: var(--theme-text);
       text-decoration: none;
     }
   }
-  .disabled {
+  > .disabled {
     opacity: 0.5;
-    pointer-events: none;
   }
 }

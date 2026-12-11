@@ -5,16 +5,12 @@ import {
   useQuery,
   useQueryClient
 } from '@tanstack/react-query';
-import {
-  useLocation,
-  useNavigate,
-  useParams,
-  useSearch
-} from '@tanstack/react-router';
+import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { atom, getDefaultStore, useAtom } from 'jotai';
 import { useEffect, useMemo, useState } from 'react';
 import { defaultLimit, isValidLimit } from '#components/ResultsView.tsx';
 import { api } from '#utils/api.ts';
+import { type PresetSearchName, searchPages } from '#utils/searchPresets.ts';
 
 /**
  * How a list is shown: the sort order (e.g., `-createdAt` for descending),
@@ -197,13 +193,12 @@ export const useUrlList = <T>(options: {
   endPoint: string;
   filter: object | undefined;
   defaultSort: string;
-  searchName?: string;
+  searchName?: PresetSearchName;
   preset?: { query: string; sort?: string; limit?: number };
 }): ListState<T> => {
   const { listName, endPoint, filter, searchName, preset } = options;
   const search = useSearch({ strict: false }) as ListSearch;
   const { presetName } = useParams({ strict: false });
-  const pathname = useLocation({ select: l => l.pathname });
   const navigate = useNavigate();
   const defaultSort = preset?.sort ?? options.defaultSort;
   const defaultLimitHere = preset?.limit ?? defaultLimit;
@@ -218,21 +213,16 @@ export const useUrlList = <T>(options: {
     const next = { ...view, ...change };
     // Another order or size starts from the first page
     if (!('page' in change)) next.page = 1;
-    const leavesPreset = presetName && !('page' in change);
-    if (leavesPreset) {
+    // A preset is on a search page
+    if (presetName && searchName && !('page' in change)) {
       const newSearch: ListSearch = {
         q: (search.q ?? preset?.query) || undefined,
         sort: next.sort !== options.defaultSort ? next.sort : undefined,
         limit: next.limit !== defaultLimit ? next.limit : undefined
       };
-      if (searchName) {
-        rememberSearch(searchName, newSearch);
-        setPresetOrigin(searchName, preset ? presetName : undefined);
-      }
-      navigate({
-        to: pathname.replace(/\/preset\/[^/]*$/, ''),
-        search: newSearch
-      } as any);
+      rememberSearch(searchName, newSearch);
+      setPresetOrigin(searchName, preset ? presetName : undefined);
+      navigate({ to: searchPages[searchName].path, search: newSearch });
       return;
     }
     const newSearch: ListSearch = {
@@ -245,10 +235,7 @@ export const useUrlList = <T>(options: {
     // (a preset page remembers its condition by itself)
     if (searchName && !presetName)
       rememberSearch(searchName, { ...newSearch, page: undefined });
-    navigate({
-      to: '.',
-      search: (prev: object) => ({ ...prev, ...newSearch })
-    } as any);
+    navigate({ to: '.', search: prev => ({ ...prev, ...newSearch }) });
   };
 
   return { ...list, view, changeView };

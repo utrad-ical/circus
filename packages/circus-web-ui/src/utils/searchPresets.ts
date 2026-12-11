@@ -33,6 +33,11 @@ export const makeSortOptions = (sortKeys: { [key: string]: string }) => {
 /** The search pages with a condition bar */
 export const searchPages: {
   [name in PresetSearchName]: {
+    path: '/browse/series' | '/browse/case' | '/browse/plugin-jobs';
+    presetPath:
+      | '/browse/series/preset/$presetName'
+      | '/browse/case/preset/$presetName'
+      | '/browse/plugin-jobs/preset/$presetName';
     endPoint: string;
     fields: SearchFields;
     defaultSort: string;
@@ -40,6 +45,8 @@ export const searchPages: {
   };
 } = {
   series: {
+    path: '/browse/series',
+    presetPath: '/browse/series/preset/$presetName',
     endPoint: 'series',
     fields: seriesSearchFields,
     defaultSort: '-createdAt',
@@ -53,6 +60,8 @@ export const searchPages: {
     })
   },
   case: {
+    path: '/browse/case',
+    presetPath: '/browse/case/preset/$presetName',
     endPoint: 'cases',
     fields: caseSearchFields,
     defaultSort: '-createdAt',
@@ -64,6 +73,8 @@ export const searchPages: {
     })
   },
   pluginJob: {
+    path: '/browse/plugin-jobs',
+    presetPath: '/browse/plugin-jobs/preset/$presetName',
     endPoint: 'plugin-jobs',
     fields: pluginJobSearchFields,
     defaultSort: '-createdAt',

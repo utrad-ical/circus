@@ -257,31 +257,32 @@ const searchPage = <TPath extends string>(
   component: FC,
   searchName: PresetSearchName
 ) => {
-  const { endPoint, fields, defaultSort } = searchPages[searchName];
+  const {
+    endPoint,
+    fields,
+    defaultSort,
+    path: searchPath
+  } = searchPages[searchName];
+  /** The preset in the path, if any */
+  const presetOf = (params: object) =>
+    (params as { presetName?: string }).presetName;
   return createRoute({
     getParentRoute: () => appRoute,
     path,
     validateSearch: validateListSearch,
-    beforeLoad: ({ search, params, location }) => {
-      if ('presetName' in params) return;
+    beforeLoad: ({ search, params }) => {
+      if (presetOf(params) !== undefined) return;
       if (Object.values(search).some(v => v !== undefined)) return;
       const last = lastSearch(searchName);
       if (last && Object.values(last).some(v => v !== undefined))
-        throw redirect({
-          to: location.pathname,
-          search: last,
-          replace: true
-        } as any);
+        throw redirect({ to: searchPath, search: last, replace: true });
     },
     loaderDeps: ({ search }) => search,
     loader: ({ context: { queryClient }, deps, params }) => {
+      const presetName = presetOf(params);
       const preset =
-        'presetName' in params
-          ? findPreset(
-              getLoginUser()?.preferences,
-              searchName,
-              params.presetName as string
-            )
+        presetName !== undefined
+          ? findPreset(getLoginUser()?.preferences, searchName, presetName)
           : undefined;
       const { filter } = readCondition(deps.q ?? preset?.query ?? '', fields);
       if (!filter) return; // The page shows the error
@@ -319,7 +320,10 @@ const listPage = <TPath extends string>(
     validateSearch: validateListSearch,
     loaderDeps: ({ search }) => search,
     loader: ({ context: { queryClient }, deps, params }) => {
-      const theEndPoint = endPointOf(endPoint, params as any);
+      const theEndPoint = endPointOf(
+        endPoint,
+        params as Record<string, string | undefined>
+      );
       return Promise.all([
         theEndPoint &&
           queryClient.prefetchQuery(

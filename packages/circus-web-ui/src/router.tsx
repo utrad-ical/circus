@@ -2,7 +2,8 @@ import type { FC } from 'react';
 import React, { useEffect } from 'react';
 import type {
   EnsureQueryDataOptions,
-  QueryClient
+  QueryClient,
+  QueryKey
 } from '@tanstack/react-query';
 import {
   createRootRouteWithContext,
@@ -111,29 +112,43 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
   notFoundComponent: NotFound
 });
 
-type QueryToLoad = EnsureQueryDataOptions<any, Error, any, any>;
+/** Loads data that a page reads from TanStack Query */
+type DataLoader = (
+  queryClient: QueryClient,
+  fresh: boolean
+) => Promise<unknown>;
+
+/**
+ * Loads a query before showing a page.
+ * When `fresh`, reads it from the server, not from the cache.
+ */
+const load =
+  <TData, TKey extends QueryKey>(
+    query: () => EnsureQueryDataOptions<TData, Error, TData, TKey>
+  ): DataLoader =>
+  (queryClient, fresh) =>
+    fresh
+      ? queryClient.fetchQuery(query())
+      : queryClient.ensureQueryData(query());
 
 /**
  * A page in the app.
- * @param queries The data to load before showing the page.
+ * @param loaders The data to load before showing the page.
  * @param fresh Always reads the data from the server, not from the cache.
  *   Needed when the page copies the data into a form.
  */
 const page = <TPath extends string>(
   path: TPath,
   component: FC,
-  queries: (() => QueryToLoad)[] = [],
+  loaders: DataLoader[] = [],
   fresh = false
 ) =>
   createRoute({
     getParentRoute: () => appRoute,
     path,
-    loader: ({ context: { queryClient } }) =>
-      Promise.all(
-        queries.map(q =>
-          fresh ? queryClient.fetchQuery(q()) : queryClient.ensureQueryData(q())
-        )
-      ),
+    loader: async ({ context: { queryClient } }) => {
+      await Promise.all(loaders.map(l => l(queryClient, fresh)));
+    },
     component
   });
 
@@ -159,10 +174,11 @@ const oneTimeLoginRoute = createRoute({
 /**
  * Creates a new page for each path, as before; not for the search params.
  * Uses the path loaded, so the old page stays while the next one loads.
+ * Before the first load, uses the path being loaded to avoid a remount.
  */
 const AppLayout: FC = () => {
   const pathname = useRouterState({
-    select: s => s.resolvedLocation?.pathname
+    select: s => s.resolvedLocation?.pathname ?? s.location.pathname
   });
   return (
     <Application>
@@ -174,11 +190,11 @@ const AppLayout: FC = () => {
 const appRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'app',
-  beforeLoad: async ({ preload }) => {
+  beforeLoad: async () => {
     if (hasSessionUserChanged()) throw new SessionUserChangedError();
     if (getLoginUser()) {
       // Check the login state without waiting, as before
-      if (!preload) appLoginManager.refreshUserInfo(false);
+      appLoginManager.refreshUserInfo(false);
       return;
     }
     await appLoginManager.refreshUserInfo(true);
@@ -195,8 +211,9 @@ const appRoute = createRoute({
 const seriesDetailRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'series/$uid',
-  loader: ({ context, params }) =>
-    context.queryClient.ensureQueryData(seriesQuery(params.uid)),
+  loader: async ({ context, params }) => {
+    await context.queryClient.ensureQueryData(seriesQuery(params.uid));
+  },
   component: SeriesDetail
 });
 
@@ -223,7 +240,7 @@ const adminListPage = <TPath extends string>(
   path: TPath,
   component: FC,
   endPoint: string,
-  queries: (() => QueryToLoad)[] = []
+  loaders: DataLoader[] = []
 ) =>
   createRoute({
     getParentRoute: () => appRoute,
@@ -233,11 +250,12 @@ const adminListPage = <TPath extends string>(
       page: search.page ?? 1,
       limit: search.limit ?? defaultLimit
     }),
-    loader: ({ context: { queryClient }, deps }) =>
-      Promise.all([
+    loader: async ({ context: { queryClient }, deps }) => {
+      await Promise.all([
         queryClient.ensureQueryData(adminPageQuery(endPoint, deps)),
-        ...queries.map(q => queryClient.ensureQueryData(q()))
-      ]),
+        ...loaders.map(l => l(queryClient, false))
+      ]);
+    },
     component
   });
 
@@ -256,31 +274,32 @@ const searchPage = <TPath extends string>(
   component: FC,
   searchName: PresetSearchName
 ) => {
-  const { endPoint, fields, defaultSort } = searchPages[searchName];
+  const {
+    endPoint,
+    fields,
+    defaultSort,
+    path: searchPath
+  } = searchPages[searchName];
+  /** The preset in the path, if any */
+  const presetOf = (params: object) =>
+    (params as { presetName?: string }).presetName;
   return createRoute({
     getParentRoute: () => appRoute,
     path,
     validateSearch: validateListSearch,
-    beforeLoad: ({ search, params, location }) => {
-      if ('presetName' in params) return;
+    beforeLoad: ({ search, params }) => {
+      if (presetOf(params) !== undefined) return;
       if (Object.values(search).some(v => v !== undefined)) return;
       const last = lastSearch(searchName);
       if (last && Object.values(last).some(v => v !== undefined))
-        throw redirect({
-          to: location.pathname,
-          search: last,
-          replace: true
-        } as any);
+        throw redirect({ to: searchPath, search: last, replace: true });
     },
     loaderDeps: ({ search }) => search,
     loader: ({ context: { queryClient }, deps, params }) => {
+      const presetName = presetOf(params);
       const preset =
-        'presetName' in params
-          ? findPreset(
-              getLoginUser()?.preferences,
-              searchName,
-              params.presetName as string
-            )
+        presetName !== undefined
+          ? findPreset(getLoginUser()?.preferences, searchName, presetName)
           : undefined;
       const { filter } = readCondition(deps.q ?? preset?.query ?? '', fields);
       if (!filter) return; // The page shows the error
@@ -299,7 +318,7 @@ const searchPage = <TPath extends string>(
 /**
  * A page with a list, such as a my list.
  * @param endPointOf The end point, if it depends on the path.
- * @param queries The other data to load before showing the page.
+ * @param loaders The other data to load before showing the page.
  */
 const listPage = <TPath extends string>(
   path: TPath,
@@ -309,7 +328,7 @@ const listPage = <TPath extends string>(
     endPoint: string,
     params: Record<string, string | undefined>
   ) => string | undefined = endPoint => endPoint,
-  queries: (() => QueryToLoad)[] = []
+  loaders: DataLoader[] = []
 ) => {
   const { endPoint, defaultSort } = listPages[listName];
   return createRoute({
@@ -318,13 +337,16 @@ const listPage = <TPath extends string>(
     validateSearch: validateListSearch,
     loaderDeps: ({ search }) => search,
     loader: ({ context: { queryClient }, deps, params }) => {
-      const theEndPoint = endPointOf(endPoint, params as any);
+      const theEndPoint = endPointOf(
+        endPoint,
+        params as Record<string, string | undefined>
+      );
       return Promise.all([
         theEndPoint &&
           queryClient.prefetchQuery(
             searchQuery(theEndPoint, {}, listView(deps, defaultSort))
           ),
-        ...queries.map(q => queryClient.ensureQueryData(q()))
+        ...loaders.map(l => l(queryClient, false))
       ]);
     },
     component
@@ -390,17 +412,19 @@ const routeTree = rootRoute.addChildren([
     page('new-case/$seriesUid', CreateNewCase),
     page('new-job/$seriesUid', CreateNewJob),
     page('admin', AdminIndex),
-    page('admin/general', GeneralAdmin, [serverParamsQuery], true),
+    page('admin/general', GeneralAdmin, [load(serverParamsQuery)], true),
     adminListPage('admin/group', GroupAdmin, 'admin/groups', [
-      domainsQuery,
-      globalPrivilegesQuery,
-      allProjectsQuery,
-      allPluginsQuery
+      load(domainsQuery),
+      load(globalPrivilegesQuery),
+      load(allProjectsQuery),
+      load(allPluginsQuery)
     ]),
-    adminListPage('admin/user', UserAdmin, 'admin/users', [allGroupsQuery]),
+    adminListPage('admin/user', UserAdmin, 'admin/users', [
+      load(allGroupsQuery)
+    ]),
     adminListPage('admin/project', ProjectAdmin, 'admin/projects'),
     page('admin/plugin-job-manager', PluginJobManagerAdmin, [
-      pluginJobManagerQuery
+      load(pluginJobManagerQuery)
     ]),
     adminListPage('admin/plugins', PluginAdmin, 'admin/plugins'),
     listPage(
@@ -408,7 +432,7 @@ const routeTree = rootRoute.addChildren([
       PluginJobQueueAdmin,
       'globalJobQueue',
       undefined,
-      [allPluginsQuery]
+      [load(allPluginsQuery)]
     ),
     searchPage('browse/series', SeriesSearch, 'series'),
     searchPage('browse/series/preset/$presetName', SeriesSearch, 'series'),
@@ -441,17 +465,14 @@ const routeTree = rootRoute.addChildren([
     seriesDetailRoute,
     caseDetailRoute,
     pluginJobDetailRoute,
-    page('preference', Preferences, [preferencesQuery], true),
-    page('tokens', TokenManagement, [tokensQuery])
+    page('preference', Preferences, [load(preferencesQuery)], true),
+    page('tokens', TokenManagement, [load(tokensQuery)])
   ])
 ]);
 
 export const router = createRouter({
   routeTree,
   context: { queryClient },
-  // Let TanStack Query decide whether to reload the data
-  defaultPreloadStaleTime: 0,
-  defaultPreload: 'intent',
   defaultPendingComponent: () => <LoadingIndicator />,
   defaultPendingMinMs: 300,
   defaultErrorComponent: RouteError,

@@ -2,7 +2,7 @@ import {
   printSearchQuery,
   type SearchNode
 } from '@utrad-ical/circus-api-schema/searchQuery';
-import { useLocation, useNavigate, useSearch } from '@tanstack/react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useAtomValue } from 'jotai';
 import React, { type FC, useEffect } from 'react';
 import Button from '#components/Button.tsx';
@@ -29,16 +29,20 @@ const SearchPanel: FC<{
   fields: UiFields;
 }> = props => {
   const { searchName, fields } = props;
-  const schemaFields = searchPages[searchName].fields;
+  const { path, presetPath, fields: schemaFields } = searchPages[searchName];
 
   const search = useSearch({ strict: false }) as ListSearch;
-  const pathname = useLocation({ select: l => l.pathname });
-  /** The path of the search page without the preset */
-  const basePath = pathname.replace(/\/preset\/[^/]*$/, '');
   const navigate = useNavigate();
   const loginManager = useLoginManager();
-  const { presetName, preset, query, node, error } =
-    useSearchCondition(searchName);
+  const {
+    presetName: pathPresetName,
+    preset,
+    query,
+    node,
+    error
+  } = useSearchCondition(searchName);
+  // An unknown preset (e.g., deleted) opens with an empty condition
+  const presetName = preset ? pathPresetName : undefined;
   // Those of the preset, if not in the URL
   const sort = search.sort ?? preset?.sort;
   const limit = search.limit ?? preset?.limit;
@@ -59,7 +63,7 @@ const SearchPanel: FC<{
     const next: ListSearch = { q: query || undefined, sort, limit };
     rememberSearch(searchName, next);
     if (presetName) setPresetOrigin(searchName, origin);
-    navigate({ to: basePath, search: next, replace } as any);
+    navigate({ to: path, search: next, replace });
   };
 
   const handleChange = (node: SearchNode | null) =>
@@ -80,10 +84,7 @@ const SearchPanel: FC<{
       presetOrigin
     );
     await loginManager.refreshUserInfo(true);
-    if (saved)
-      navigate({
-        to: `${basePath}/preset/${encodeURIComponent(saved)}`
-      } as any);
+    if (saved) navigate({ to: presetPath, params: { presetName: saved } });
   };
 
   return (
@@ -111,6 +112,11 @@ const SearchPanel: FC<{
             </Button>
           }
         />
+        {pathPresetName && !preset && (
+          <div className={styles.error}>
+            The preset &ldquo;{pathPresetName}&rdquo; was not found.
+          </div>
+        )}
         {error && (
           <div className={styles.error}>
             The condition could not be read: {error}

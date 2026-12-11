@@ -8,7 +8,7 @@ import MultiTagSelect from '#components/MultiTagSelect.tsx';
 import ProjectSelector from '#components/ProjectSelector.tsx';
 import type { SeriesEntry } from '#components/SeriesSelector.tsx';
 import SeriesSelector from '#components/SeriesSelector.tsx';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { api } from '#utils/api.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
@@ -25,17 +25,12 @@ const CreateNewCase: React.FC<{}> = props => {
   const [selectedProject, setSelectedProject] = useState(
     writableProjects[0] && writableProjects[0].projectId
   );
-  const [selectedSeries, setSelectedSeries] = useState<SeriesEntry[]>([]);
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const { seriesUid } = useParams({ from: '/app/new-case/$seriesUid' });
+  const [selectedSeries, setSelectedSeries] = useState<SeriesEntry[]>(() => [
+    { seriesUid, partialVolumeDescriptor: 'auto' }
+  ]);
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const navigate = useNavigate();
-
-  useEffect(() => {
-    const load = async () => {
-      setSelectedSeries([{ seriesUid, partialVolumeDescriptor: 'auto' }]);
-    };
-    load();
-  }, [seriesUid]);
 
   const handleProjectSelect = (projectId: string) => {
     const prj = user.accessibleProjects.find(p => p.projectId === projectId)!;

@@ -1,4 +1,4 @@
-import { ApiHttpError } from './apiHttpError.ts';
+import { ApiHttpError, isSessionRejected } from './apiHttpError.ts';
 
 const statusMessages: Record<number, string> = {
   400: 'Bad request.',
@@ -9,9 +9,8 @@ const statusMessages: Record<number, string> = {
 /** The message shown when an API request fails */
 export const apiErrorMessage = (err: unknown): string => {
   if (!(err instanceof ApiHttpError)) return 'The server did not respond.';
-  const { status, headers, data } = err.response;
-  // The API asks for authentication only when the session is not valid
-  if (status === 401 && headers.has('WWW-Authenticate'))
+  const { status, data } = err.response;
+  if (isSessionRejected(err))
     return 'Authorization error. Please log-in again.';
   if (status === 401 || status === 403) {
     const error = (data as { error?: unknown } | null)?.error;

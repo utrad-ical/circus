@@ -227,7 +227,7 @@ export const useUrlList = <T>(options: {
       };
       if (searchName) {
         rememberSearch(searchName, newSearch);
-        setPresetOrigin(searchName, presetName);
+        setPresetOrigin(searchName, preset ? presetName : undefined);
       }
       navigate({
         to: pathname.replace(/\/preset\/[^/]*$/, ''),

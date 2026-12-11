@@ -37,8 +37,15 @@ const SearchPanel: FC<{
   const basePath = pathname.replace(/\/preset\/[^/]*$/, '');
   const navigate = useNavigate();
   const loginManager = useLoginManager();
-  const { presetName, preset, query, node, error } =
-    useSearchCondition(searchName);
+  const {
+    presetName: pathPresetName,
+    preset,
+    query,
+    node,
+    error
+  } = useSearchCondition(searchName);
+  // An unknown preset (e.g., deleted) opens with an empty condition
+  const presetName = preset ? pathPresetName : undefined;
   // Those of the preset, if not in the URL
   const sort = search.sort ?? preset?.sort;
   const limit = search.limit ?? preset?.limit;
@@ -111,6 +118,11 @@ const SearchPanel: FC<{
             </Button>
           }
         />
+        {pathPresetName && !preset && (
+          <div className={styles.error}>
+            The preset &ldquo;{pathPresetName}&rdquo; was not found.
+          </div>
+        )}
         {error && (
           <div className={styles.error}>
             The condition could not be read: {error}

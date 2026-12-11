@@ -24,8 +24,6 @@ const CreateNewJob: React.FC<{}> = props => {
     'defaultPlugin',
     ''
   );
-  const [selectedSeries, setSelectedSeries] = useState<SeriesEntry[]>([]);
-  const [busy, setBusy] = useState(true);
   const [showVolumeDownloadModal, setShowVolumeDownloadModal] = useState(false);
   const user = useLoginUser();
   const accessiblePlugins = useMemo(
@@ -38,16 +36,9 @@ const CreateNewJob: React.FC<{}> = props => {
 
   const showMessage = useShowMessage();
   const { seriesUid } = useParams({ from: '/app/new-job/$seriesUid' });
-
-  useEffect(() => {
-    if (!seriesUid) return;
-    const load = async () => {
-      setBusy(true);
-      setSelectedSeries([{ seriesUid, partialVolumeDescriptor: 'auto' }]);
-      setBusy(false);
-    };
-    load();
-  }, [seriesUid]);
+  const [selectedSeries, setSelectedSeries] = useState<SeriesEntry[]>(() => [
+    { seriesUid, partialVolumeDescriptor: 'auto' }
+  ]);
 
   // Pre-select previously-used plug-in
   useEffect(() => {
@@ -109,7 +100,7 @@ const CreateNewJob: React.FC<{}> = props => {
     return <Alert variant="danger">There is no plug-in installed.</Alert>;
   }
 
-  const canCreate = !busy && selectedPlugin && selectedSeries.length > 0;
+  const canCreate = selectedPlugin && selectedSeries.length > 0;
 
   const pluginOptions: { [pluginId: string]: any } = {};
   accessiblePlugins.forEach(plugin => {

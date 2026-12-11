@@ -1,6 +1,7 @@
 import { isCancelledError } from '@tanstack/react-query';
 import React, { useContext } from 'react';
 import { createApiCaller } from './api.ts';
+import { isTemporaryFailure } from './apiHttpError.ts';
 import {
   broadcastSessionChange,
   isSessionUserChangedError,
@@ -111,6 +112,8 @@ const loginManager = (
       if (isCancelledError(err)) return;
       // Keep the state of this tab; the user is asked to reload the page
       if (isSessionUserChangedError(err)) return;
+      // Keep the page; `api()` has shown the error
+      if (isTemporaryFailure(err)) return;
       loggedOut();
     }
   };
@@ -127,6 +130,8 @@ const loginManager = (
         return checkUserEmail(user);
       } catch (err) {
         if (isSessionUserChangedError(err)) return;
+        // Keep the page; `api()` has shown the error
+        if (isTemporaryFailure(err)) return;
         loggedOut();
       }
     })().finally(() => (checking = undefined)));

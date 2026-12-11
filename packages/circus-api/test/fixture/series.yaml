@@ -15,6 +15,7 @@
   parameters: {}
   domain: sirius.org
   createdAt: { $date: '2020-11-11T00:11:22+09:00' }
+  updatedAt: { $date: '2021-01-01T00:00:00+09:00' }
 - seriesUid: 111.222.333.444.555
   studyUid: 111.222.333.888.999.1000
   width: 512

@@ -41,7 +41,7 @@ const date = (key: string, label: string, category: string): UiField => ({
   kind: 'date'
 });
 
-export const seriesUiFields: UiFields = [
+export const seriesUiFields = (domains: string[]): UiFields => [
   modalityField('Series'),
   {
     key: 'seriesDescription',
@@ -53,7 +53,15 @@ export const seriesUiFields: UiFields = [
   { key: 'seriesUid', label: 'Series UID', category: 'Series', kind: 'text' },
   { key: 'studyUid', label: 'Study UID', category: 'Series', kind: 'text' },
   date('seriesDate', 'Series date', 'Series'),
+  {
+    key: 'domain',
+    label: 'Domain',
+    category: 'Series',
+    kind: 'select',
+    options: options(domains)
+  },
   date('createdAt', 'Import date', 'Series'),
+  date('updatedAt', 'Update date', 'Series'),
   ...patientFields
 ];
 

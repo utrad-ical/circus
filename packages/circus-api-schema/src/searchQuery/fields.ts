@@ -17,7 +17,9 @@ export const seriesSearchFields: SearchFields = {
   seriesDescription: { path: 'seriesDescription', type: 'text' },
   ...patientFields,
   seriesDate: { path: 'seriesDate', type: 'date' },
-  createdAt: { path: 'createdAt', type: 'date' }
+  domain: { path: 'domain', type: 'text' },
+  createdAt: { path: 'createdAt', type: 'date' },
+  updatedAt: { path: 'updatedAt', type: 'date' }
 };
 
 /** The fields for searching cases */

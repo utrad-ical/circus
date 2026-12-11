@@ -45,6 +45,7 @@ export const searchPages: {
     defaultSort: '-createdAt',
     sortOptions: makeSortOptions({
       createdAt: 'series import time',
+      updatedAt: 'series update time',
       seriesUid: 'series instance UID',
       seriesDate: 'series date',
       modality: 'modality',

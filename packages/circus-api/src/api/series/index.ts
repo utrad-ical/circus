@@ -182,7 +182,9 @@ const seriesFilter = mongoFilter(
     'patientInfo.age',
     'patientInfo.sex',
     'seriesDate',
-    'createdAt'
+    'domain',
+    'createdAt',
+    'updatedAt'
   ])
 );
 

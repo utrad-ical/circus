@@ -108,6 +108,11 @@ describe('filters made from search conditions', () => {
         'seriesDate:>=2020-01-01',
         { seriesDate: { $gte: { $date: '2020-01-01T00:00:00Z' } } }
       ],
+      ['domain:vega.org', { domain: 'vega.org' }],
+      [
+        'updatedAt:<2022-01-01',
+        { updatedAt: { $lt: { $date: '2022-01-01T00:00:00Z' } } }
+      ],
       [
         'modality:CT OR patientId:015',
         { $or: [{ modality: 'CT' }, { 'patientInfo.patientId': '015' }] }
@@ -147,6 +152,22 @@ describe('filters made from search conditions', () => {
       notAfter.data.items.length,
       all.data.items.length - after.data.items.length
     );
+  });
+
+  test('search by domain only within the accessible domains', async () => {
+    const vega = await search(ax.dave, 'domain:vega.org');
+    assert.deepEqual(uids(vega), [
+      '111.222.333.444.777',
+      '111.222.333.444.888'
+    ]);
+    const outside = await search(ax.bob, 'domain:sirius.org');
+    assert.equal(outside.status, 200);
+    assert.equal(outside.data.items.length, 0);
+  });
+
+  test('search by updatedAt', async () => {
+    const old = await search(ax.dave, 'updatedAt:<2022-01-01');
+    assert.deepEqual(uids(old), ['111.222.333.444.444']);
   });
 
   test('check unknown fields in $nor', async () => {

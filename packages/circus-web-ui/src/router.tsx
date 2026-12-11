@@ -159,10 +159,11 @@ const oneTimeLoginRoute = createRoute({
 /**
  * Creates a new page for each path, as before; not for the search params.
  * Uses the path loaded, so the old page stays while the next one loads.
+ * Before the first load, uses the path being loaded to avoid a remount.
  */
 const AppLayout: FC = () => {
   const pathname = useRouterState({
-    select: s => s.resolvedLocation?.pathname
+    select: s => s.resolvedLocation?.pathname ?? s.location.pathname
   });
   return (
     <Application>

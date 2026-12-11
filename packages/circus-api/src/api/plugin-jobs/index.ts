@@ -62,7 +62,7 @@ export const handlePatch: RouteMiddleware<typeof routes.patchPluginJob> = ({
         )
       ) {
         throw httpError(
-          401,
+          403,
           `You do not have permission to invalidate this job.`
         );
       }
@@ -217,7 +217,7 @@ export const handleSearch: RouteMiddleware<
       const { list, readable } = await loadMyList(ctx, models, myListId);
       if (!readable)
         throw httpError(
-          status.UNAUTHORIZED,
+          status.FORBIDDEN,
           'You cannot read the items of this my list.'
         );
       if (list.resourceType !== 'pluginJobs')

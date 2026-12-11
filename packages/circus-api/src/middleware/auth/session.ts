@@ -115,9 +115,14 @@ export const authenticateRequest = async (
   }
   const accessToken = bearer ?? cookie;
   if (!accessToken)
-    throw httpError(401, 'Unauthorized request: no authentication given');
+    throw httpError(401, 'Unauthorized request: no authentication given', {
+      'WWW-Authenticate': 'Bearer'
+    });
   const result = await resolveAccessToken(models, accessToken);
-  if (!result.ok) throw httpError(401, result.error);
+  if (!result.ok)
+    throw httpError(401, result.error, {
+      'WWW-Authenticate': 'Bearer error="invalid_token"'
+    });
 
   if (byCookie) {
     if (expectedUser && expectedUser !== result.user.userEmail) {

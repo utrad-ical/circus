@@ -37,6 +37,12 @@ const loginAsAlice = async () => {
   return sessionCookieOf(res)!.split(';')[0];
 };
 
+test('asks for authentication without credentials', async () => {
+  const res = await ax.get('api/login-info');
+  assert.equal(res.status, httpStatus.UNAUTHORIZED);
+  assert.equal(res.headers.get('WWW-Authenticate'), 'Bearer');
+});
+
 describe('login', () => {
   test('sets an HttpOnly session cookie', async () => {
     const res = await ax.post(

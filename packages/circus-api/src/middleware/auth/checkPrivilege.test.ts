@@ -71,10 +71,11 @@ describe('global privilege checker', () => {
     assert.equal(res.data, 'Protected Area');
   });
 
-  test('returns 401 without the required global privilege', async () => {
+  test('returns 403 without the required global privilege', async () => {
     userEmail = 'bob@example.com';
     const res = await ax.get('global');
-    assert.equal(res.status, 401);
+    assert.equal(res.status, 403);
+    assert.equal(res.headers.get('WWW-Authenticate'), null);
   });
 });
 
@@ -87,12 +88,12 @@ describe('project privilege checker', () => {
     assert.equal(res.data, 'Protected Area');
   });
 
-  test('returns 401 for a case without the required project privilege', async () => {
+  test('returns 403 for a case without the required project privilege', async () => {
     const resource =
       'case/faeb503e97f918c882453fd2d789f50f4250267740a0b3fbcc85a529f2d7715b';
     userEmail = 'alice@example.com';
     const res = await ax.get(resource);
-    assert.equal(res.status, 401);
+    assert.equal(res.status, 403);
   });
 
   test('allows project access with the required project privilege', async () => {
@@ -102,11 +103,11 @@ describe('project privilege checker', () => {
     assert.equal(res.data, 'Protected Area');
   });
 
-  test('returns 401 for a project without the required project privilege', async () => {
+  test('returns 403 for a project without the required project privilege', async () => {
     const resource = 'project/8883fdef6f5144f50eb2a83cd34baa44';
     userEmail = 'alice@example.com';
     const res = await ax.get(resource);
-    assert.equal(res.status, 401);
+    assert.equal(res.status, 403);
   });
 });
 
@@ -119,11 +120,11 @@ describe('plugin-job privilege checker', () => {
     assert.equal(res.data, 'Protected Area');
   });
 
-  test("returns 401 when the user lacks access to the job's series domain", async () => {
+  test("returns 403 when the user lacks access to the job's series domain", async () => {
     const resource = 'plugin-jobs/01dxgwv3k0medrvhdag4mpw9wa';
     userEmail = 'bob@example.com';
     const res = await ax.get(resource);
-    assert.equal(res.status, 401);
+    assert.equal(res.status, 403);
     // bob has readPlugin of this plug-in, but not the domain of the series
     assert.match(res.data.error, /privilege to access this plugin-job/);
   });

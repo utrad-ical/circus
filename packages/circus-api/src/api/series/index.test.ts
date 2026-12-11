@@ -443,12 +443,12 @@ describe('Delete', () => {
     assert.deepEqual(series, null);
   });
 
-  test('returns 401 without manageServer', async () => {
+  test('returns 403 without manageServer', async () => {
     const res = await ax.frank.request({
       url: 'api/series/222.333.444.555.666',
       method: 'delete'
     });
-    assert.equal(res.status, 401);
+    assert.equal(res.status, 403);
   });
 
   test('returns 403 for a series outside the domains', async () => {
@@ -690,6 +690,6 @@ describe('Export CS volume', () => {
 
   test('rejects users without the privilege', async () => {
     const res = await download({ series: '111.222.333.444.555' }, 'frank');
-    assert.equal(res.status, 401);
+    assert.equal(res.status, 403);
   });
 });

@@ -12,7 +12,7 @@ export const handleGet: RouteMiddleware<typeof routes.getPlugin> = ({
         p => p.roles.includes('readPlugin') && p.pluginId === pluginId
       )
     ) {
-      throw httpError(401, `You do not have permission to get this plugin.`);
+      throw httpError(403, `You do not have permission to get this plugin.`);
     }
     const plugin = await models.plugin.findByIdOrFail(pluginId);
     return json(plugin);

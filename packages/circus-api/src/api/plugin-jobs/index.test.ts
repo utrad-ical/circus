@@ -245,7 +245,7 @@ describe('plugin-job registration', () => {
         ]
       }
     });
-    assert.equal(res.status, 401);
+    assert.equal(res.status, 403);
     assert.match(res.data.error, /executePlugin/);
   });
 
@@ -411,7 +411,7 @@ describe('job invalidation', () => {
       url: 'api/plugin-jobs/01f5dt3qn9877g072t9y7h7pjp',
       data: { status: 'invalidated' }
     });
-    assert.equal(res.status, status.UNAUTHORIZED);
+    assert.equal(res.status, status.FORBIDDEN);
   });
 });
 
@@ -468,7 +468,7 @@ describe('delete feedback', () => {
     const res = await frank.delete(
       `api/plugin-jobs/${jobId}/feedback/01grtppnyxbdherkv2krd2n72a`
     );
-    assert.equal(res.status, status.UNAUTHORIZED);
+    assert.equal(res.status, status.FORBIDDEN);
   });
 
   test('returns 404 for a nonexistent feedback entry', async () => {
@@ -507,7 +507,7 @@ describe('get plugin job attachment list', () => {
     const res = await guest.get(
       'api/plugin-jobs/01dxgwv3k0medrvhdag4mpw9wa/attachment'
     );
-    assert.equal(res.status, 401);
+    assert.equal(res.status, 403);
   });
 });
 
@@ -532,7 +532,7 @@ describe('download plugin job attachment files', () => {
     const res = await guest.get(
       'api/plugin-jobs/01dxgwv3k0medrvhdag4mpw9wa/attachment/test.txt'
     );
-    assert.equal(res.status, 401);
+    assert.equal(res.status, 403);
   });
 });
 

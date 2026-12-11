@@ -27,7 +27,7 @@ test('creates a one-time URL', async () => {
   assert.equal(res.status, 201);
 });
 
-test('returns 401 for an unauthorized user', async () => {
+test('returns 403 for an unauthorized user', async () => {
   client = apiTest.clients.carol;
   const userEmail = 'bob@example.com';
   const res = await client.request({
@@ -35,7 +35,7 @@ test('returns 401 for an unauthorized user', async () => {
     url: `api/admin/onetime-urls`,
     data: { user: userEmail }
   });
-  assert.equal(res.status, 401);
+  assert.equal(res.status, 403);
 });
 
 test('returns 404 for a nonexistent user', async () => {

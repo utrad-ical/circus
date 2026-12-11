@@ -38,7 +38,7 @@ const checkPrivilege: (
       );
       if (!okay) {
         throw httpError(
-          status.UNAUTHORIZED,
+          status.FORBIDDEN,
           `You do not have sufficient privilege to access this resource.${failedPrivileges.join(
             ','
           )}`
@@ -76,7 +76,7 @@ const checkPrivilege: (
       }
       if (!ok) {
         throw httpError(
-          status.UNAUTHORIZED,
+          status.FORBIDDEN,
           `You do not have "${requiredProjectPrivilege.join(
             ','
           )}" privilege of this project.`
@@ -114,7 +114,7 @@ const checkPrivilege: (
       }
       if (!ok) {
         throw httpError(
-          status.UNAUTHORIZED,
+          status.FORBIDDEN,
           `You do not have "${requiredPluginPrivilege.join(
             ','
           )}" privilege of this plugin.`
@@ -147,7 +147,7 @@ const checkPrivilege: (
       );
       if (!domainCheck) {
         throw httpError(
-          status.UNAUTHORIZED,
+          status.FORBIDDEN,
           'You do not have privilege to access this plugin-job.'
         );
       }

@@ -146,7 +146,7 @@ export const handleSearch: RouteMiddleware<
       const { list, readable } = await loadMyList(ctx, models, myListId);
       if (!readable)
         throw httpError(
-          status.UNAUTHORIZED,
+          status.FORBIDDEN,
           'You cannot read the items of this my list.'
         );
       if (list.resourceType !== 'clinicalCases')
@@ -266,7 +266,7 @@ export const handleGetExportMhd: RouteMiddleware<typeof routes.exportMhd> = ({
         );
         if (!project || !project.roles.includes('read')) {
           throw httpError(
-            status.UNAUTHORIZED,
+            status.FORBIDDEN,
             'You do not have enough read privilege for some cases.'
           );
         }
@@ -321,7 +321,7 @@ export const handlePatchTags: RouteMiddleware<typeof routes.patchTags> = ({
       if (!aCase) throw httpError(status.NOT_FOUND, 'Some case does not exist');
       if (writableProjectIds.indexOf(aCase.projectId) < 0) {
         throw httpError(
-          status.UNAUTHORIZED,
+          status.FORBIDDEN,
           'You do not have write access to some of the specified cases.'
         );
       }

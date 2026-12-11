@@ -119,5 +119,9 @@ test('authenticates an existing API key over HTTP and RS WebSocket', async () =>
   const expired = await keyClient.get('/api/login-info');
   assert.equal(expired.status, httpStatus.UNAUTHORIZED);
   assert.match(expired.data.error, /expired/);
+  assert.equal(
+    expired.headers.get('WWW-Authenticate'),
+    'Bearer error="invalid_token"'
+  );
   assert.deepEqual(await volumeAccess(), [false, false]);
 });

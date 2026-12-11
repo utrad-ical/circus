@@ -75,6 +75,7 @@ describe('global privilege checker', () => {
     userEmail = 'bob@example.com';
     const res = await ax.get('global');
     assert.equal(res.status, 401);
+    assert.equal(res.headers.get('WWW-Authenticate'), null);
   });
 });
 

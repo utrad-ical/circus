@@ -1,4 +1,5 @@
 import { showMessage } from './messages.ts';
+import { apiErrorMessage } from './apiErrorMessage.ts';
 import { ApiHttpError } from './apiHttpError.ts';
 import type { ApiResponse } from './apiHttpError.ts';
 import {
@@ -193,25 +194,11 @@ const reportApiErrors = async <Result>(
         (Array.isArray(handleErrors) &&
           status !== undefined &&
           handleErrors.includes(status));
-      if (!handled) showErrorMessage(status);
+      if (!handled)
+        showMessage(apiErrorMessage(err), 'danger', { tag: 'apiResult' });
     }
     throw err;
   }
-};
-
-const showErrorMessage = (status?: number) => {
-  const messages: Record<number, string> = {
-    400: 'Bad request.',
-    404: 'Not found.',
-    401: 'Authorization error. Please log-in again.',
-    500: 'Internal server error occurred. Please consult the administrator.'
-  };
-  const message =
-    status === undefined
-      ? 'The server did not respond.'
-      : (messages[status] ??
-        `Unknown server error (${status}). Please consult the administrator.`);
-  showMessage(message, 'danger', { tag: 'apiResult' });
 };
 
 /** The CIRCUS API accessor, authenticated with the HttpOnly session cookie. */

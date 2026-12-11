@@ -48,6 +48,8 @@ const loginManager = (
     });
     // The user may have changed; a request made before is of the old session
     await queryClient.cancelQueries(loginUserQuery());
+    // Not kept even if the new user cannot be loaded now
+    setLoginUser(() => null);
     clearUserData();
     resetSessionUserChanged();
     // Learn who we are now, and tell other tabs

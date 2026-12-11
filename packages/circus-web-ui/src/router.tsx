@@ -175,11 +175,11 @@ const AppLayout: FC = () => {
 const appRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'app',
-  beforeLoad: async ({ preload }) => {
+  beforeLoad: async () => {
     if (hasSessionUserChanged()) throw new SessionUserChangedError();
     if (getLoginUser()) {
       // Check the login state without waiting, as before
-      if (!preload) appLoginManager.refreshUserInfo(false);
+      appLoginManager.refreshUserInfo(false);
       return;
     }
     await appLoginManager.refreshUserInfo(true);
@@ -450,9 +450,6 @@ const routeTree = rootRoute.addChildren([
 export const router = createRouter({
   routeTree,
   context: { queryClient },
-  // Let TanStack Query decide whether to reload the data
-  defaultPreloadStaleTime: 0,
-  defaultPreload: 'intent',
   defaultPendingComponent: () => <LoadingIndicator />,
   defaultPendingMinMs: 300,
   defaultErrorComponent: RouteError,

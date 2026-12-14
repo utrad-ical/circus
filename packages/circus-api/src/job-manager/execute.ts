@@ -23,7 +23,9 @@ export const uploading = (phase: Execution['phase']) =>
   phase === 'preparing' || phase === 'submitting';
 
 export const holdsSlot = (phase: Execution['phase']) =>
-  phase !== 'retrieving' && phase !== 'validating';
+  phase !== 'collectingLogs' &&
+  phase !== 'retrieving' &&
+  phase !== 'validating';
 
 // One attempt to advance a claimed job. On transport failures, the next
 // scheduler tick resumes from the same durable checkpoint as a restart.
@@ -132,7 +134,7 @@ export async function execute(
     if (!runner?.healthy || !client) throw new Unavailable();
     if (execution.phase === 'preparing') {
       if (!(await submit())) return;
-    } else {
+    } else if (execution.phase !== 'collectingLogs') {
       const state = await client.status(requestId, pluginId, signal);
       if (!state) {
         if (execution.phase !== 'submitting')
@@ -141,14 +143,16 @@ export async function execute(
         if (execution.cancelRequested)
           throw new Unavailable('Submission status unknown');
         if (!(await submit())) return;
-      } else if (
-        !(await checkpoint(
-          state.status === 'cancelling' ? 'cancelling' : 'running'
-        ))
-      )
-        return;
+      } else {
+        // Status can confirm exit before the remaining log events are replayed.
+        const phase =
+          state.status === 'running' || state.status === 'cancelling'
+            ? state.status
+            : 'collectingLogs';
+        if (!(await checkpoint(phase))) return;
+      }
     }
-    if (execution.cancelRequested && execution.phase !== 'cancelling') {
+    if (execution.cancelRequested && execution.phase === 'running') {
       if (!(await checkpoint('cancelling'))) return;
       await files.note('Requesting cancellation');
       await client.cancel(requestId, signal);
@@ -170,7 +174,7 @@ export async function execute(
   };
 
   const advance = async () => {
-    if (holdsSlot(execution.phase)) {
+    if (holdsSlot(execution.phase) || execution.phase === 'collectingLogs') {
       const event = files.cursor.terminal ?? (await track());
       if (!event) return;
       if (event.type === 'cancelled') return finish('cancelled', null);

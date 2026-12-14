@@ -36,6 +36,7 @@ export const execution = z.strictObject({
     'submitting',
     'running',
     'cancelling',
+    'collectingLogs',
     'retrieving',
     'validating'
   ]),

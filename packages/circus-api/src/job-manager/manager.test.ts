@@ -559,3 +559,37 @@ test('resumes publication after moving results.json but before committing the jo
   });
   assert.deepEqual(f.requests, []);
 });
+
+test('a recovered exit releases capacity even while the last log events are pending', async t => {
+  const f = await setup(t);
+  const { network } = await f.host('local', [a]);
+  const initial = f.manager();
+  await f.jobs.insertOne(job('recover-exit'));
+  network.intercept = async (req, send) => {
+    if (req.url.includes('/logs/')) return new Response(null, { status: 503 });
+    return send();
+  };
+  await initial.tick();
+  await until(
+    async () => !!(await f.get('recover-exit')).execution?.unreachableSince,
+    'SSE interrupted'
+  );
+  await initial.stop();
+  const id = (await f.get('recover-exit')).execution!.requestId;
+  const m = f.manager();
+  await until(async () => {
+    await m.tick();
+    return (await f.get('recover-exit')).execution?.phase === 'collectingLogs';
+  }, 'CAD exit confirmed by status');
+  await f.jobs.insertOne(job('next'));
+  network.intercept = async (req, send) =>
+    req.url.endsWith('/logs/' + id)
+      ? new Response(null, { status: 503 })
+      : send();
+  await m.tick();
+  await f.waitFor('next', 'finished');
+  network.intercept = async (_, send) => send();
+  await m.tick();
+  await f.waitFor('recover-exit', 'finished');
+  assert.equal(f.started.length, 2);
+});

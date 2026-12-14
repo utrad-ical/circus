@@ -1,0 +1,25 @@
+{
+  "name": "@utrad-ical/circus-job-runner",
+  "version": "2.0.0-alpha.5",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.8",
+    "@utrad-ical/circus-api-schema": "workspace:*",
+    "dockerode": "^2.5.8",
+    "hono": "^4.13.19",
+    "js-yaml": "^4.3.2",
+    "modern-tar": "^0.8.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/dockerode": "^2.5.28",
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^24.19.2",
+    "typescript": "~7.0.2"
+  }
+}

@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./formats": "./src/formats.ts",
+    "./job-runner": "./src/jobRunner.ts",
     "./searchQuery": "./src/searchQuery/index.ts"
   },
   "scripts": {

@@ -41,8 +41,8 @@ const AdminIndex: React.FC = () => {
       <h3>CIRCUS CS</h3>
       <div className={styles.row}>
         <Btn
-          to="/admin/plugin-job-manager"
-          link="Job Manager"
+          to="/admin/job-runners"
+          link="Job Runners"
           glyph="material-list_alt"
         />
         <Btn to="/admin/plugins" link="CAD Plug-ins" glyph="circus-app" />

@@ -19,7 +19,7 @@ const pages = [
   '/admin/group',
   '/admin/user',
   '/admin/project',
-  '/admin/plugin-job-manager',
+  '/admin/job-runners',
   '/admin/plugins',
   '/admin/plugin-job-queue',
   '/series/:seriesUid',

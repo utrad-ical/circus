@@ -8,13 +8,13 @@ import type {
   PermanentToken,
   Plugin,
   PluginJob,
-  PluginJobManager,
   Project,
   SearchResponse,
   Series,
   UserPreferences,
   UserPublic
 } from '@utrad-ical/circus-api-schema';
+import type { JobRunners } from '@utrad-ical/circus-api-schema/job-manager';
 import { api } from '#utils/api.ts';
 
 const get = <T>(path: string, signal: AbortSignal) =>
@@ -80,11 +80,10 @@ export const serverParamsQuery = () =>
     queryFn: ({ signal }) => get<ServerParams>('admin/server-params', signal)
   });
 
-export const pluginJobManagerQuery = () =>
+export const jobRunnersQuery = () =>
   queryOptions({
-    queryKey: ['admin', 'plugin-job-manager'],
-    queryFn: ({ signal }) =>
-      get<PluginJobManager>('admin/plugin-job-manager', signal)
+    queryKey: ['admin', 'job-runners'],
+    queryFn: ({ signal }) => get<JobRunners>('admin/job-runners', signal)
   });
 
 export const globalPrivilegesQuery = () =>

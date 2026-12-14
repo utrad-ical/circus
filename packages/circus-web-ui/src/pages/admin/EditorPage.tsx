@@ -12,7 +12,13 @@ import type { DataGridColumnDefinition } from '#components/DataGrid.tsx';
 import DataGrid from '#components/DataGrid.tsx';
 import Icon from '#components/Icon.tsx';
 import ResultsView, { defaultLimit } from '#components/ResultsView.tsx';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState
+} from 'react';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { adminPageQuery } from '../../queries.ts';
@@ -34,6 +40,7 @@ const EditorPage = <Item extends object>(props: {
   makeEmptyItem: () => object;
   editorProperties: PropertyEditorProperties<any>;
   enableNewItem?: boolean;
+  children?: ReactNode;
 }) => {
   const [editing, setEditing] = useState<
     { isNew: false; item: Item } | { isNew: true; item: object } | null
@@ -132,6 +139,7 @@ const EditorPage = <Item extends object>(props: {
 
   return (
     <AdminContainer title={title} icon={icon} className="admin-editor">
+      {props.children}
       <ResultsView
         items={data.items as Item[]}
         totalItems={data.totalItems}

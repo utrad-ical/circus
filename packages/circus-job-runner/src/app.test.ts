@@ -191,22 +191,27 @@ test('reserves capacity during upload and allows a retry after disconnection', a
   assert.match(await (await request('/logs/upload')).text(), /event: finished/);
 });
 
-test('resumes after a partial upload on disk and does not clean unrelated files', async t => {
-  const { config, engine, runner } = await setup(t);
-  runner.close();
+test('allows retries after a crash before or after creating the upload directory', async t => {
+  const { config, engine, runner, submit } = await setup(t);
   const root = path.join(config.workDir, config.id);
+  await fs.mkdir(path.join(root, 'run-unrelated'));
+  assert.equal((await submit('unrelated', pluginId)).status, 409);
+  runner.close();
   const db = openJournal(path.join(root, 'runner.sqlite'));
+  db.upload('reserved');
   db.upload('interrupted');
   db.close();
   await fs.mkdir(path.join(root, 'run-interrupted', 'in'), { recursive: true });
-  await fs.mkdir(path.join(root, 'run-unrelated'));
   const restored = await createRunner(config, engine);
   try {
-    await assert.rejects(fs.stat(path.join(root, 'run-interrupted')), {
-      code: 'ENOENT'
-    });
     assert.ok((await fs.stat(path.join(root, 'run-unrelated'))).isDirectory());
-    assert.equal(restored.status('interrupted'), undefined);
+    const retry = client(restored);
+    for (const id of ['reserved', 'interrupted']) {
+      assert.equal(restored.status(id), undefined);
+      assert.equal((await retry.submit(id, pluginId)).status, 202);
+      const logs = await retry.request('/logs/' + id);
+      assert.match(await logs.text(), /event: finished/);
+    }
   } finally {
     restored.close();
   }

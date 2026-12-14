@@ -1,3 +1,4 @@
+import { lstatSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { RunnerPlugin } from '@utrad-ical/circus-api-schema/job-runner';
@@ -121,16 +122,17 @@ export async function createRunner(config: RunnerConfig, engine: Engine) {
     if (config.maxConcurrency && active.size >= config.maxConcurrency)
       return 'busy';
 
-    // Reserve before the first await, including while the client uploads.
+    // Recovery may delete any directory recorded in uploads. Never claim an existing one.
+    const dir = work(id);
+    if (lstatSync(dir, { throwIfNoEntry: false })) return 'conflict';
+    journal.upload(id);
     const control = new AbortController();
     active.set(id, control);
-    const dir = work(id);
     let created = false;
     let accepted = false;
     try {
       await fs.mkdir(dir, { mode: 0o700 });
       created = true;
-      journal.upload(id);
       const input = path.join(dir, 'in');
       await fs.mkdir(input);
       await fs.mkdir(path.join(dir, 'out'));
@@ -145,10 +147,8 @@ export async function createRunner(config: RunnerConfig, engine: Engine) {
     } finally {
       if (!accepted) {
         try {
-          if (created) {
-            await removeFiles(dir);
-            journal.forgetUpload(id);
-          }
+          if (created) await removeFiles(dir);
+          journal.forgetUpload(id);
         } finally {
           active.delete(id);
         }

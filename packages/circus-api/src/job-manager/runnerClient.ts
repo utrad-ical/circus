@@ -57,6 +57,7 @@ export function createRunnerClient(config: Connection) {
       method?: string;
       headers?: Record<string, string>;
       input?: ReadableStream<Uint8Array>;
+      onUpload?: () => Promise<void>;
     } = {}
   ) => {
     // Limit inactivity, not total execution or transfer time.
@@ -78,17 +79,16 @@ export function createRunnerClient(config: Connection) {
       reader &&
       new ReadableStream<Uint8Array>({
         async pull(out) {
-          try {
-            const { value, done } = await reader.read();
-            if (done) out.close();
-            else {
-              timeout.refresh();
-              out.enqueue(value);
-            }
-          } catch (error) {
+          const { value, done } = await reader.read().catch(error => {
             sourceFailed = true;
-            out.error(error);
+            throw error;
+          });
+          if (done) return out.close();
+          if (value.length) {
+            timeout.refresh();
+            await options.onUpload?.();
           }
+          out.enqueue(value);
         },
         cancel: reason => reader.cancel(reason)
       });
@@ -146,7 +146,8 @@ export function createRunnerClient(config: Connection) {
       requestId: string,
       pluginId: string,
       input: ReadableStream<Uint8Array>,
-      signal: AbortSignal
+      signal: AbortSignal,
+      onUpload: () => Promise<void>
     ) {
       return request(
         '/run',
@@ -173,6 +174,7 @@ export function createRunnerClient(config: Connection) {
         {
           method: 'POST',
           input,
+          onUpload,
           headers: {
             'X-Request-ID': requestId,
             'X-Plugin-ID': pluginId,

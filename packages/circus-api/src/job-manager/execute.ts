@@ -117,7 +117,13 @@ export async function execute(
     await files.note('Preparing and sending input to ' + runnerId);
     signal.throwIfAborted();
     const { stream } = ctx.dicomVoxelDumper.dump(job.series);
-    const busy = await client.submit(requestId, pluginId, stream, signal);
+    const busy = await client.submit(
+      requestId,
+      pluginId,
+      stream,
+      signal,
+      recordContact
+    );
     if (busy) {
       runner.defer(busy.retryAfter);
       await files.note('Runner full, returning to queue');

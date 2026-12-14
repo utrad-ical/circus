@@ -270,24 +270,30 @@ test('chooses runnable jobs by priority, registration order and runner order', a
 test('recovers an ambiguous POST and interrupted result transfer without another execution', async t => {
   const f = await setup(t);
   const { network } = await f.host('first', [a]);
+  // Both transfers outlast the grace period, with data arriving throughout.
+  const slowTransfer = (bytes: Uint8Array<ArrayBuffer>) =>
+    new ReadableStream<Uint8Array<ArrayBuffer>>({
+      async start(controller) {
+        controller.enqueue(bytes.subarray(0, 512));
+        await sleep(600);
+        controller.enqueue(bytes.subarray(512, 1024));
+        await sleep(600);
+        controller.enqueue(bytes.subarray(1024));
+        controller.close();
+      }
+    });
+  const archive = await input();
+  f.dumper.dump = () => ({
+    events: new EventEmitter(),
+    stream: slowTransfer(archive)
+  });
   let downloads = 0;
   network.intercept = async (req, send) => {
     const response = await send();
     if (req.method === 'POST') return new Response(null, { status: 503 });
     if (req.method === 'GET' && req.url.includes('/result/') && !downloads++) {
       const bytes = await response.arrayBuffer();
-      const stream = new ReadableStream({
-        async start(controller) {
-          // The download lasts longer than the grace period, with data
-          // arriving throughout. Only the final two tar blocks are lost.
-          controller.enqueue(new Uint8Array(bytes, 0, 512));
-          await sleep(600);
-          controller.enqueue(new Uint8Array(bytes, 512, 512));
-          await sleep(600);
-          controller.enqueue(new Uint8Array(bytes.slice(1024, -1024)));
-          controller.close();
-        }
-      });
+      const stream = slowTransfer(new Uint8Array(bytes.slice(0, -1024)));
       return new Response(stream, {
         headers: { 'Content-Type': 'application/x-tar' }
       });
@@ -295,7 +301,7 @@ test('recovers an ambiguous POST and interrupted result transfer without another
     return response;
   };
   await f.jobs.insertOne(job('recover'));
-  const m = f.manager();
+  const m = f.manager({ unreachableTimeoutSeconds: 1 });
   await m.tick();
   await until(
     async () => !!(await f.get('recover')).execution?.unreachableSince,

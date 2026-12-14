@@ -1,6 +1,6 @@
 name: Publish Docker images
 
-# Builds circus-api and circus-web from the same Dockerfile and pushes them
+# Builds the API, web UI and job runner from one Dockerfile and pushes them
 # to GHCR when a version tag (e.g., 2.0.0-alpha.1) is pushed.
 # Prerelease tags are not tagged as `latest`.
 
@@ -18,7 +18,7 @@ jobs:
       contents: read
     strategy:
       matrix:
-        target: [api, web]
+        target: [api, web, job-runner]
     steps:
       - name: Check out the repo
         uses: actions/checkout@v7

@@ -506,6 +506,43 @@ importers:
 
   packages/circus-icons: {}
 
+  packages/circus-job-runner:
+    dependencies:
+      '@hono/node-server':
+        specifier: 2.1.8
+        version: 2.1.8(hono@4.13.19)
+      '@utrad-ical/circus-api-schema':
+        specifier: workspace:*
+        version: link:../circus-api-schema
+      dockerode:
+        specifier: ^2.5.8
+        version: 2.5.8(supports-color@7.2.0)
+      hono:
+        specifier: ^4.13.19
+        version: 4.13.19
+      js-yaml:
+        specifier: ^4.3.2
+        version: 4.3.2
+      modern-tar:
+        specifier: ^0.8.6
+        version: 0.8.6
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/dockerode':
+        specifier: ^2.5.28
+        version: 2.5.34
+      '@types/js-yaml':
+        specifier: ^4.0.9
+        version: 4.0.9
+      '@types/node':
+        specifier: ^24.19.2
+        version: 24.19.2
+      typescript:
+        specifier: ~7.0.2
+        version: 7.0.2
+
   packages/circus-lib:
     dependencies:
       merge:

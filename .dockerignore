@@ -25,6 +25,10 @@ packages/circus-cs-core/logs
 packages/circus-cs-core/tmp
 packages/circus-cs-core/test/working
 packages/circus-cs-core/test/docker/tmp
+packages/circus-job-runner/runner.yaml
+packages/circus-job-runner/tmp-runner-*
+packages/circus-job-runner/src/*.test.ts
+packages/circus-job-runner/src/testHelper.ts
 packages/circus-rs/logs
 
 # Docker-related files that are not needed inside the image

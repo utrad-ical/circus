@@ -60,6 +60,7 @@ const RefreshDisplays = (props: { plugin: Plugin }) => {
     mutationFn: () =>
       api('admin/plugins/' + plugin.pluginId + '/displays', {
         method: 'POST',
+        data: {},
         handleErrors: pluginErrors
       }),
     onError: usePluginError(),

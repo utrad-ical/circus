@@ -193,6 +193,7 @@ export const useUrlList = <T>(options: {
   endPoint: string;
   filter: object | undefined;
   defaultSort: string;
+  refetchInterval?: number;
   searchName?: PresetSearchName;
   preset?: { query: string; sort?: string; limit?: number };
 }): ListState<T> => {
@@ -207,7 +208,13 @@ export const useUrlList = <T>(options: {
     page: search.page ?? 1,
     limit: search.limit ?? defaultLimitHere
   };
-  const list = useListQuery<T>(listName, endPoint, filter, view);
+  const list = useListQuery<T>(
+    listName,
+    endPoint,
+    filter,
+    view,
+    options.refetchInterval
+  );
 
   const changeView = (change: Partial<ListView>) => {
     const next = { ...view, ...change };
@@ -270,9 +277,11 @@ const useListQuery = <T>(
   listName: string,
   endPoint: string,
   filter: object | undefined,
-  view: ListView
+  view: ListView,
+  refetchInterval?: number
 ) => {
   const query = useQuery({
+    refetchInterval,
     ...searchQuery<T>(endPoint, filter ?? {}, view),
     enabled: filter !== undefined,
     // Shows the previous page while the next one is loaded

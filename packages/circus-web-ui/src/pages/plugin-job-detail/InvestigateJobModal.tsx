@@ -11,6 +11,7 @@ import type { SeriesEntry } from '#components/SeriesSelector.tsx';
 import TimeDisplay from '#components/TimeDisplay.tsx';
 import UserDisplay from '#components/UserDisplay.tsx';
 import React, { useEffect, useState } from 'react';
+import JobLog from './JobLog.tsx';
 import styles from './InvestigateJobModal.module.css';
 
 const InvestigateJobModal: React.FC<{}> = React.memo(props => {
@@ -20,13 +21,6 @@ const InvestigateJobModal: React.FC<{}> = React.memo(props => {
   const [attachments, setAttachments] = useState<string[]>();
   useEffect(() => {
     loadAttachment.list().then(setAttachments);
-  }, [loadAttachment]);
-
-  const [log, setLog] = useState<string>();
-  useEffect(() => {
-    loadAttachment('plugin-log.txt')
-      .then(res => res.text())
-      .then(setLog);
   }, [loadAttachment]);
 
   return (
@@ -98,7 +92,7 @@ const InvestigateJobModal: React.FC<{}> = React.memo(props => {
             )}
           </Tab>
           <Tab eventKey={4} title="Log">
-            <pre>{log ?? <LoadingIndicator />}</pre>
+            <JobLog key={job.jobId} jobId={job.jobId} />
           </Tab>
           <Tab eventKey={5} title="Feedback">
             <table className={classnames(table.table, table.hover)}>

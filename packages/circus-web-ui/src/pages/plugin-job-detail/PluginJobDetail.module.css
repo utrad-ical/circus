@@ -33,3 +33,30 @@
     }
   }
 }
+
+.progress {
+  margin: 12px auto;
+  max-width: 1180px;
+}
+.stage {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 12px;
+  font-size: 115%;
+  border-bottom: 1px solid var(--border);
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px 36px;
+  dt {
+    color: var(--muted);
+    font-size: 90%;
+  }
+  dd {
+    margin: 3px 0 0;
+    overflow-wrap: anywhere;
+  }
+}

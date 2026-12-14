@@ -1,4 +1,8 @@
-import type { PluginJobCreate } from '@utrad-ical/circus-api-schema';
+import type {
+  PluginJobCreate,
+  PluginJobCreated
+} from '@utrad-ical/circus-api-schema';
+import { PriorityPicker } from './JobControls.tsx';
 import u from '#components/utilities.module.css';
 import Alert from '#components/Alert.tsx';
 import Button from '#components/Button.tsx';
@@ -12,13 +16,14 @@ import PluginDisplay from '#components/PluginDisplay.tsx';
 import type { SeriesEntry } from '#components/SeriesSelector.tsx';
 import SeriesSelector from '#components/SeriesSelector.tsx';
 import React, { useEffect, useMemo, useState } from 'react';
-import { useParams } from '@tanstack/react-router';
+import { Link, useParams } from '@tanstack/react-router';
 import { api } from '#utils/api.ts';
 import useLocalPreference from '#utils/useLocalPreference.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
 import useShowMessage from '#utils/useShowMessage.ts';
 
 const CreateNewJob: React.FC<{}> = props => {
+  const [priority, setPriority] = useState(0);
   const [selectedPlugin, setSelectedPlugin] = useState<string | null>(null);
   const [defaultPlugin, setDefaultPlugin] = useLocalPreference(
     'defaultPlugin',
@@ -56,36 +61,48 @@ const CreateNewJob: React.FC<{}> = props => {
     if (!selectedPlugin) return;
     const pluginId = selectedPlugin;
     const callApi = async (force = false) => {
-      return await api<unknown, PluginJobCreate>('plugin-jobs', {
+      return await api<PluginJobCreated, PluginJobCreate>('plugin-jobs', {
         method: 'post',
         data: {
           pluginId,
           series: selectedSeries,
+          priority,
           ...(force ? { force: true } : {})
         },
-        handleErrors: [400]
+        handleErrors: [400, 422]
       });
     };
 
+    let job: PluginJobCreated;
     try {
       try {
-        await callApi(false);
+        job = await callApi(false);
       } catch (err: any) {
         if (/duplicate job/i.test(err?.response?.data?.error)) {
           const res = await confirm(
             'There is a duplicate job similar to this one. ' +
               'Do you want to register this job anyway?'
           );
-          if (res) await callApi(true);
+          if (res) job = await callApi(true);
           else return;
         } else throw err;
       }
-    } catch (err) {
-      showMessage('The CIRCUS Server returned 400 Bad Request.', 'danger');
+    } catch (err: any) {
+      showMessage(
+        err.response?.data?.error ?? 'Could not register the job.',
+        'danger'
+      );
       return;
     }
     setDefaultPlugin(selectedPlugin);
-    showMessage('Job registered.');
+    showMessage(
+      <>
+        Job registered.{' '}
+        <Link to="/plugin-job/$jobId" params={{ jobId: job.jobId }}>
+          View job
+        </Link>
+      </>
+    );
   };
 
   const handleVolumeDownload = async () => {
@@ -125,6 +142,8 @@ const CreateNewJob: React.FC<{}> = props => {
           value={selectedPlugin!}
           onChange={setSelectedPlugin}
         />
+        &emsp; Priority:&ensp;
+        <PriorityPicker value={priority} onChange={setPriority} />
       </div>
       <div className={u.textRight}>
         {user.globalPrivileges.includes('downloadVolume') && (

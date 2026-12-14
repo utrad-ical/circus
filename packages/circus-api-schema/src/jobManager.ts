@@ -58,6 +58,7 @@ export const jobRunners = z.array(
     plugins: z.array(
       z.strictObject({
         pluginId: imageId,
+        enabled: z.boolean(),
         pluginName: z.string(),
         version: z.string()
       })
@@ -65,4 +66,8 @@ export const jobRunners = z.array(
   })
 );
 export type JobRunners = z.input<typeof jobRunners>;
+export const runnerPluginPatch = z.strictObject({
+  enabled: z.boolean(),
+  confirmDisableLast: z.literal(true).optional()
+});
 export const registerPlugin = z.strictObject({ pluginId: imageId });

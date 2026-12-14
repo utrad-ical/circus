@@ -24,6 +24,7 @@ export const pluginCreate = plugin.required();
 
 /** A plug-in in the database */
 export const pluginDoc = pluginCreate.extend({
+  disabledRunnerIds: z.array(z.string()).optional(),
   createdAt: dateField(),
   updatedAt: dateField()
 });

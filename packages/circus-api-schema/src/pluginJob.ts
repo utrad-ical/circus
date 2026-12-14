@@ -68,7 +68,7 @@ export const pluginJobDoc = z
 // Waiting reasons depend on current runner availability and are not persisted.
 export const pluginJobView = pluginJobDoc.extend({
   waitingReason: z
-    .enum(['missing', 'unavailable', 'full', 'uploadLimit'])
+    .enum(['missing', 'disabled', 'unavailable', 'full', 'uploadLimit'])
     .optional()
 });
 

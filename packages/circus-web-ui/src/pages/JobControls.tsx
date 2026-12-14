@@ -68,6 +68,7 @@ const reasons = {
   full: 'Waiting for a runner slot',
   unavailable: 'Runner unavailable',
   missing: 'No runner has this plug-in',
+  disabled: 'Disabled on all matching runners',
   uploadLimit: 'Waiting for an upload slot'
 };
 

@@ -156,6 +156,54 @@ describe('admin/plugins', () => {
     );
   });
 
+  test('serializes runner toggles and requires confirmation for the last assignment', async t => {
+    const pluginId =
+      'd135e1fbb368e35f940ae8e6deb171e90273958dc3938de5a8237b73bb42d9c2';
+    const url = 'api/admin/plugins/' + pluginId + '/runners/';
+    t.mock.method(apiTest.jobManager, 'runners', () =>
+      ['first', 'second'].map(id => ({ id, plugins: [{ pluginId }] }))
+    );
+    const saved = async () =>
+      (await apiTest.database.db
+        .collection('pluginDefinitions')
+        .findOne({ pluginId }))!.disabledRunnerIds;
+    const disable = { enabled: false };
+    assert.equal(
+      (await apiTest.clients.bob.patch(url + 'first', disable)).status,
+      403
+    );
+    assert.equal((await client.patch(url + 'missing', disable)).status, 404);
+    assert.equal(
+      (await client.patch(url + 'first', { enabled: 1 })).status,
+      400
+    );
+    assert.equal(await saved(), undefined);
+    const responses = await Promise.all(
+      ['first', 'second'].map(id => client.patch(url + id, disable))
+    );
+    assert.deepEqual(responses.map(r => r.status).sort(), [204, 409]);
+    const [disabled] = await saved();
+    const other = disabled === 'first' ? 'second' : 'first';
+    assert.equal(
+      (
+        await client.patch(url + other, {
+          ...disable,
+          confirmDisableLast: true
+        })
+      ).status,
+      204
+    );
+    assert.deepEqual(await saved(), [disabled, other]);
+    assert.equal(
+      (await client.patch(url + disabled, { enabled: true })).status,
+      204
+    );
+    assert.deepEqual(await saved(), [other]);
+    const plugin = await client.get('api/plugins/' + pluginId);
+    assert.equal(plugin.status, 200);
+    assert.equal('disabledRunnerIds' in plugin.data, false);
+  });
+
   test('only administrators can inspect runners and their published images', async t => {
     const url = 'api/admin/job-runners';
     assert.equal((await apiTest.clients.bob.get(url)).status, 403);
@@ -174,6 +222,7 @@ describe('admin/plugins', () => {
         plugins: [
           {
             pluginId: 'a'.repeat(64),
+            enabled: true,
             manifest: {
               pluginName: 'Test',
               version: '1.0.0',
@@ -186,7 +235,12 @@ describe('admin/plugins', () => {
     const res = await client.get(url);
     assert.equal(res.status, 200);
     assert.deepEqual(res.data[0].plugins, [
-      { pluginName: 'Test', version: '1.0.0', pluginId: 'a'.repeat(64) }
+      {
+        pluginName: 'Test',
+        version: '1.0.0',
+        pluginId: 'a'.repeat(64),
+        enabled: true
+      }
     ]);
   });
 });

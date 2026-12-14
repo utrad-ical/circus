@@ -3,6 +3,7 @@ import type { RunnerPlugin } from '@utrad-ical/circus-api-schema/job-runner';
 import { createRunnerClient, Unavailable } from './runnerClient.ts';
 
 export function createRunnerPool(connections: Connection[]) {
+  const disabled = new Map<string, Set<string>>();
   const entries = connections.map(connection => {
     const client = createRunnerClient(connection);
     let status: 'healthy' | 'unavailable' | 'incompatible' = 'unavailable';
@@ -12,6 +13,9 @@ export function createRunnerPool(connections: Connection[]) {
     let version: string | null = null;
     let checkedAt: Date | null = null;
     let error: string | null = null;
+    const enabled = (pluginId: string) =>
+      !disabled.get(pluginId)?.has(client.id);
+    const supports = (id: string) => plugins.some(p => p.pluginId === id);
     return {
       client,
       get healthy() {
@@ -20,7 +24,10 @@ export function createRunnerPool(connections: Connection[]) {
       get busy() {
         return retryAt > Date.now();
       },
-      supports: (id: string) => plugins.some(p => p.pluginId === id),
+      supports,
+      enabled,
+      canRun: (id: string) => enabled(id) && supports(id),
+      enabledIds: () => plugins.map(p => p.pluginId).filter(enabled),
       defer(seconds: number) {
         retryAt = Date.now() + seconds * 1000;
       },
@@ -55,7 +62,7 @@ export function createRunnerPool(connections: Connection[]) {
         version,
         checkedAt,
         error,
-        plugins,
+        plugins: plugins.map(p => ({ ...p, enabled: enabled(p.pluginId) })),
         running,
         retryAt: retryAt > Date.now() ? new Date(retryAt) : null
       })
@@ -70,14 +77,20 @@ export function createRunnerPool(connections: Connection[]) {
         (used.get(r.client.id)?.length ?? 0) < r.client.maxConcurrency
     );
   return {
+    setDisabledRunners(pluginId: string, ids: string[]) {
+      if (ids.length) disabled.set(pluginId, new Set(ids));
+      else disabled.delete(pluginId);
+    },
     refresh: (signal: AbortSignal) =>
       Promise.all(entries.map(r => r.refresh(signal))),
     snapshots: () => entries.map(r => r.snapshot()),
     find: (id: string) => entries.find(r => r.client.id === id),
     available,
     availability(pluginId: string) {
-      if (entries.some(r => r.healthy && r.supports(pluginId)))
-        return 'available';
+      const matching = entries.filter(r => r.supports(pluginId));
+      const enabled = matching.filter(r => r.enabled(pluginId));
+      if (enabled.some(r => r.healthy)) return 'available';
+      if (matching.length && !enabled.length) return 'disabled';
       if (entries.some(r => !r.healthy)) return 'unavailable';
       return 'missing';
     }

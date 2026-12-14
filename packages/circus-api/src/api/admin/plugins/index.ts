@@ -57,6 +57,40 @@ export const handlePatch: RouteMiddleware<typeof routes.patchPlugin> = ({
   };
 };
 
+export const handleRunnerPatch: RouteMiddleware<
+  typeof routes.patchRunnerPlugin
+> =
+  ({ models, jobManager }) =>
+  async ctx => {
+    const { pluginId, runnerId } = ctx.req.param();
+    const { enabled, confirmDisableLast } = ctx.req.valid('json');
+    await writePlugin(async () => {
+      const matching = jobManager
+        .runners()
+        .filter(r => r.plugins.some(p => p.pluginId === pluginId));
+      if (!matching.some(r => r.id === runnerId))
+        throw httpError(404, 'This runner does not provide the plug-in.');
+      const plugin = await models.plugin.findByIdOrFail(pluginId);
+      const disabled = new Set(plugin.disabledRunnerIds);
+      if (enabled === !disabled.has(runnerId)) return;
+      if (
+        !enabled &&
+        !confirmDisableLast &&
+        matching.every(r => r.id === runnerId || disabled.has(r.id))
+      )
+        throw httpError(
+          409,
+          'This is the last enabled runner for this plug-in.'
+        );
+      if (enabled) disabled.delete(runnerId);
+      else disabled.add(runnerId);
+      const disabledRunnerIds = [...disabled];
+      await models.plugin.modifyOne(pluginId, { disabledRunnerIds });
+      jobManager.setDisabledRunners(pluginId, disabledRunnerIds);
+    });
+    return ctx.body(null, 204);
+  };
+
 const pluginFilter = mongoFilter({ type: z.enum(['CAD']) });
 
 export const handleSearch: RouteMiddleware<typeof routes.searchPlugins> = ({

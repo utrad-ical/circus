@@ -74,6 +74,19 @@ export function createJobManager(options: unknown, deps: Dependencies) {
   };
 
   const refresh = async () => {
+    // Load persisted exclusions before the first scheduling decision. The
+    // single API process updates the pool on every subsequent admin edit.
+    if (!nextProbe) {
+      const definitions = deps.db.collection<{
+        pluginId: string;
+        disabledRunnerIds: string[];
+      }>('pluginDefinitions');
+      for await (const plugin of definitions.find(
+        { disabledRunnerIds: { $exists: true } },
+        { projection: { pluginId: 1, disabledRunnerIds: 1 } }
+      ))
+        pool.setDisabledRunners(plugin.pluginId, plugin.disabledRunnerIds);
+    }
     await pool.refresh(shutdown.signal);
     nextProbe = Date.now() + config.healthIntervalSeconds * 1000;
   };
@@ -117,9 +130,7 @@ export function createJobManager(options: unknown, deps: Dependencies) {
 
     while (!shutdown.signal.aborted && uploads < config.maxConcurrentUploads) {
       const available = pool.available(used);
-      const images = available.flatMap(r =>
-        r.snapshot().plugins.map(p => p.pluginId)
-      );
+      const images = available.flatMap(r => r.enabledIds());
       if (!images.length) return;
       const waiting = {
         // Only jobs registered through the new queue have a priority.
@@ -132,7 +143,7 @@ export function createJobManager(options: unknown, deps: Dependencies) {
         projection: { pluginId: 1, jobId: 1, priority: 1 }
       });
       if (!next || shutdown.signal.aborted || active.has(next.jobId)) return;
-      const runner = pool.available(used).find(r => r.supports(next.pluginId));
+      const runner = pool.available(used).find(r => r.canRun(next.pluginId));
       if (!runner) continue;
       const now = new Date();
       const execution: Execution = {
@@ -183,6 +194,7 @@ export function createJobManager(options: unknown, deps: Dependencies) {
       await pending;
       await Promise.all([...active.values()].map(a => a.done));
     },
+    setDisabledRunners: pool.setDisabledRunners,
     runners: () =>
       pool.snapshots().map(runner => ({
         ...runner,
@@ -214,7 +226,7 @@ export function createJobManager(options: unknown, deps: Dependencies) {
     waitingReason(pluginId: string) {
       const availability = pool.availability(pluginId);
       if (availability !== 'available') return availability;
-      if (!pool.available(used).some(r => r.supports(pluginId))) return 'full';
+      if (!pool.available(used).some(r => r.canRun(pluginId))) return 'full';
       return uploads >= config.maxConcurrentUploads ? 'uploadLimit' : null;
     },
     async changePriority(jobId: string, priority: number) {

@@ -50,12 +50,12 @@ const listColumns: DataGridColumnDefinition<Plugin>[] = [
 ];
 
 // The ID and the type cannot be changed
-const editorProperties: PropertyEditorProperties<Plugin> = [
+const editorProperties = [
   { key: 'pluginName', caption: 'Plug-in Name', editor: et.text() },
   { key: 'version', caption: 'Version', editor: et.text() },
   { key: 'icon', caption: 'Icon', editor: IconEditor },
   { key: 'displayStrategy', caption: 'Display Strategy', editor: JsonEditor }
-];
+] satisfies PropertyEditorProperties<Plugin>;
 
 const AvailablePlugins = () => {
   const { data: installed } = useSuspenseQuery(allPluginsQuery());

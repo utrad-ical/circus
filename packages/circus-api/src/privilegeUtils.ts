@@ -90,6 +90,7 @@ export const determineUserAccessInfo = async (models: Models, user: any) => {
   }
   for (const p in accessiblePlugins) {
     const plugin = await models.plugin.findByIdOrFail(p);
+    delete plugin.disabledRunnerIds;
     accessiblePlugins[p].plugin = plugin;
   }
   return {

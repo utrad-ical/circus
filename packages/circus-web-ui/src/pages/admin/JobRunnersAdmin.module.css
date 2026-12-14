@@ -1,5 +1,4 @@
 .actions,
-.caption,
 .capacity > div:first-child {
   display: flex;
   align-items: center;
@@ -131,15 +130,28 @@
 }
 .catalog {
   padding: 16px 20px;
-  > ul {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(245px, 100%), 1fr));
-    list-style: none;
-    padding: 0;
-    margin: 14px 0 0;
-    gap: 14px 20px;
+  details {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    > a {
+      display: inline-block;
+      margin-top: 10px;
+    }
   }
-  > button {
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+}
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr));
+  list-style: none;
+  padding: 0;
+  margin: 14px 0 0;
+  gap: 14px 20px;
+  + button {
     margin-top: 12px;
   }
   li {
@@ -148,6 +160,15 @@
     display: flex;
     gap: 10px;
     align-items: center;
+    &.disabled {
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: var(--surface);
+    }
+    > button {
+      flex: none;
+      margin-left: auto;
+    }
     > span {
       flex: none;
     }

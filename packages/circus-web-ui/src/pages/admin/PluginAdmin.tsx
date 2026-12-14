@@ -9,6 +9,7 @@ import * as et from '#components/editorTypes.tsx';
 import type { PropertyEditorProperties } from '#components/PropertyEditor.tsx';
 import Button from '#components/Button.tsx';
 import DataGrid from '#components/DataGrid.tsx';
+import Panel, { PanelHeader } from '#components/Panel.tsx';
 import {
   useMutation,
   useQueryClient,
@@ -77,8 +78,8 @@ const AvailablePlugins = () => {
   ].filter(p => !known.has(p.pluginId));
   if (!candidates.length) return null;
   return (
-    <>
-      <h3>Available to register</h3>
+    <Panel collapsible>
+      <PanelHeader>Available to register ({candidates.length})</PanelHeader>
       <DataGrid
         value={candidates}
         itemPrimaryKey="pluginId"
@@ -105,8 +106,7 @@ const AvailablePlugins = () => {
           }
         ]}
       />
-      <h3>Registered</h3>
-    </>
+    </Panel>
   );
 };
 

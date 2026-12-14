@@ -64,7 +64,8 @@ const EditorPage = <Item extends object>(props: {
     icon,
     makeEmptyItem,
     editorProperties,
-    enableNewItem = true
+    enableNewItem = true,
+    children
   } = props;
 
   // The page is in the URL and loaded by the route
@@ -139,7 +140,6 @@ const EditorPage = <Item extends object>(props: {
 
   return (
     <AdminContainer title={title} icon={icon} className="admin-editor">
-      {props.children}
       <ResultsView
         items={data.items as Item[]}
         totalItems={data.totalItems}
@@ -182,6 +182,7 @@ const EditorPage = <Item extends object>(props: {
           errorMessage={errorMessage}
         />
       )}
+      {children}
     </AdminContainer>
   );
 };

@@ -11,6 +11,8 @@ import LabelColorsEditor from '#components/LabelColorsEditor.tsx';
 import { labeledSlider } from '#components/LabeledSlider.tsx';
 import React, { useState } from 'react';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useBlocker } from '@tanstack/react-router';
+import { discardPatientInfo } from '#utils/patientInfoCache.ts';
 import { useUserPreferences } from '#utils/useLoginUser.ts';
 import useShowMessage from '#utils/useShowMessage.ts';
 import type { UserPreferences } from '@utrad-ical/circus-api-schema';
@@ -189,12 +191,36 @@ const Preferences: React.FC<{}> = props => {
   const queryClient = useQueryClient();
   const { data: savedSettings } = useSuspenseQuery(preferencesQuery());
   const [settings, setSettings] = useState<UserPreferences>(savedSettings);
+  const [changingVisibility, setChangingVisibility] = useState<Promise<void>>();
+
+  // Let the next page load only after clearing the previous view's data.
+  useBlocker({
+    disabled: !changingVisibility,
+    enableBeforeUnload: false,
+    shouldBlockFn: () =>
+      changingVisibility?.then(
+        () => false,
+        () => true
+      ) ?? false
+  });
 
   const loadSettings = async () =>
     setSettings(await queryClient.fetchQuery(preferencesQuery()));
 
   const saveClick = async () => {
-    await updatePreferences(settings);
+    let save = updatePreferences(settings);
+    if (settings.personalInfoView !== savedSettings.personalInfoView) {
+      save = save.then(() => discardPatientInfo(queryClient));
+      setChangingVisibility(save);
+    }
+    try {
+      await save;
+    } catch {
+      // The API has shown the error.
+      return;
+    } finally {
+      setChangingVisibility(undefined);
+    }
     showMessage('Your preference was saved.', 'success', { short: true });
     await loadSettings();
   };
@@ -237,7 +263,11 @@ const Preferences: React.FC<{}> = props => {
         </PanelBody>
       </Panel>
       <p className={u.textCenter}>
-        <Button variant="primary" onClick={saveClick}>
+        <Button
+          variant="primary"
+          onClick={saveClick}
+          disabled={!!changingVisibility}
+        >
           Save
         </Button>
         <Button variant="link" onClick={loadSettings}>

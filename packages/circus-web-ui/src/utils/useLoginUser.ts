@@ -6,7 +6,6 @@ import type {
 import { useCallback } from 'react';
 import { queryClient } from '../queryClient.ts';
 import { api } from './api.ts';
-import { discardPatientInfo } from './patientInfoCache.ts';
 
 /**
  * The login user, `null` if not logged in.
@@ -52,7 +51,6 @@ export const useUserPreferences = (): [
 ] => {
   const preferences = useLoginUser()?.preferences;
   const updatePreferences = useCallback(async (updates: UserPreferences) => {
-    const before = getLoginUser()?.preferences.personalInfoView;
     setLoginUser(
       prev =>
         prev && { ...prev, preferences: { ...prev.preferences, ...updates } }
@@ -61,9 +59,6 @@ export const useUserPreferences = (): [
       method: 'patch',
       data: updates
     });
-    // The API now includes or omits the patient info accordingly
-    if ('personalInfoView' in updates && updates.personalInfoView !== before)
-      await discardPatientInfo(queryClient);
   }, []);
 
   return [preferences, updatePreferences];

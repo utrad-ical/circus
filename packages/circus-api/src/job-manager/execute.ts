@@ -66,6 +66,14 @@ export async function execute(
     return true;
   };
 
+  const recordContact = async () => {
+    if (
+      Date.now() - execution.lastContactAt.getTime() >=
+      Math.min(5000, graceMs / 2)
+    )
+      await checkpoint(execution.phase);
+  };
+
   const finish = async (
     status: 'finished' | 'failed' | 'cancelled',
     errorMessage: string | null,
@@ -163,11 +171,7 @@ export async function execute(
       signal,
       async event => {
         if (event) await files.append(event);
-        if (
-          Date.now() - execution.lastContactAt.getTime() >=
-          Math.min(5000, graceMs / 2)
-        )
-          await checkpoint(execution.phase);
+        await recordContact();
       }
     );
     return event;
@@ -185,7 +189,9 @@ export async function execute(
     if (execution.phase === 'retrieving') {
       if (!runner?.healthy || !client) throw new Unavailable();
       await files.note('Receiving CAD results');
-      await client.result(requestId, signal, files.extract);
+      await client.result(requestId, signal, body =>
+        files.extract(body, recordContact)
+      );
       if (!(await checkpoint('validating'))) return;
     }
     await files.note('Validating CAD results');

@@ -276,7 +276,19 @@ test('recovers an ambiguous POST and interrupted result transfer without another
     if (req.method === 'POST') return new Response(null, { status: 503 });
     if (req.method === 'GET' && req.url.includes('/result/') && !downloads++) {
       const bytes = await response.arrayBuffer();
-      return new Response(bytes.slice(0, -1024), {
+      const stream = new ReadableStream({
+        async start(controller) {
+          // The download lasts longer than the grace period, with data
+          // arriving throughout. Only the final two tar blocks are lost.
+          controller.enqueue(new Uint8Array(bytes, 0, 512));
+          await sleep(600);
+          controller.enqueue(new Uint8Array(bytes, 512, 512));
+          await sleep(600);
+          controller.enqueue(new Uint8Array(bytes.slice(1024, -1024)));
+          controller.close();
+        }
+      });
+      return new Response(stream, {
         headers: { 'Content-Type': 'application/x-tar' }
       });
     }
@@ -290,7 +302,7 @@ test('recovers an ambiguous POST and interrupted result transfer without another
     'ambiguous POST'
   );
   await m.stop();
-  const restarted = f.manager();
+  const restarted = f.manager({ unreachableTimeoutSeconds: 1 });
   await restarted.tick();
   await until(async () => {
     const ex = (await f.get('recover')).execution;

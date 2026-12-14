@@ -3,6 +3,7 @@ import { createReadStream, createWriteStream } from 'node:fs';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { createTarDecoder } from 'modern-tar';
+import { MongoError } from 'mongodb';
 import {
   jobLogEntry,
   resultsSchema,
@@ -38,7 +39,11 @@ async function resumeLog(file: string) {
   return { after, terminal };
 }
 
-async function extractArchive(body: ReadableStream<Uint8Array>, dir: string) {
+async function extractArchive(
+  body: ReadableStream<Uint8Array>,
+  dir: string,
+  onProgress?: () => Promise<void>
+) {
   // Strict decoding detects broken entries, but EOF between two entries
   // also needs to be distinguished from the two zero blocks at the end.
   let size = 0;
@@ -46,7 +51,8 @@ async function extractArchive(body: ReadableStream<Uint8Array>, dir: string) {
   let minimum = 1024;
   const measured = body.pipeThrough(
     new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, controller) {
+      async transform(chunk, controller) {
+        if (chunk.length) await onProgress?.();
         size += chunk.length;
         let index = chunk.length - 1;
         while (index >= 0 && chunk[index] === 0) index--;
@@ -84,6 +90,7 @@ async function extractArchive(body: ReadableStream<Uint8Array>, dir: string) {
         await pipeline(file, createWriteStream(dest, { flags: 'wx' }));
     }
   } catch (error) {
+    if (error instanceof MongoError) throw error;
     if (
       error instanceof TypeError ||
       (error instanceof Error && /archive is truncated/.test(error.message))
@@ -114,10 +121,13 @@ export async function jobFiles(base: string, jobId: string, id: string) {
     clear,
     note: (message: string) =>
       append({ type: 'manager', timestamp: new Date().toISOString(), message }),
-    async extract(body: ReadableStream<Uint8Array>) {
+    async extract(
+      body: ReadableStream<Uint8Array>,
+      onProgress?: () => Promise<void>
+    ) {
       await clear();
       await fs.mkdir(staging, { mode: 0o700 });
-      await extractArchive(body, staging);
+      await extractArchive(body, staging, onProgress);
       if (
         !(
           await fs.stat(path.join(staging, 'results.json')).catch(() => null)

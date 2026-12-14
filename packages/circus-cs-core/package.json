@@ -20,6 +20,7 @@
     "cs-core": "./cui.ts"
   },
   "dependencies": {
+    "@utrad-ical/circus-api-schema": "workspace:*",
     "@utrad-ical/circus-lib": "workspace:*",
     "@utrad-ical/circus-rs": "workspace:*",
     "argv": "0.0.2",

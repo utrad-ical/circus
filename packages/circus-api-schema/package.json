@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./formats": "./src/formats.ts",
     "./job-runner": "./src/jobRunner.ts",
+    "./job-manager": "./src/jobManager.ts",
     "./searchQuery": "./src/searchQuery/index.ts"
   },
   "scripts": {

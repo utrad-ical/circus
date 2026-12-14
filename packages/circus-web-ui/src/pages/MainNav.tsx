@@ -254,7 +254,7 @@ const MainNav: FC<{}> = props => {
               />
               <NavMenuHeader>CIRCUS CS</NavMenuHeader>
               <NavSubMenu
-                icon="material-list_alt"
+                icon="material-dns"
                 name="Job Runners"
                 link="/admin/job-runners"
               />

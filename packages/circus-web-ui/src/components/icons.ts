@@ -25,6 +25,7 @@ import materialContrast from '@material-symbols/svg-600/outlined/contrast.svg?ic
 import materialCrown from '@material-symbols/svg-600/outlined/crown.svg?icon';
 import materialDataObject from '@material-symbols/svg-600/outlined/data_object.svg?icon';
 import materialDelete from '@material-symbols/svg-600/outlined/delete.svg?icon';
+import materialDns from '@material-symbols/svg-600/outlined/dns.svg?icon';
 import materialDownload2 from '@material-symbols/svg-600/outlined/download_2.svg?icon';
 import materialEditSquare from '@material-symbols/svg-600/outlined/edit_square.svg?icon';
 import materialFileExport from '@material-symbols/svg-600/outlined/file_export.svg?icon';
@@ -176,6 +177,7 @@ const icons: { [name: string]: SvgIconData } = {
   'material-groups': materialGroups,
   'material-info': materialInfo,
   'material-keyboard_arrow_up': materialKeyboardArrowUp,
+  'material-dns': materialDns,
   'material-list_alt': materialListAlt,
   'material-lists': materialLists,
   'material-location_on': materialLocationOn,

@@ -19,20 +19,21 @@ import { api } from '#utils/api.ts';
 import { allPluginsQuery, jobRunnersQuery } from '../../queries.ts';
 import type { DataGridColumnDefinition } from '#components/DataGrid.tsx';
 
-const listColumns: DataGridColumnDefinition<Plugin>[] = [
-  {
-    key: 'pluginId',
-    caption: 'Plug-in ID',
-    renderer: ({ value: plugin }) => (
-      <span title={plugin.pluginId}>
-        {plugin.pluginId.substring(0, 12)}
-        {/* Prevents the row click from opening the editor */}
-        <span onClick={ev => ev.stopPropagation()}>
-          <CopyToClipboardButton size="xsmall" string={plugin.pluginId} />
-        </span>
+const pluginIdColumn = {
+  key: 'pluginId' as const,
+  caption: 'Plug-in ID',
+  renderer: ({ value: { pluginId } }: { value: { pluginId: string } }) => (
+    <span title={pluginId}>
+      {pluginId.slice(0, 12)}
+      <span onClick={event => event.stopPropagation()}>
+        <CopyToClipboardButton size="xsmall" string={pluginId} />
       </span>
-    )
-  },
+    </span>
+  )
+};
+
+const listColumns: DataGridColumnDefinition<Plugin>[] = [
+  pluginIdColumn,
   {
     key: 'pluginName',
     caption: 'Plug-in Name',
@@ -84,14 +85,9 @@ const AvailablePlugins = () => {
         value={candidates}
         itemPrimaryKey="pluginId"
         columns={[
+          pluginIdColumn,
           { key: 'pluginName', caption: 'Plug-in Name' },
           { key: 'version', caption: 'Version' },
-          {
-            caption: 'Image ID',
-            renderer: ({ value }) => (
-              <code title={value.pluginId}>{value.pluginId.slice(0, 12)}</code>
-            )
-          },
           {
             renderer: ({ value }) => (
               <Button

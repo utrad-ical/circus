@@ -423,7 +423,10 @@ const routeTree = rootRoute.addChildren([
       load(allGroupsQuery)
     ]),
     adminListPage('admin/project', ProjectAdmin, 'admin/projects'),
-    page('admin/job-runners', JobRunnersAdmin, [load(jobRunnersQuery)]),
+    page('admin/job-runners', JobRunnersAdmin, [
+      load(jobRunnersQuery),
+      load(allPluginsQuery)
+    ]),
     adminListPage('admin/plugins', PluginAdmin, 'admin/plugins', [
       load(jobRunnersQuery),
       load(allPluginsQuery)

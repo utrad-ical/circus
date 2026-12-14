@@ -110,7 +110,8 @@ describe('admin/plugins', () => {
     const manifest = {
       pluginName: 'NEW-PLUGIN',
       version: '1.0.0',
-      description: 'Test'
+      description: 'Test',
+      inputs: { maxSeries: 1, filters: 'modality:MR' }
     };
     const bytes = await packTar([
       {
@@ -129,6 +130,12 @@ describe('admin/plugins', () => {
         return manifest;
       }
     );
+    manifest.inputs.filters = 'patientId:*';
+    assert.equal(
+      (await client.post('api/admin/plugins', { pluginId })).status,
+      422
+    );
+    manifest.inputs.filters = 'modality:MR';
     const result = await client.post('api/admin/plugins', { pluginId });
     assert.equal(result.status, 201);
     assert.equal(
@@ -144,6 +151,22 @@ describe('admin/plugins', () => {
     const plugin = plugins.data.items.find((p: any) => p.pluginId === pluginId);
     assert.equal(plugin.pluginName, manifest.pluginName);
     assert.equal(plugin.type, 'CAD');
+    assert.deepEqual(plugin.inputs, manifest.inputs);
+    const url = 'api/admin/plugins/' + pluginId;
+    assert.equal(
+      (await client.patch(url, { inputs: { filters: 'patientId:*' } })).status,
+      400
+    );
+    const override = { minSeries: 2, filters: ['modality:CT', 'width:>=128'] };
+    assert.equal((await client.patch(url, { inputs: override })).status, 204);
+    assert.deepEqual(
+      (await client.get('api/admin/plugins')).data.items.find(
+        (p: any) => p.pluginId === pluginId
+      ).inputs,
+      override
+    );
+    assert.equal((await client.patch(url, { inputs: {} })).status, 204);
+
     assert.equal('runConfiguration' in plugin, false);
     assert.equal(
       (await client.get('api/plugin-displays/' + pluginId + '/remoteEntry.js'))
@@ -153,6 +176,53 @@ describe('admin/plugins', () => {
     assert.deepEqual(
       JSON.parse(await fs.readFile(path.join(cache, 'plugin.json'), 'utf8')),
       manifest
+    );
+  });
+
+  test('refreshes only the display files and keeps them after a failed refresh', async t => {
+    const pluginId =
+      'd135e1fbb368e35f940ae8e6deb171e90273958dc3938de5a8237b73bb42d9c2';
+    const cache = path.join(
+      import.meta.dirname,
+      '../../../../test/plugin-cache',
+      pluginId
+    );
+    t.after(() => fs.rm(cache, { recursive: true, force: true }));
+    const url = 'api/admin/plugins/' + pluginId + '/displays';
+    const file = 'api/plugin-displays/' + pluginId + '/remoteEntry.js';
+    const before = (await client.get('api/plugins/' + pluginId)).data;
+    assert.equal((await apiTest.clients.bob.post(url, {})).status, 403);
+    assert.equal((await client.post(url, {})).status, 404);
+    let entry = 'remoteEntry.js';
+    let content = 'first';
+    t.mock.method(
+      apiTest.jobManager,
+      'loadPlugin',
+      async (
+        id: string,
+        extract: (stream: ReadableStream<Uint8Array>) => Promise<void>
+      ) => {
+        assert.equal(id, pluginId);
+        const bytes = await packTar([
+          {
+            header: { name: entry, type: 'file', size: content.length },
+            body: content
+          }
+        ]);
+        await extract(new Response(bytes).body!);
+        return { pluginName: 'Original', version: '0.1.0' };
+      }
+    );
+    assert.equal((await client.post(url, {})).status, 204);
+    assert.equal((await client.get(file)).data, 'first');
+    content = 'second';
+    assert.equal((await client.post(url, {})).status, 204);
+    entry = 'other.js';
+    assert.equal((await client.post(url, {})).status, 422);
+    assert.equal((await client.get(file)).data, 'second');
+    assert.deepEqual(
+      (await client.get('api/plugins/' + pluginId)).data,
+      before
     );
   });
 

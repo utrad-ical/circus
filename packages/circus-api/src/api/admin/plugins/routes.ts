@@ -8,7 +8,8 @@ import {
   handlePatch,
   handlePost,
   handleSearch,
-  handleRunnerPatch
+  handleRunnerPatch,
+  handleRefreshDisplays
 } from './index.ts';
 import { pluginDoc, pluginPatch } from '@utrad-ical/circus-api-schema';
 
@@ -38,6 +39,14 @@ export const patchRunnerPlugin = defineRoute({
   request: runnerPluginPatch
 });
 
+export const refreshDisplays = defineRoute({
+  verb: 'post',
+  path: '/admin/plugins/:pluginId/displays',
+  description:
+    'Fetches custom displays from a matching runner without changing the plug-in definition.',
+  requiredGlobalPrivilege: 'manageServer'
+});
+
 export const postPlugin = defineRoute({
   verb: 'post',
   path: '/admin/plugins',
@@ -53,6 +62,7 @@ export default defineRouteGroup({
     route(searchPlugins, handleSearch),
     route(patchPlugin, handlePatch),
     route(patchRunnerPlugin, handleRunnerPatch),
+    route(refreshDisplays, handleRefreshDisplays),
     route(postPlugin, handlePost)
   ]
 });

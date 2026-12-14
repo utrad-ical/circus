@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { plugin } from './plugin.ts';
+import { pluginInputs } from './pluginInputs.ts';
 
 // Wire contract between CIRCUS API and the job runner.
 export const requestId = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
@@ -16,16 +17,7 @@ export const runnerHealth = z.strictObject({
   running: z.int().nonnegative()
 });
 
-export const pluginInputs = z
-  .strictObject({
-    minSeries: z.int().positive().optional(),
-    maxSeries: z.int().positive().optional(),
-    filters: z.union([z.string(), z.array(z.string())]).optional()
-  })
-  .refine(
-    v => v.maxSeries === undefined || (v.minSeries ?? 1) <= v.maxSeries,
-    'Invalid series count range'
-  );
+export { pluginInputs } from './pluginInputs.ts';
 
 // Older images can omit type. Preserve extra manifest fields for the API.
 export const runnerPlugin = z.strictObject({

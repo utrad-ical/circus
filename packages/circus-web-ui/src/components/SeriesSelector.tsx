@@ -10,11 +10,15 @@ import DataGrid from '#components/DataGrid.tsx';
 import SearchResultsView from '#components/SearchResultsView.tsx';
 import { produce } from 'immer';
 import * as mr from 'multi-integer-range';
-import React, { useEffect, useMemo, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import React, { type FC, useMemo, useState } from 'react';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { useLocalList } from '#utils/searchList.ts';
 import { seriesQuery } from '../queries.ts';
-import type { CaseCreate, Series } from '@utrad-ical/circus-api-schema';
+import {
+  matchesInput,
+  type CaseCreate,
+  type Series
+} from '@utrad-ical/circus-api-schema';
 import { UidDisplay } from '../pages/search/SearchResultRenderer.tsx';
 import PartialVolumeDescriptorEditor from './PartialVolumeDescriptorEditor.tsx';
 import styles from './SeriesSelector.module.css';
@@ -43,9 +47,10 @@ const PartialVolumeRenderer: React.FC<{
 
 const RelevantSeries: React.FC<{
   filter: object;
+  inputFilter?: string;
   onSeriesRegister: (seriesUid: string, studyUid: string) => void;
 }> = props => {
-  const { filter, onSeriesRegister } = props;
+  const { filter, inputFilter, onSeriesRegister } = props;
   const queryClient = useQueryClient();
   const list = useLocalList<Series>({
     listName: 'relevantSeries',
@@ -89,9 +94,19 @@ const RelevantSeries: React.FC<{
           )
         }
       ];
+      if (inputFilter)
+        columns.splice(-1, 0, {
+          caption: 'Auto range',
+          renderer: ({ value }) =>
+            matchesInput(inputFilter, value, 'auto') ? (
+              <>Matches</>
+            ) : (
+              <>Does not match</>
+            )
+        });
       return <DataGrid value={value} columns={columns} />;
     },
-    [onSeriesRegister, queryClient]
+    [onSeriesRegister, inputFilter, queryClient]
   );
 
   return (
@@ -105,7 +120,18 @@ const RelevantSeries: React.FC<{
 
 export type SeriesEntry = CaseCreate['series'][number];
 
-const SeriesSelector: React.FC<{
+const useSeriesData = (entries: SeriesEntry[]) => {
+  const ids = [...new Set(entries.map(entry => entry.seriesUid))];
+  const queries = useQueries({
+    queries: ids.map(uid => ({ ...seriesQuery(uid), refetchOnMount: false }))
+  });
+  return Object.fromEntries(ids.map((uid, i) => [uid, queries[i].data]));
+};
+
+interface SelectorProps {
+  firstIndex?: number;
+  maxSeries?: number;
+  nextFilter?: string;
   value: SeriesEntry[];
   onChange: (value: SeriesEntry[]) => void;
   onRemoving?: (index: number) => Promise<boolean>;
@@ -113,8 +139,16 @@ const SeriesSelector: React.FC<{
   alwaysShowRelevantSeries?: boolean;
   /** Shows the panel closed, to be opened only when needed */
   collapsible?: boolean;
-}> = props => {
+}
+
+export const SeriesSelectorWithData: FC<
+  SelectorProps & { seriesData: ReturnType<typeof useSeriesData> }
+> = props => {
   const {
+    seriesData,
+    firstIndex = 0,
+    maxSeries,
+    nextFilter,
     value,
     onChange,
     onRemoving,
@@ -128,42 +162,11 @@ const SeriesSelector: React.FC<{
   const [showRelevantSeries, setShowRelevantSeries] = useState(
     !!alwaysShowRelevantSeries
   );
-  const queryClient = useQueryClient();
-
-  const [seriesData, setSeriesData] = useState<{
-    [seriesUid: string]: Series | null; // null means "now loading"
-  }>({});
-
   const primarySeries = value.length
     ? seriesData[value[0].seriesUid]
     : undefined;
-
-  useEffect(() => {
-    const loadSeriesData = async (seriesUid: string) => {
-      if (seriesUid in seriesData) return;
-      const data = queryClient.getQueryData(seriesQuery(seriesUid).queryKey);
-      if (data) {
-        setSeriesData(
-          produce(seriesData, seriesData => {
-            seriesData[seriesUid] = data;
-          })
-        );
-      } else {
-        setSeriesData(
-          produce(seriesData, seriesData => {
-            seriesData[seriesUid] = null; // "now loading"
-          })
-        );
-        const data = await queryClient.fetchQuery(seriesQuery(seriesUid));
-        setSeriesData(
-          produce(seriesData, seriesData => {
-            seriesData[seriesUid] = data;
-          })
-        );
-      }
-    };
-    value.forEach(value => loadSeriesData(value.seriesUid));
-  }, [queryClient, seriesData, value]);
+  const atLimit = maxSeries !== undefined && value.length >= maxSeries;
+  const showAdditional = showRelevantSeries && !atLimit;
 
   const relevantFilter = useMemo(
     () =>
@@ -180,7 +183,7 @@ const SeriesSelector: React.FC<{
   const handlePvdButtonClick = async (index: number) => {
     if (onPvdEditing && !(await onPvdEditing(index))) return;
     const seriesUid = value[index].seriesUid;
-    const images = mr.initialize(seriesData[seriesUid]?.images);
+    const images = mr.initialize(seriesData[seriesUid]!.images);
     const result = (await modal(
       (props: any) => (
         <PartialVolumeDescriptorEditor
@@ -236,7 +239,7 @@ const SeriesSelector: React.FC<{
     {
       key: 'volumeId',
       caption: '#',
-      renderer: ({ index }) => <>{index}</>
+      renderer: ({ index }) => <>{index + firstIndex}</>
     },
     {
       key: 'modality',
@@ -314,17 +317,16 @@ const SeriesSelector: React.FC<{
           {!alwaysShowRelevantSeries && (
             <Button
               icon={
-                showRelevantSeries
-                  ? 'material-keyboard_arrow_up'
-                  : 'material-add'
+                showAdditional ? 'material-keyboard_arrow_up' : 'material-add'
               }
               size="small"
+              disabled={atLimit}
               onClick={handleAddSeriesClick}
             >
-              {showRelevantSeries ? 'Close' : 'Add Series'}
+              {showAdditional ? 'Close' : 'Add Series'}
             </Button>
           )}
-          {showRelevantSeries && (
+          {showAdditional && (
             <>
               <span>Showing series from</span>
               <Select
@@ -340,11 +342,12 @@ const SeriesSelector: React.FC<{
             </>
           )}
         </div>
-        {showRelevantSeries &&
+        {showAdditional &&
           primarySeries &&
           (seriesSearchTarget === 'studyUid' || primarySeries.patientInfo ? (
             <RelevantSeries
               filter={relevantFilter}
+              inputFilter={nextFilter}
               onSeriesRegister={handleSeriesRegister}
             />
           ) : (
@@ -357,4 +360,9 @@ const SeriesSelector: React.FC<{
   );
 };
 
-export default SeriesSelector;
+export { useSeriesData };
+
+export default function SeriesSelector(props: SelectorProps) {
+  const seriesData = useSeriesData(props.value);
+  return <SeriesSelectorWithData {...props} seriesData={seriesData} />;
+}

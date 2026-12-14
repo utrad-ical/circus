@@ -1,6 +1,10 @@
-import type {
-  PluginJobCreate,
-  PluginJobCreated
+import {
+  imageCounts,
+  inputFilterAt,
+  matchesInput,
+  seriesCountError,
+  type PluginJobCreate,
+  type PluginJobCreated
 } from '@utrad-ical/circus-api-schema';
 import { PriorityPicker } from './JobControls.tsx';
 import u from '#components/utilities.module.css';
@@ -13,16 +17,22 @@ import Select from '#components/Select.tsx';
 import CsVolumeDownloadModal from '#components/CsVolumeDownloadModal.tsx';
 import Dialog from '#components/Dialog.tsx';
 import PluginDisplay from '#components/PluginDisplay.tsx';
-import type { SeriesEntry } from '#components/SeriesSelector.tsx';
-import SeriesSelector from '#components/SeriesSelector.tsx';
+import {
+  type SeriesEntry,
+  SeriesSelectorWithData,
+  useSeriesData
+} from '#components/SeriesSelector.tsx';
+import { useQuery } from '@tanstack/react-query';
+import { pluginQuery } from '../queries.ts';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from '@tanstack/react-router';
 import { api } from '#utils/api.ts';
 import useLocalPreference from '#utils/useLocalPreference.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
 import useShowMessage from '#utils/useShowMessage.ts';
+import styles from './CreateNewJob.module.css';
 
-const CreateNewJob: React.FC<{}> = props => {
+const CreateNewJob = () => {
   const [priority, setPriority] = useState(0);
   const [selectedPlugin, setSelectedPlugin] = useState<string | null>(null);
   const [defaultPlugin, setDefaultPlugin] = useLocalPreference(
@@ -45,6 +55,42 @@ const CreateNewJob: React.FC<{}> = props => {
     { seriesUid, partialVolumeDescriptor: 'auto' }
   ]);
 
+  const seriesData = useSeriesData(selectedSeries);
+  const pluginInfo = useQuery({
+    ...pluginQuery(selectedPlugin ?? ''),
+    enabled: !!selectedPlugin,
+    staleTime: 0
+  });
+  const inputs = pluginInfo.data?.inputs;
+  const countError = seriesCountError(inputs, selectedSeries.length);
+  const checks = selectedSeries.map((entry, index) => {
+    const series = seriesData[entry.seriesUid];
+    const filter = inputFilterAt(inputs, index);
+    const selection = entry.partialVolumeDescriptor;
+    return {
+      filter,
+      counts: series && imageCounts(series.images, selection),
+      matches: !!series && (!filter || matchesInput(filter, series, selection))
+    };
+  });
+  const nextFilter = inputFilterAt(inputs, selectedSeries.length);
+  const showNextFilter =
+    nextFilter &&
+    Array.isArray(inputs?.filters) &&
+    selectedSeries.length < (inputs.maxSeries ?? Infinity);
+  const showRequirements =
+    inputs &&
+    (inputs.minSeries ||
+      inputs.maxSeries ||
+      showNextFilter ||
+      checks.some(c => c.filter));
+  const canCreate =
+    selectedPlugin &&
+    pluginInfo.isSuccess &&
+    !pluginInfo.isFetching &&
+    !countError &&
+    checks.every(c => c.matches);
+
   // Pre-select previously-used plug-in
   useEffect(() => {
     if (
@@ -58,7 +104,7 @@ const CreateNewJob: React.FC<{}> = props => {
   }, [defaultPlugin, accessiblePlugins, selectedPlugin]);
 
   const handleCreate = async () => {
-    if (!selectedPlugin) return;
+    if (!canCreate || !selectedPlugin) return;
     const pluginId = selectedPlugin;
     const callApi = async (force = false) => {
       return await api<PluginJobCreated, PluginJobCreate>('plugin-jobs', {
@@ -117,8 +163,6 @@ const CreateNewJob: React.FC<{}> = props => {
     return <Alert variant="danger">There is no plug-in installed.</Alert>;
   }
 
-  const canCreate = selectedPlugin && selectedSeries.length > 0;
-
   const pluginOptions: { [pluginId: string]: any } = {};
   accessiblePlugins.forEach(plugin => {
     pluginOptions[plugin.pluginId] = {
@@ -134,7 +178,14 @@ const CreateNewJob: React.FC<{}> = props => {
         <Icon icon="circus-b-calc" />
         New Job
       </h1>
-      <SeriesSelector value={selectedSeries} onChange={setSelectedSeries} />
+      <SeriesSelectorWithData
+        value={selectedSeries}
+        onChange={setSelectedSeries}
+        firstIndex={1}
+        seriesData={seriesData}
+        maxSeries={inputs?.maxSeries}
+        nextFilter={nextFilter}
+      />
       <div>
         Plug-in:&ensp;
         <Select
@@ -145,11 +196,64 @@ const CreateNewJob: React.FC<{}> = props => {
         &emsp; Priority:&ensp;
         <PriorityPicker value={priority} onChange={setPriority} />
       </div>
+      {pluginInfo.isError && (
+        <Alert variant="danger">Could not load the plug-in requirements.</Alert>
+      )}
+      {showRequirements && (
+        <Alert
+          className={styles.requirements}
+          variant={
+            countError || checks.some(c => c.counts && !c.matches)
+              ? 'warning'
+              : 'info'
+          }
+        >
+          <strong>Input requirements</strong>
+          {countError ? (
+            <div>{countError}</div>
+          ) : (
+            <>
+              {inputs.minSeries !== undefined && (
+                <div>Minimum series: {inputs.minSeries}</div>
+              )}
+              {inputs.maxSeries !== undefined && (
+                <div>Maximum series: {inputs.maxSeries}</div>
+              )}
+            </>
+          )}
+          {checks.map(
+            ({ filter, counts, matches }, i) =>
+              filter && (
+                <div key={i}>
+                  Series {i + 1} ·{' '}
+                  {counts
+                    ? matches
+                      ? 'Matches'
+                      : 'Does not match'
+                    : 'Checking…'}{' '}
+                  <code>{filter}</code>
+                  {counts && (
+                    <>
+                      {' '}
+                      ({counts.inputImageCount} of {counts.imageCount} images
+                      selected)
+                    </>
+                  )}
+                </div>
+              )
+          )}
+          {showNextFilter && (
+            <div>
+              Next series · <code>{nextFilter}</code>
+            </div>
+          )}
+        </Alert>
+      )}
       <div className={u.textRight}>
         {user.globalPrivileges.includes('downloadVolume') && (
           <>
             <Button
-              disabled={!canCreate}
+              disabled={!selectedPlugin || !selectedSeries.length}
               icon="material-arrow_circle_down"
               onClick={handleVolumeDownload}
             >

@@ -299,6 +299,45 @@ describe('plugin-job registration', () => {
     assert.equal(res.status, 400);
   });
 
+  test('checks counts and ordered filters at registration, even for a forced job', async t => {
+    const pluginId =
+      'd135e1fbb368e35f940ae8e6deb171e90273958dc3938de5a8237b73bb42d9c2';
+    const definitions = apiTest.database.db.collection('pluginDefinitions');
+    t.after(async () => {
+      await definitions.updateOne({ pluginId }, { $unset: { inputs: '' } });
+    });
+    const setInputs = (inputs: object) =>
+      definitions.updateOne({ pluginId }, { $set: { inputs } });
+    const ct = {
+      seriesUid: '111.222.333.444.555',
+      partialVolumeDescriptor: { start: 1, end: 9, delta: 2 }
+    };
+    const mr = { ...ct, seriesUid: '111.222.333.444.666' };
+    const register = (...series: (typeof ct)[]) =>
+      dave.post('api/plugin-jobs', { pluginId, series, force: true });
+    await setInputs({
+      minSeries: 2,
+      maxSeries: 2,
+      filters: ['modality:MR', 'modality:CT inputImageCount:5']
+    });
+    assert.equal((await register(mr)).status, 422);
+    assert.equal((await register(mr, ct, ct)).status, 422);
+    assert.equal((await register(ct, mr)).status, 422);
+    assert.equal((await register(mr, mr)).status, 422);
+    const result = await register(mr, ct);
+    assert.equal(result.status, 201);
+    await setInputs({ filters: 'modality:MR' });
+    assert.equal((await register(mr, ct)).status, 422);
+    assert.equal(
+      (
+        await apiTest.database.db
+          .collection('pluginJobs')
+          .findOne({ jobId: result.data.jobId })
+      )?.status,
+      'in_queue'
+    );
+  });
+
   test('rejects a job when no runner provides its image', async t => {
     t.mock.method(apiTest.jobManager, 'canRegister', () => false);
     const res = await dave.post('api/plugin-jobs', {

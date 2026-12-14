@@ -338,6 +338,9 @@ importers:
 
   packages/circus-api-schema:
     dependencies:
+      multi-integer-range:
+        specifier: ^6.1.0
+        version: 6.1.0
       semver:
         specifier: ^5.7.1
         version: 5.7.1

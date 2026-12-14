@@ -3,7 +3,7 @@ import type {
   Execution,
   ManagedJob
 } from '@utrad-ical/circus-api-schema/job-manager';
-import type { DicomVoxelDumper } from '@utrad-ical/circus-cs-core';
+import type { DicomVoxelDumper } from './createDicomVoxelDumper.ts';
 import type { Logger } from '@utrad-ical/circus-lib';
 import { jobFiles } from './jobFiles.ts';
 import { JobError, Unavailable } from './runnerClient.ts';

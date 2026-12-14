@@ -1,4 +1,3 @@
-import { defaultMongoUrl } from '@utrad-ical/circus-cs-core/default-config';
 import { isContainerMode } from '@utrad-ical/circus-lib/config';
 import os from 'os';
 
@@ -12,7 +11,22 @@ export interface Configuration {
 export const dicomUtilityRunnerDockerImage =
   'circuscad/dicom_utility:2.0.0-beta3';
 
+const defaultMongoUrl = isContainerMode
+  ? 'mongodb://mongo/circus-api'
+  : 'mongodb://localhost:27017/circus-api';
+const token = process.env.CIRCUS_RUNNER_TOKEN;
 const defaults: Configuration = {
+  jobManager: {
+    options: {
+      runners: token
+        ? [{ id: 'local', endpoint: 'http://job-runner:8080', token }]
+        : []
+    }
+  },
+  dicomFileRepository: {
+    type: 'StaticDicomFileRepository',
+    options: { dataDir: '/var/circus/data/dicom', useHash: false }
+  },
   apiServer: {
     options: {
       host: 'localhost',

@@ -40,9 +40,6 @@ export default (program: Command) => {
         When the endpoint expects a binary (application/octet-stream), set the "-b (--bin)" option.
 
         Examples:
-          # Starts the plug-in job manager (requires admin privilege)
-          echo '{"status":"running"}' | circus-cli api put admin/plugin-job-manager/switch
-
           # Creates a new mylist
           echo '{"name":"favs", "resourceType":"series", "public":false}' > req.json
           circus-cli api post mylists < req.json

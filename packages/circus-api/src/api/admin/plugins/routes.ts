@@ -1,11 +1,8 @@
 import { defineRoute, defineRouteGroup, route } from '../../../defineRoute.ts';
+import { registerPlugin } from '@utrad-ical/circus-api-schema/job-manager';
 import { searchResultOf } from '../../../schemas/derive.ts';
 import { handlePatch, handlePost, handleSearch } from './index.ts';
-import {
-  pluginCreate,
-  pluginDoc,
-  pluginPatch
-} from '@utrad-ical/circus-api-schema';
+import { pluginDoc, pluginPatch } from '@utrad-ical/circus-api-schema';
 
 export const searchPlugins = defineRoute({
   verb: 'get',
@@ -29,7 +26,7 @@ export const postPlugin = defineRoute({
   path: '/admin/plugins',
   description: 'Creates a new plug-in.',
   requiredGlobalPrivilege: 'manageServer',
-  request: pluginCreate
+  request: registerPlugin
 });
 
 export default defineRouteGroup({

@@ -314,7 +314,9 @@ test('recovers an ambiguous POST and interrupted result transfer without another
     const ex = (await f.get('recover')).execution;
     return ex?.phase === 'retrieving' && ex.unreachableSince;
   }, 'truncated response');
-  await restarted.tick();
+  // The database can reflect the interruption before the worker has exited.
+  // Let the scheduler retry on the next tick if the worker is still active.
+  await restarted.start();
   await f.waitFor('recover', 'finished');
   assert.equal(downloads, 2);
   assert.equal(f.requests.filter(r => r === 'POST /run').length, 1);

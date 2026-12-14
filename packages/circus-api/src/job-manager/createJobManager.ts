@@ -117,7 +117,9 @@ export function createJobManager(options: unknown, deps: Dependencies) {
       );
       if (!images.length) return;
       const waiting = {
+        // Only jobs registered through the new queue have a priority.
         status: 'in_queue' as const,
+        priority: { $exists: true },
         pluginId: { $in: images }
       };
       const next = await jobs.findOne(waiting, {
@@ -177,6 +179,20 @@ export function createJobManager(options: unknown, deps: Dependencies) {
       await Promise.all([...active.values()].map(a => a.done));
     },
     runners: pool.snapshots,
+    async loadPlugin(
+      pluginId: string,
+      extract: (body: ReadableStream<Uint8Array>) => Promise<void>
+    ) {
+      for (const runner of pool.snapshots()) {
+        if (runner.status !== 'healthy') continue;
+        const candidate = runner.plugins.find(p => p.pluginId === pluginId);
+        if (!candidate) continue;
+        const client = pool.find(runner.id)!.client;
+        await client.displays(pluginId, shutdown.signal, extract);
+        return candidate.manifest;
+      }
+      return null;
+    },
     canRegister: (pluginId: string) =>
       pool.availability(pluginId) !== 'missing',
     waitingReason(pluginId: string) {

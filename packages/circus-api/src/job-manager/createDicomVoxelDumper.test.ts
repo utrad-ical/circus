@@ -8,7 +8,7 @@ import {
 import fs from 'node:fs';
 import { unpackTar } from 'modern-tar';
 import path from 'path';
-import type { SeriesEntry } from '../interface.ts';
+import type { SeriesEntry } from './createDicomVoxelDumper.ts';
 import createDicomVoxelDumper, {
   stringifyUN
 } from './createDicomVoxelDumper.ts';

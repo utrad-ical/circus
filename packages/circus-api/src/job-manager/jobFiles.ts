@@ -39,10 +39,11 @@ async function resumeLog(file: string) {
   return { after, terminal };
 }
 
-async function extractArchive(
+export async function extractArchive(
   body: ReadableStream<Uint8Array>,
   dir: string,
-  onProgress?: () => Promise<void>
+  onProgress?: () => Promise<void>,
+  displays = false
 ) {
   // Strict decoding detects broken entries, but EOF between two entries
   // also needs to be distinguished from the two zero blocks at the end.
@@ -67,7 +68,9 @@ async function extractArchive(
     )) {
       const directory = header.type === 'directory';
       const name = directory ? header.name.replace(/\/$/, '') : header.name;
-      const parts = name.split('/');
+      // Docker's /displays/. archive can include a leading ./ directory.
+      if (displays && directory && name === '.' && !header.size) continue;
+      const parts = (displays ? name.replace(/^\.\//, '') : name).split('/');
       if (
         (!directory && header.type !== 'file') ||
         (directory && header.size !== 0) ||

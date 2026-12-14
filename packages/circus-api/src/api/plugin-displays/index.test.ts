@@ -11,20 +11,13 @@ const pluginId =
   'd135e1fbb368e35f940ae8e6deb171e90273958dc3938de5a8237b73bb42d9c2';
 const mockPluginDir = path.join(cachePath, pluginId);
 
-// Replaces the Docker-based extractor
-const createDockerFileExtractor = () => ({
-  extractToPath: async () => {
-    const displayDir = path.join(mockPluginDir, 'displays');
-    await fs.mkdir(displayDir, { recursive: true });
-    await fs.writeFile(path.join(displayDir, 'remoteEntry.js'), 'Hello');
-  },
-  dispose: () => Promise.resolve()
-});
-
 let apiTest: ApiTest, ax: typeof apiTest.clients;
 before(async () => {
   await fs.rm(mockPluginDir, { recursive: true, force: true });
-  apiTest = await setUpAppForRoutesTest({ createDockerFileExtractor } as any);
+  const displays = path.join(mockPluginDir, 'displays');
+  await fs.mkdir(displays, { recursive: true });
+  await fs.writeFile(path.join(displays, 'remoteEntry.js'), 'Hello');
+  apiTest = await setUpAppForRoutesTest();
   ax = apiTest.clients;
 });
 after(async () => {

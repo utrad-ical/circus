@@ -1,15 +1,57 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { httpError } from '../../../middleware/errorHandler.ts';
+import { extractArchive } from '../../../job-manager/jobFiles.ts';
+import type { Models } from '../../../interface.ts';
 import { z } from 'zod';
 import performSearch, { extractFilter } from '../../performSearch.ts';
 import { mongoFilter } from '../../../schemas/mongoFilter.ts';
 import type { RouteMiddleware } from '../../../typings/middlewares.ts';
 import type * as routes from './routes.ts';
 
+// A single API process owns registration and edits. Check uniqueness and
+// write together, without holding up other edits during image downloads.
+let pendingWrite = Promise.resolve();
+function writePlugin(write: () => Promise<void>) {
+  const result = pendingWrite.then(write);
+  pendingWrite = result.catch(() => {});
+  return result;
+}
+
+async function checkName(
+  models: Models,
+  pluginId: string,
+  pluginName: string,
+  version: string
+) {
+  const existing = await models.plugin.findAll({
+    pluginName,
+    version,
+    pluginId: { $ne: pluginId }
+  });
+  if (existing.length)
+    throw httpError(
+      409,
+      'A plug-in with this name and version is already registered.'
+    );
+}
+
 export const handlePatch: RouteMiddleware<typeof routes.patchPlugin> = ({
   models
 }) => {
   return async ctx => {
     const pluginId = ctx.req.param().pluginId;
-    await models.plugin.modifyOne(pluginId, ctx.req.valid('json'));
+    const patch = ctx.req.valid('json');
+    await writePlugin(async () => {
+      const current = await models.plugin.findByIdOrFail(pluginId);
+      await checkName(
+        models,
+        pluginId,
+        patch.pluginName ?? current.pluginName,
+        patch.version ?? current.version
+      );
+      await models.plugin.modifyOne(pluginId, patch);
+    });
     return ctx.body(null, 204);
   };
 };
@@ -31,10 +73,64 @@ export const handleSearch: RouteMiddleware<typeof routes.searchPlugins> = ({
 };
 
 export const handlePost: RouteMiddleware<typeof routes.postPlugin> = ({
-  models
+  models,
+  jobManager,
+  pluginCachePath
 }) => {
   return async ctx => {
-    await models.plugin.insert(ctx.req.valid('json'));
-    return ctx.body(null, 201);
+    const { pluginId } = ctx.req.valid('json');
+    if (await models.plugin.findById(pluginId))
+      throw httpError(409, 'This image is already registered.');
+    await fs.mkdir(pluginCachePath, { recursive: true });
+    const tmp = await fs.mkdtemp(path.join(pluginCachePath, '.register-'));
+    try {
+      const displays = path.join(tmp, 'displays');
+      const manifest = await jobManager.loadPlugin(pluginId, async body => {
+        await fs.mkdir(displays);
+        await extractArchive(body, displays, undefined, true);
+      });
+      if (!manifest)
+        throw httpError(404, 'No available runner provides this image.');
+      const {
+        pluginName,
+        version,
+        description = '',
+        icon,
+        displayStrategy = []
+      } = manifest;
+
+      const dir = path.join(pluginCachePath, pluginId);
+      await fs.writeFile(
+        path.join(tmp, 'plugin.json'),
+        JSON.stringify(manifest)
+      );
+      await writePlugin(async () => {
+        if (await models.plugin.findById(pluginId))
+          throw httpError(409, 'This image is already registered.');
+        await checkName(models, pluginId, pluginName, version);
+        await fs.rename(tmp, dir);
+        try {
+          await models.plugin.insert({
+            type: 'CAD',
+            pluginId,
+            pluginName,
+            version,
+            description,
+            icon: icon ?? {
+              glyph: 'calc',
+              color: '#ffffff',
+              backgroundColor: '#008800'
+            },
+            displayStrategy
+          });
+        } catch (error) {
+          await fs.rm(dir, { recursive: true, force: true });
+          throw error;
+        }
+      });
+      return ctx.body(null, 201);
+    } finally {
+      await fs.rm(tmp, { recursive: true, force: true });
+    }
   };
 };

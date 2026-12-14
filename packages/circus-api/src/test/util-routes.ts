@@ -2,13 +2,11 @@ import type { Deps } from '../typings/middlewares.ts';
 import { after } from 'node:test';
 import type { TestHttpClient } from './util-http.ts';
 import { createTestHttpClient } from './util-http.ts';
-import fs from 'node:fs';
-import yaml from 'js-yaml';
+import { createJobManager } from '../job-manager/createJobManager.ts';
 import path from 'path';
 import createApp from '../createApp.ts';
 import { setUpTestServer } from './util-server.ts';
 import { connectMongo, setUpMongoFixture } from './util-mongo.ts';
-import type * as cscore from '@utrad-ical/circus-cs-core';
 import createTestLogger from './util-logger.ts';
 import createValidator from '../createValidator.ts';
 import createModels from '../db/createModels.ts';
@@ -24,7 +22,7 @@ import createDicomUtilityRunner from '../utils/createDicomUtilityRunner.ts';
 import createProgressManager, {
   type ProgressManager
 } from '../createProgressManager.ts';
-import type { DicomVoxelDumper } from '@utrad-ical/circus-cs-core';
+import type { DicomVoxelDumper } from '../job-manager/createDicomVoxelDumper.ts';
 import { packTar } from 'modern-tar';
 import { EventEmitter } from 'events';
 import createVerifyUser from '../middleware/auth/createVerifyUser.ts';
@@ -82,7 +80,7 @@ export interface ApiTest {
      */
     frank: TestHttpClient;
   };
-  csCore: cscore.CsCore;
+  jobManager: Deps['jobManager'];
   dicomFileRepository: DicomFileRepository;
   /**
    * Shuts down the test HTTP server and the DB connection.
@@ -98,13 +96,12 @@ export interface ApiTest {
 }
 
 export const setUpAppForRoutesTest = async (
-  overrides: Pick<Deps, 'createDockerFileExtractor'> &
-    Partial<
-      Pick<
-        Parameters<typeof createApp>[1],
-        'rsWebsocketVolumeConnectionHandlerCreator'
-      >
-    > = {}
+  overrides: Partial<
+    Pick<
+      Parameters<typeof createApp>[1],
+      'rsWebsocketVolumeConnectionHandlerCreator'
+    >
+  > = {}
 ) => {
   const database = await connectMongo();
   const db = database.db;
@@ -132,7 +129,6 @@ export const setUpAppForRoutesTest = async (
     { maxCommitTimeMS: 10000 },
     { database: database, validator }
   );
-  const csCore = createMockCsCore();
   const logger = await createTestLogger();
   const dicomTagReader = await createDicomTagReader({});
   const dicomUtilityRunner = await createDicomUtilityRunner({});
@@ -192,6 +188,20 @@ export const setUpAppForRoutesTest = async (
     }
   };
 
+  const jobManager = createJobManager(
+    { runners: [] },
+    {
+      db,
+      logger,
+      dicomVoxelDumper,
+      pluginResultsPath: path.join(
+        import.meta.dirname,
+        '../../test/plugin-results'
+      )
+    }
+  );
+  // Route tests use fixture images and don't start a scheduler.
+  jobManager.canRegister = () => true;
   const authProvider = await createDefaultAuthProvider({}, { models });
 
   const blobStorage = await createMemoryStorage(undefined);
@@ -223,7 +233,7 @@ export const setUpAppForRoutesTest = async (
       dicomFileRepository,
       dicomTagReader,
       dicomImporter,
-      core: csCore,
+      jobManager,
       mhdPacker: await createMhdPacker(undefined, {
         models,
         dicomFileRepository,
@@ -283,60 +293,10 @@ export const setUpAppForRoutesTest = async (
   return {
     database,
     clients,
-    csCore,
+    jobManager,
     tearDown,
     url: testServer.url,
     dicomFileRepository,
     progressManager
   } as ApiTest;
-};
-
-const createMockCsCore = () => {
-  let status: 'running' | 'stopped' = 'stopped';
-  const pluginDefinitions = yaml.load(
-    fs.readFileSync(
-      path.join(
-        import.meta.dirname,
-        '../../test/fixture/pluginDefinitions.yaml'
-      ),
-      'utf8'
-    )
-  ) as cscore.PluginDefinition[];
-
-  const queue = [
-    {
-      state: 'finished',
-      jobId: '01dxgwv3k0medrvhdag4mpw9wa'
-    }
-  ] as any as cscore.QueueItem<cscore.PluginJobRequest>[];
-
-  const csCore = {
-    daemon: {
-      start: async () => ((status = 'running'), undefined),
-      stop: async () => ((status = 'stopped'), undefined),
-      status: async () => status,
-      pm2list: async () => {},
-      pm2killall: async () => {}
-    },
-    plugin: {
-      list: async () => pluginDefinitions,
-      get: async (pluginId: string) => {
-        const plugin = pluginDefinitions.find(p => p.pluginId === pluginId);
-        if (!plugin) throw new Error('No such plugin');
-        return plugin;
-      }
-    },
-    job: {
-      list: async (state = 'all') =>
-        (state === 'all'
-          ? queue
-          : queue.filter(job => job.state === state)
-        ).map(item => Object.assign({}, item)),
-      register: async (jobId: string, payload: any, priority = 0) =>
-        Promise.resolve(),
-      removeFromQueue: async (jobId: string) => true
-    }
-  } as cscore.CsCore;
-
-  return csCore;
 };

@@ -1,5 +1,4 @@
 import { httpError } from '../../middleware/errorHandler.ts';
-import type { QueueState } from '@utrad-ical/circus-cs-core';
 import status from 'http-status';
 import type {
   CircusContext,
@@ -30,7 +29,7 @@ const states = ['wait', 'processing', 'all'];
  * With `userEmail`, only the jobs of that user are included.
  */
 export const listQueuedJobs = async (
-  { cs, models }: Pick<Deps, 'cs' | 'models'>,
+  { models }: Pick<Deps, 'models'>,
   ctx: CircusContext,
   userEmail?: string
 ) => {
@@ -41,25 +40,24 @@ export const listQueuedJobs = async (
   if (state !== undefined && !states.includes(state))
     throw httpError(status.BAD_REQUEST, `Invalid state: ${state}`);
 
-  const queueItems = await cs.job.list(state as QueueState | 'all');
-  const ids = queueItems.map(i => i.jobId);
-  // A queue item does not have the user, so all the items are read
-  // to find the jobs of the user
-  const docs = await models.pluginJob.findAll({
-    jobId: {
-      $in: userEmail ? ids : ids.slice(limit * (page - 1), limit * page)
-    },
+  const filter = {
+    status:
+      state === 'processing'
+        ? 'processing'
+        : state === 'wait'
+          ? 'in_queue'
+          : { $in: ['in_queue', 'processing'] },
+    priority: { $exists: true },
     ...(userEmail ? { userEmail } : {})
+  };
+  const cursor = models.pluginJob.findAsCursor(filter, {
+    sort: { priority: -1, createdAt: 1, _id: 1 },
+    skip: limit * (page - 1),
+    limit
   });
-  const byId = new Map(docs.map(job => [job.jobId, job]));
-  const jobs = ids.flatMap(id => byId.get(id) ?? []);
-  return userEmail
-    ? {
-        items: jobs.slice(limit * (page - 1), limit * page),
-        page,
-        totalItems: jobs.length
-      }
-    : { items: jobs, page, totalItems: ids.length };
+  const items = [];
+  while (await cursor.hasNext()) items.push(await cursor.next());
+  return { items, page, totalItems: await cursor.count() };
 };
 
 export const handleGet: RouteMiddleware<typeof routes.getQueue> = deps => {

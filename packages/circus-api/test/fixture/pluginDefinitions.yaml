@@ -7,7 +7,6 @@
     color: '#ffffff'
     backgroundColor: '#666666'
   type: CAD
-  runConfiguration: {}
   displayStrategy: []
 - pluginId: 74c50a99530ef149c16bc6f0cf71b987470282c54e436e9bec6da704f1fcac9c
   version: '1.0.0'
@@ -18,7 +17,6 @@
     color: '#ffffff'
     backgroundColor: '#666666'
   type: CAD
-  runConfiguration: {}
   displayStrategy: []
 - pluginId: e2cf1a5f82d62f7b3bd02db78e51008f4f11f8b31aedc96bfd50f3d7c80ba6e6
   version: '1.0.0'
@@ -29,5 +27,4 @@
     color: '#ffffff'
     backgroundColor: '#666666'
   type: CAD
-  runConfiguration: {}
   displayStrategy: []

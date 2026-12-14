@@ -5,7 +5,7 @@ import {
   isValidPartialVolumeDescriptor,
   partialVolumeDescriptorToArray
 } from '@utrad-ical/circus-rs/server';
-import type { SeriesEntry } from '@utrad-ical/circus-cs-core';
+import type { SeriesEntry } from '../../job-manager/createDicomVoxelDumper.ts';
 import status from 'http-status';
 import loadMyList from '../../mylist/loadMyList.ts';
 import type {

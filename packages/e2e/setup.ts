@@ -94,7 +94,6 @@ const seed = async (mongo: MongoClient) => {
     version: '1.0.0',
     type: 'CAD',
     description: 'Mock plug-in for the end-to-end tests',
-    runConfiguration: {},
     icon: { glyph: 'brain', color: '#ffffff', backgroundColor: '#666666' },
     displayStrategy: [
       {
@@ -163,13 +162,7 @@ const seed = async (mongo: MongoClient) => {
 
 export default async () => {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'circus-e2e-'));
-  for (const dir of [
-    'labels',
-    'dicom',
-    'plugin-results',
-    'plugin-cache',
-    'cs-tmp'
-  ]) {
+  for (const dir of ['labels', 'dicom', 'plugin-results', 'plugin-cache']) {
     await fs.mkdir(path.join(dataDir, dir));
   }
   const env = {

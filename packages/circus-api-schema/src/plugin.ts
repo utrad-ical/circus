@@ -14,17 +14,6 @@ export const plugin = z
       .max(128)
       .optional()
       .describe('Short text that describes what this plug-in does.'),
-    runConfiguration: z
-      .strictObject({
-        timeout: z
-          .int()
-          .min(0)
-          .optional()
-          .describe('Execution timeout in seconds (0 means no timeout).'),
-        gpus: z.string().optional().describe('Passed to Docker container.')
-      })
-      .optional()
-      .describe('Installation-specific configurations.'),
     icon: icon.optional(),
     displayStrategy: displayStrategy.optional()
   })

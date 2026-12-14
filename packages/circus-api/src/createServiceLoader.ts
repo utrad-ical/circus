@@ -1,5 +1,7 @@
-import type { CsCoreServices } from '@utrad-ical/circus-cs-core';
-import { configureCsCoreServiceLoader } from '@utrad-ical/circus-cs-core';
+import { createJobManager } from './job-manager/createJobManager.ts';
+import createDicomVoxelDumper, {
+  type DicomVoxelDumper
+} from './job-manager/createDicomVoxelDumper.ts';
 import type { RsServices } from '@utrad-ical/circus-rs/server';
 import { configureRsServiceLoader } from '@utrad-ical/circus-rs/server';
 import { createLoggerFactory, ServiceLoader } from '@utrad-ical/circus-lib';
@@ -22,24 +24,26 @@ import type { ProgressManager } from './createProgressManager.ts';
 import type { VerifyUser } from './middleware/auth/createVerifyUser.ts';
 import type { SeriesOrientationResolver } from './utils/createSeriesOrientationResolver.ts';
 
-export type Services = CsCoreServices &
-  RsServices & {
-    apiServer: Server;
-    database: Database;
-    validator: Validator;
-    models: Models;
-    dicomImporter: DicomImporter;
-    blobStorage: Storage;
-    dicomTagReader: DicomTagReader;
-    dicomUtilityRunner: DicomUtilityRunner;
-    progressManager: ProgressManager;
-    mhdPacker: MhdPacker;
-    verifyUser: VerifyUser;
-    authProvider: AuthProvider;
-    defaultAuthProvider: AuthProvider;
-    transactionManager: TransactionManager;
-    seriesOrientationResolver: SeriesOrientationResolver;
-  };
+export type Services = RsServices & {
+  theCommand: unknown;
+  jobManager: ReturnType<typeof createJobManager>;
+  dicomVoxelDumper: DicomVoxelDumper;
+  apiServer: Server;
+  database: Database;
+  validator: Validator;
+  models: Models;
+  dicomImporter: DicomImporter;
+  blobStorage: Storage;
+  dicomTagReader: DicomTagReader;
+  dicomUtilityRunner: DicomUtilityRunner;
+  progressManager: ProgressManager;
+  mhdPacker: MhdPacker;
+  verifyUser: VerifyUser;
+  authProvider: AuthProvider;
+  defaultAuthProvider: AuthProvider;
+  transactionManager: TransactionManager;
+  seriesOrientationResolver: SeriesOrientationResolver;
+};
 
 export type ApiServiceLoader = ServiceLoader<Services>;
 
@@ -49,10 +53,16 @@ const createServiceLoader = async (config: any) => {
     // Preserve the fallback provider option in existing configurations.
     verifyUser: config.auth ?? config.oauthServer ?? {}
   });
-  // Register modules related to CS Core
-  configureCsCoreServiceLoader(loader as any);
   configureRsServiceLoader(loader);
-  // Register our modules
+  loader.register('dicomVoxelDumper', createDicomVoxelDumper);
+  loader.registerFactory('jobManager', async () =>
+    createJobManager(config.jobManager.options, {
+      db: (await loader.get('database')).db,
+      dicomVoxelDumper: await loader.get('dicomVoxelDumper'),
+      logger: await loader.get('logger'),
+      pluginResultsPath: config.apiServer.options.pluginResultsPath
+    })
+  );
   loader.registerModule(
     'apiServer',
     path.join(import.meta.dirname, 'createApp')
@@ -86,7 +96,6 @@ const createServiceLoader = async (config: any) => {
     'dicomImporter',
     path.join(import.meta.dirname, 'createDicomImporter')
   );
-  loader.registerModule('rs', path.join(import.meta.dirname, 'createCircusRs'));
   loader.registerModule(
     'dicomTagReader',
     path.join(import.meta.dirname, 'utils/createDicomTagReader')

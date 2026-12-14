@@ -9,16 +9,29 @@ import {
   pixelFormatInfo
 } from '@utrad-ical/circus-rs/server';
 import parser from 'dicom-parser';
-import extractCommonValues from '../util/extractCommonValues.ts';
-import type { EncConverter } from './encConverter.ts';
-import { createEncConverter } from './encConverter.ts';
-import type {
-  DicomVoxelDumper,
-  SeriesEntry,
-  DicomVoxelDumperOptions
-} from '../interface.ts';
+import extractCommonValues from '../utils/extractCommonValues.ts';
+import type { EncConverter } from '../utils/encConverter.ts';
+import { createEncConverter } from '../utils/encConverter.ts';
+import type { PartialVolumeDescriptor } from '@utrad-ical/circus-rs/server';
 import { EventEmitter } from 'events';
 import { createTarPacker, type TarPackController } from 'modern-tar';
+
+export interface SeriesEntry {
+  seriesUid: string;
+  partialVolumeDescriptor: PartialVolumeDescriptor;
+}
+interface DicomVoxelDumperOptions {
+  neededPrivateTags?: string[];
+}
+export interface DicomVoxelDumper {
+  dump: (
+    series: SeriesEntry[],
+    options?: DicomVoxelDumperOptions
+  ) => {
+    stream: ReadableStream<Uint8Array>;
+    events: EventEmitter;
+  };
+}
 
 type KeyValues = { [key: string]: any };
 

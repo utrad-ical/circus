@@ -1,4 +1,4 @@
-import type createDockerFileExtractor from '../utils/dockerFileExtractor.ts';
+import type { Services } from '../createServiceLoader.ts';
 import type { Context, MiddlewareHandler } from 'hono';
 import type { HttpBindings } from '@hono/node-server';
 import type { z } from 'zod';
@@ -14,7 +14,7 @@ import type { Models } from '../interface.ts';
 import type { VolumeProvider } from '@utrad-ical/circus-rs/server';
 import type Storage from '../storage/Storage.ts';
 import type { UserPrivilegeInfo } from '../privilegeUtils.ts';
-import type { CsCore, DicomVoxelDumper } from '@utrad-ical/circus-cs-core';
+import type { DicomVoxelDumper } from '../job-manager/createDicomVoxelDumper.ts';
 import type { Logger, DicomFileRepository } from '@utrad-ical/circus-lib';
 import type { MhdPacker } from '../case/createMhdPacker.ts';
 import type { ProgressManager } from '../createProgressManager.ts';
@@ -33,7 +33,7 @@ export interface Deps {
   dicomImporter: DicomImporter;
   pluginResultsPath: string;
   pluginCachePath: string;
-  cs: CsCore;
+  jobManager: Services['jobManager'];
   volumeProvider: VolumeProvider;
   uploadFileSizeMaxBytes: number;
   dicomImageServerUrl: string;
@@ -44,8 +44,6 @@ export interface Deps {
   seriesOrientationResolver: SeriesOrientationResolver;
   /** Verifies a user name and a password (or a onetime password) */
   verifyUser: VerifyUser;
-  /** Replaceable in tests; defaults to the real Docker-based extractor */
-  createDockerFileExtractor?: typeof createDockerFileExtractor;
 }
 
 type DocumentOf<K extends keyof Models> = Awaited<

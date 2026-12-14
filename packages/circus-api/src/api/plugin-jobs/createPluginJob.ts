@@ -9,7 +9,7 @@ import type { postPluginJob } from './routes.ts';
 
 const createPluginJob: RouteMiddleware<typeof postPluginJob> = ({
   transactionManager,
-  cs,
+  jobManager,
   seriesOrientationResolver
 }) => {
   return async (ctx, json) => {
@@ -53,13 +53,18 @@ const createPluginJob: RouteMiddleware<typeof postPluginJob> = ({
       }
 
       const jobId = generateUniqueId();
-      await cs.job.register(jobId, request, priority);
+      if (!jobManager.canRegister(pluginId))
+        throw httpError(
+          status.UNPROCESSABLE_ENTITY,
+          'No configured runner provides this plug-in.'
+        );
       await models.pluginJob.insert({
         jobId,
         pluginId: plugin.pluginId,
         series: resolvedSeries,
         userEmail: user.userEmail,
         status: 'in_queue',
+        priority: priority ?? 0,
         errorMessage: null,
         results: null,
         startedAt: null,

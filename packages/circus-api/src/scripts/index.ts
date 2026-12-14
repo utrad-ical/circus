@@ -9,7 +9,6 @@ import { configure as dumpDicom } from './dump-dicom.ts';
 import { configure as generatePasswordHash } from './generate-password-hash.ts';
 import { configure as migrate } from './migrate.ts';
 import { configure as refreshSeriesParameters } from './refresh-series-parameters.ts';
-import { configure as registerCadPlugin } from './register-cad-plugin.ts';
 import { configure as ulid } from './ulid.ts';
 
 const removedCommands = new Map([
@@ -20,7 +19,6 @@ const removedCommands = new Map([
   ['db-check', 'circus db check'],
   ['migrate', 'circus db migrate'],
   ['refresh-series-parameters', 'circus series refresh-parameters'],
-  ['register-cad-plugin', 'circus plugin register'],
   ['add-permanent-token', 'circus token issue'],
   ['clear-token', 'circus token clear'],
   ['dump-dicom', 'circus util dump-dicom'],
@@ -66,11 +64,6 @@ const main = async (argv: string[]) => {
     .command('series')
     .description('Maintain stored DICOM series');
   refreshSeriesParameters(series);
-
-  const plugin = program
-    .command('plugin')
-    .description('Manage installed plug-ins');
-  registerCadPlugin(plugin);
 
   const token = program.command('token').description('Manage access tokens');
   addPermanentToken(token);

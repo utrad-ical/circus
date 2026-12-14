@@ -22,7 +22,6 @@ test('lists the admin command groups and supports both forms of subcommand help'
   assert.deepEqual(commandNames(root.stdout), [
     'db',
     'series',
-    'plugin',
     'token',
     'util'
   ]);
@@ -31,7 +30,6 @@ test('lists the admin command groups and supports both forms of subcommand help'
   for (const [group, commands] of Object.entries({
     db: ['check', 'migrate'],
     series: ['refresh-parameters'],
-    plugin: ['register'],
     token: ['issue', 'clear'],
     util: ['dump-dicom', 'hash-password', 'ulid']
   })) {
@@ -96,8 +94,7 @@ test('rejects invalid arguments before loading the configuration', async () => {
       ['series', 'refresh-parameters', '--max-date', 'garbage'],
       /Enter a valid date for --max-date\./
     ],
-    [['util', 'dump-dicom'], /missing required argument 'file'/],
-    [['plugin', 'register', 'first', 'second'], /too many arguments/]
+    [['util', 'dump-dicom'], /missing required argument 'file'/]
   ] as const;
   for (const [args, message] of cases) {
     const { code, stdout, stderr } = await runAdminCli(args);
@@ -113,7 +110,6 @@ test('points users of the flat admin commands to the grouped commands', async ()
     ['db-check', 'db check'],
     ['migrate', 'db migrate'],
     ['refresh-series-parameters', 'series refresh-parameters'],
-    ['register-cad-plugin', 'plugin register'],
     ['add-permanent-token', 'token issue'],
     ['clear-token', 'token clear'],
     ['dump-dicom', 'util dump-dicom'],

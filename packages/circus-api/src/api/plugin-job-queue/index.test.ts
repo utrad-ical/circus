@@ -16,14 +16,14 @@ test("returns only the current user's jobs", async () => {
   await apiTest.database.db
     .collection('pluginJobs')
     .updateOne(
-      { jobId: '01dxgwv3k0medrvhdag4mpw9wa' },
+      { jobId: '01gr80z2v58f9jytq60snybgfa' },
       { $set: { userEmail: 'alice@example.com' } }
     );
   const res1 = await client.get('api/plugin-job-queue');
   assert.equal(res1.status, 200);
   assert.deepEqual(
     res1.data.items.map((j: any) => j.jobId),
-    ['01dxgwv3k0medrvhdag4mpw9wa']
+    ['01gr80z2v58f9jytq60snybgfa']
   );
   const res2 = await apiTest.clients.bob.get('api/plugin-job-queue');
   assert.equal(res2.data.items.length, 0);

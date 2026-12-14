@@ -92,6 +92,7 @@
   pluginId: d135e1fbb368e35f940ae8e6deb171e90273958dc3938de5a8237b73bb42d9c2
   userEmail: bob@example.com
   status: in_queue
+  priority: 0
   series:
     - seriesUid: 111.222.333.444.777
       partialVolumeDescriptor:

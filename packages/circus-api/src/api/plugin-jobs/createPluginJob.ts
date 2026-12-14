@@ -1,4 +1,9 @@
 import status from 'http-status';
+import {
+  inputFilterAt,
+  matchesInput,
+  seriesCountError
+} from '@utrad-ical/circus-api-schema';
 import { httpError } from '../../middleware/errorHandler.ts';
 import { fetchAndLockAccessibleSeries } from '../../privilegeUtils.ts';
 import type { RouteMiddleware } from '../../typings/middlewares.ts';
@@ -25,6 +30,9 @@ const createPluginJob: RouteMiddleware<typeof postPluginJob> = ({
       );
     }
     const jobId = await transactionManager.withTransaction(async models => {
+      const plugin = await models.plugin.findByIdOrFail(pluginId);
+      const countError = seriesCountError(plugin.inputs, series.length);
+      if (countError) throw httpError(422, countError);
       const resolvedSeries = await resolveAutoPvdOfSeries(
         series,
         models,
@@ -32,13 +40,22 @@ const createPluginJob: RouteMiddleware<typeof postPluginJob> = ({
         seriesOrientationResolver
       );
       const request = { pluginId, series: resolvedSeries, force };
-      const plugin = await models.plugin.findByIdOrFail(pluginId);
-
       const seriesData = await fetchAndLockAccessibleSeries(
         models,
         userPrivileges,
         resolvedSeries
       );
+      for (const [index, item] of seriesData.entries()) {
+        const filter = inputFilterAt(plugin.inputs, index);
+        if (filter && !matchesInput(filter, item, item.partialVolumeDescriptor))
+          throw httpError(
+            422,
+            'Series ' +
+              (index + 1) +
+              ' does not meet the input condition: ' +
+              filter
+          );
+      }
       if ((await duplicateJobExists(models, request)) && !force) {
         throw httpError(
           status.BAD_REQUEST,

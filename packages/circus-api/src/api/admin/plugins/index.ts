@@ -7,6 +7,7 @@ import type { Models } from '../../../interface.ts';
 import { z } from 'zod';
 import performSearch, { extractFilter } from '../../performSearch.ts';
 import { mongoFilter } from '../../../schemas/mongoFilter.ts';
+import { validatedPluginInputs } from '@utrad-ical/circus-api-schema';
 import type { RunnerPlugin } from '@utrad-ical/circus-api-schema/job-runner';
 import type { Deps, RouteMiddleware } from '../../../typings/middlewares.ts';
 import type * as routes from './routes.ts';
@@ -156,6 +157,14 @@ export const handlePost: RouteMiddleware<typeof routes.postPlugin> = deps => {
         displayStrategy = []
       } = manifest;
 
+      const inputs = validatedPluginInputs
+        .optional()
+        .safeParse(manifest.inputs);
+      if (!inputs.success)
+        throw httpError(
+          422,
+          'Invalid plug-in inputs: ' + inputs.error.issues[0].message
+        );
       const dir = path.join(pluginCachePath, pluginId);
       await fs.writeFile(
         path.join(tmp, 'plugin.json'),
@@ -178,6 +187,7 @@ export const handlePost: RouteMiddleware<typeof routes.postPlugin> = deps => {
               color: '#ffffff',
               backgroundColor: '#008800'
             },
+            ...(inputs.data && { inputs: inputs.data }),
             displayStrategy
           });
         } catch (error) {

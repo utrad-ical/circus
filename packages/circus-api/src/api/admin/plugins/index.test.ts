@@ -110,7 +110,8 @@ describe('admin/plugins', () => {
     const manifest = {
       pluginName: 'NEW-PLUGIN',
       version: '1.0.0',
-      description: 'Test'
+      description: 'Test',
+      inputs: { maxSeries: 1, filters: 'modality:MR' }
     };
     const bytes = await packTar([
       {
@@ -129,6 +130,12 @@ describe('admin/plugins', () => {
         return manifest;
       }
     );
+    manifest.inputs.filters = 'patientId:*';
+    assert.equal(
+      (await client.post('api/admin/plugins', { pluginId })).status,
+      422
+    );
+    manifest.inputs.filters = 'modality:MR';
     const result = await client.post('api/admin/plugins', { pluginId });
     assert.equal(result.status, 201);
     assert.equal(
@@ -144,6 +151,22 @@ describe('admin/plugins', () => {
     const plugin = plugins.data.items.find((p: any) => p.pluginId === pluginId);
     assert.equal(plugin.pluginName, manifest.pluginName);
     assert.equal(plugin.type, 'CAD');
+    assert.deepEqual(plugin.inputs, manifest.inputs);
+    const url = 'api/admin/plugins/' + pluginId;
+    assert.equal(
+      (await client.patch(url, { inputs: { filters: 'patientId:*' } })).status,
+      400
+    );
+    const override = { minSeries: 2, filters: ['modality:CT', 'width:>=128'] };
+    assert.equal((await client.patch(url, { inputs: override })).status, 204);
+    assert.deepEqual(
+      (await client.get('api/admin/plugins')).data.items.find(
+        (p: any) => p.pluginId === pluginId
+      ).inputs,
+      override
+    );
+    assert.equal((await client.patch(url, { inputs: {} })).status, 204);
+
     assert.equal('runConfiguration' in plugin, false);
     assert.equal(
       (await client.get('api/plugin-displays/' + pluginId + '/remoteEntry.js'))

@@ -1,0 +1,12 @@
+# Each runner on the same Docker host needs a distinct, stable ID.
+# Pass its Bearer token separately via CIRCUS_RUNNER_TOKEN.
+id: local
+workDir: /var/circus/runner
+# For DooD, mount this host directory at workDir in the runner container.
+hostWorkDir: /var/circus/runner
+retentionSeconds: 3600
+maxConcurrency: 1
+plugins:
+  - image: example/cad:1.0.0
+    timeout: 3000 # seconds, 0 for no timeout
+    # gpus: [0] # or all, or a list of GPU UUIDs

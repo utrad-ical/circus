@@ -1,6 +1,8 @@
 import path from 'node:path';
 import { z } from 'zod';
 
+export const runnerToken = z.string().regex(/^[A-Za-z0-9._~+/-]+=*$/);
+
 const absolutePath = z
   .string()
   .refine(p => path.isAbsolute(p), 'Expected an absolute path');

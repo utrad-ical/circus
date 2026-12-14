@@ -2,6 +2,7 @@
 #
 #   target `web` -> circus-web: Caddy + web UI (SPA)
 #   target `api` -> circus-api: API server, CIRCUS RS, CS job manager
+#   target `job-runner` -> circus-job-runner: standalone CAD execution service
 
 ARG NODE_VERSION=26
 
@@ -61,3 +62,28 @@ EXPOSE 8080
 
 ENTRYPOINT ["circus-entrypoint"]
 CMD ["node", "server.ts"]
+
+# ---------------------------------------------------------------------------
+# job-runner -> circus-job-runner
+# Only the runner and its wire schemas are needed. Keep the workspace links
+# so Node can run their TypeScript sources outside node_modules.
+# ---------------------------------------------------------------------------
+FROM node:${NODE_VERSION}-bookworm-slim AS runner-deps
+
+WORKDIR /var/circus
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/circus-api-schema/package.json packages/circus-api-schema/
+COPY packages/circus-job-runner/package.json packages/circus-job-runner/
+RUN npm install -g "$(node -p 'require("./package.json").packageManager')" && \
+    pnpm --filter @utrad-ical/circus-job-runner... install --prod --frozen-lockfile
+
+FROM node:${NODE_VERSION}-bookworm-slim AS job-runner
+
+WORKDIR /var/circus
+COPY --from=runner-deps /var/circus/ ./
+COPY packages/circus-api-schema/src packages/circus-api-schema/src
+COPY packages/circus-job-runner/src packages/circus-job-runner/src
+
+EXPOSE 8080
+ENTRYPOINT ["node", "packages/circus-job-runner/src/main.ts"]
+CMD ["/var/circus/runner.yaml"]

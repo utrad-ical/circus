@@ -1,4 +1,6 @@
 node_modules
 .env
 /circus.config.*
+/packages/circus-job-runner/runner.yaml
+/packages/circus-job-runner/tmp-runner-*/
 coverage

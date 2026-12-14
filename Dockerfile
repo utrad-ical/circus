@@ -33,11 +33,11 @@ EXPOSE 80
 
 # ---------------------------------------------------------------------------
 # api -> circus-api
-# API server, CIRCUS RS, and CS job manager (started via the pm2 library)
+# API server (including the job manager) and CIRCUS RS
 # ---------------------------------------------------------------------------
 FROM node:${NODE_VERSION}-bookworm-slim AS api
 
-# Docker CLI is used to run dicom_utility and to extract plug-in files
+# Docker CLI is used to run dicom_utility
 # (Docker-outside-of-Docker via the mounted /var/run/docker.sock)
 COPY --from=docker:27-cli /usr/local/bin/docker /usr/local/bin/docker
 
@@ -51,10 +51,7 @@ COPY docker/api/entrypoint.sh /usr/local/bin/circus-entrypoint
 COPY docker/api/circus /usr/local/bin/circus
 
 ENV TZ=UTC \
-    IP=0.0.0.0 \
-    PM2_HOME=/var/circus/.pm2 \
-    DOOD_HOST_WORKING_PATH=/var/circus/data \
-    AUTO_BOOT_JOB_MANAGER=0
+    IP=0.0.0.0
 
 WORKDIR /var/circus/packages/circus-api
 
@@ -83,6 +80,7 @@ WORKDIR /var/circus
 COPY --from=runner-deps /var/circus/ ./
 COPY packages/circus-api-schema/src packages/circus-api-schema/src
 COPY packages/circus-job-runner/src packages/circus-job-runner/src
+COPY packages/circus-job-runner/runner.example.yaml runner.yaml
 
 EXPOSE 8080
 ENTRYPOINT ["node", "packages/circus-job-runner/src/main.ts"]

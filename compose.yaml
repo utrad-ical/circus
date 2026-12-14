@@ -48,12 +48,23 @@ services:
       # To use your own configuration file:
       # - ./circus.config.js:/var/circus/circus.config.js:ro
     environment:
-      # Host path of the data directory (for plug-in containers via DooD)
-      DOOD_HOST_WORKING_PATH: ${CIRCUS_DATA_DIR:-/var/circus/data}
-      AUTO_BOOT_JOB_MANAGER: ${AUTO_BOOT_JOB_MANAGER:-0}
+      CIRCUS_RUNNER_TOKEN: ${CIRCUS_RUNNER_TOKEN:?Set a shared runner token}
     depends_on:
       mongo:
         condition: service_healthy
+    restart: unless-stopped
+
+  job-runner:
+    image: ghcr.io/utrad-ical/circus-job-runner:${CIRCUS_TAG:?Set CIRCUS_TAG to the version of the images}
+    init: true
+    volumes:
+      - ${CIRCUS_DATA_DIR:-/var/circus/data}/job-runner:/var/circus/runner
+      - /var/run/docker.sock:/var/run/docker.sock
+      # To configure CAD images, copy runner.example.yaml and mount it here:
+      # - ./runner.yaml:/var/circus/runner.yaml:ro
+    environment:
+      CIRCUS_RUNNER_TOKEN: ${CIRCUS_RUNNER_TOKEN:?Set a shared runner token}
+      CIRCUS_RUNNER_HOST_WORK_DIR: ${CIRCUS_DATA_DIR:-/var/circus/data}/job-runner
     restart: unless-stopped
 
   web:

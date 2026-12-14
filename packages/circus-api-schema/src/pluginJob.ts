@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { requestId } from './jobRunner.ts';
 import { dateField } from './formats.ts';
 import { patientInfo } from './patientInfo.ts';
 import { pluginJobFeedback } from './pluginJobFeedback.ts';
@@ -15,16 +16,33 @@ export const pluginJobStatus = z
   ])
   .describe('The current status of this job.');
 
-/**
- * A plug-in job in the database. CIRCUS CS (cs-core) also writes the
- * status, the results and the times directly, without this schema.
- */
+export const execution = z.strictObject({
+  runnerId: z.string(),
+  requestId,
+  phase: z.enum([
+    'preparing',
+    'submitting',
+    'running',
+    'cancelling',
+    'collectingLogs',
+    'retrieving',
+    'validating'
+  ]),
+  lastContactAt: dateField(),
+  unreachableSince: dateField().optional(),
+  cancelRequested: z.boolean().optional()
+});
+export type Execution = z.infer<typeof execution>;
+
 export const pluginJobDoc = z
   .strictObject({
     jobId: z.string().describe('The unique ID of the job.'),
     pluginId: z.string(),
     userEmail: z.string(),
     status: pluginJobStatus,
+    // Older jobs have no queue priority or execution record.
+    priority: z.int().optional(),
+    execution: execution.optional(),
     errorMessage: z
       .string()
       .nullable()

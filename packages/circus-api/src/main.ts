@@ -98,6 +98,8 @@ const main = async () => {
     }
 
     const server = await loader.get('apiServer');
+    const jobManager = await loader.get('jobManager');
+    await jobManager.start();
     const listening = once(server, 'listening');
     server.listen(appOptions.port, appOptions.host);
     await listening;
@@ -116,10 +118,14 @@ const main = async () => {
       'CIRCUS API server listening'
     );
 
-    process.on('SIGINT', () => {
+    const shutdown = async () => {
       logger.info('CIRCUS API server terminating');
+      server.close();
+      await jobManager.stop();
       process.exit(0);
-    });
+    };
+    process.once('SIGINT', shutdown);
+    process.once('SIGTERM', shutdown);
   } catch (err) {
     (startupLogger ?? createStdoutLogger('api')).error(
       { err },

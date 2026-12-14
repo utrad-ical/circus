@@ -65,10 +65,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Pull dicom_utility from Docker Hub
         run: |
-          docker pull hello-world
           docker pull circuscad/dicom_utility:2.0.0-beta3
-          docker pull circuscad/dicom_voxel_dump:1.0.0
-          cd packages/circus-cs-core/test/docker
+          cd packages/circus-job-runner/test/docker
           node build.js
       - name: Build packages (tsdown) and web UI (Vite)
         run: pnpm run build

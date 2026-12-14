@@ -32,7 +32,7 @@ export const runnerPlugin = z.strictObject({
   pluginId: imageId,
   manifest: z.looseObject({
     ...plugin
-      .omit({ pluginId: true, runConfiguration: true })
+      .omit({ pluginId: true })
       .required({ pluginName: true, version: true }).shape,
     inputs: pluginInputs.optional()
   })

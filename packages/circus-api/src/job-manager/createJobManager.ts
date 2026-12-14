@@ -12,6 +12,7 @@ import {
   type Processing,
   type Context
 } from './execute.ts';
+import { Unavailable } from './runnerClient.ts';
 import { createRunnerPool } from './runnerPool.ts';
 import { jobFiles } from './jobFiles.ts';
 
@@ -117,7 +118,9 @@ export function createJobManager(options: unknown, deps: Dependencies) {
       );
       if (!images.length) return;
       const waiting = {
+        // Only jobs registered through the new queue have a priority.
         status: 'in_queue' as const,
+        priority: { $exists: true },
         pluginId: { $in: images }
       };
       const next = await jobs.findOne(waiting, {
@@ -177,6 +180,27 @@ export function createJobManager(options: unknown, deps: Dependencies) {
       await Promise.all([...active.values()].map(a => a.done));
     },
     runners: pool.snapshots,
+    async loadPlugin(
+      pluginId: string,
+      extract: (body: ReadableStream<Uint8Array>) => Promise<void>
+    ) {
+      let lastError: Unavailable | undefined;
+      for (const runner of pool.snapshots()) {
+        if (runner.status !== 'healthy') continue;
+        const candidate = runner.plugins.find(p => p.pluginId === pluginId);
+        if (!candidate) continue;
+        const client = pool.find(runner.id)!.client;
+        try {
+          await client.displays(pluginId, shutdown.signal, extract);
+          return candidate.manifest;
+        } catch (error) {
+          if (!(error instanceof Unavailable)) throw error;
+          lastError = error;
+        }
+      }
+      if (lastError) throw lastError;
+      return null;
+    },
     canRegister: (pluginId: string) =>
       pool.availability(pluginId) !== 'missing',
     waitingReason(pluginId: string) {

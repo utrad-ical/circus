@@ -6,7 +6,7 @@
   "main": "server.ts",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "dev": "node --watch server.ts",
+    "dev": "node --watch --env-file-if-exists=../../.env server.ts",
     "circus": "node circus.ts",
     "api-reference": "node scripts/make-api-reference.ts"
   },
@@ -20,7 +20,6 @@
     "@hono/node-server": "2.1.8",
     "@remix-run/multipart-parser": "1.1.1",
     "@utrad-ical/circus-api-schema": "workspace:*",
-    "@utrad-ical/circus-cs-core": "workspace:*",
     "@utrad-ical/circus-lib": "workspace:*",
     "@utrad-ical/circus-rs": "workspace:*",
     "@zip.js/zip.js": "^2.25.0",

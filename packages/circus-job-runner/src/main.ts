@@ -18,6 +18,9 @@ const port = z.coerce
   .parse(process.env.PORT ?? 8080);
 const configFile = process.argv[2] ?? 'runner.yaml';
 const config = runnerConfig.parse(load(await fs.readFile(configFile, 'utf8')));
+config.hostWorkDir ??= runnerConfig.shape.hostWorkDir.parse(
+  process.env.CIRCUS_RUNNER_HOST_WORK_DIR
+);
 const runner = await createRunner(config, dockerEngine(config));
 const app = createApp(runner, token);
 setInterval(() => void runner.sweep().catch(console.error), 30000).unref();

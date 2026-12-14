@@ -24,21 +24,5 @@ export default {
     type: 'StaticDicomFileRepository',
     options: { dataDir: dir('dicom'), useHash: false }
   },
-  pluginDefinitionAccessor: {
-    type: 'MongoPluginDefinitionAccessor',
-    options: { mongoUrl, collectionName: 'pluginDefinitions' }
-  },
-  queue: {
-    type: 'MongoQueue',
-    options: { mongoUrl, collectionName: 'pluginJobQueue' }
-  },
-  jobReporter: {
-    type: 'MongoPluginJobReporter',
-    options: {
-      mongoUrl,
-      collectionName: 'pluginJobs',
-      resultsDirectory: dir('plugin-results')
-    }
-  },
-  jobRunner: { options: { workingDirectory: dir('cs-tmp') } }
+  jobManager: { options: { runners: [] } }
 };

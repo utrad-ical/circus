@@ -1,5 +1,5 @@
 import * as mr from 'multi-integer-range';
-import type { SeriesEntry } from '@utrad-ical/circus-cs-core';
+import type { SeriesEntry } from '../job-manager/createDicomVoxelDumper.ts';
 import type { PartialVolumeDescriptor } from '@utrad-ical/circus-rs/server';
 import status from 'http-status';
 import type { Models } from '../interface.ts';

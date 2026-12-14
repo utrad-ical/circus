@@ -1,6 +1,0 @@
-{
-  "extends": "../../tsconfig.settings.json",
-  "compilerOptions": {},
-  "include": ["src/**/*", "cui.ts", "daemon.ts", "src/**/*.json"],
-  "exclude": ["src/**/*.test.ts"]
-}

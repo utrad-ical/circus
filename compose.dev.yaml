@@ -20,6 +20,11 @@ services:
     ports:
       - ${CIRCUS_API_PORT:-127.0.0.1:8080}:8080
 
+  job-runner:
+    build:
+      context: .
+      target: job-runner
+
   web:
     build:
       context: .

@@ -153,6 +153,22 @@ export function createRunnerClient(config: Connection) {
       const plugins = await get('/plugins', signal, z.array(runnerPlugin));
       return { status: 'healthy' as const, plugins, running: health.running };
     },
+    displays(
+      pluginId: string,
+      signal: AbortSignal,
+      extract: (body: ReadableStream<Uint8Array>) => Promise<void>
+    ) {
+      return request(
+        '/plugins/' + pluginId + '/displays',
+        signal,
+        async (res, body) => {
+          if (res.status === 404) return;
+          if (!res.ok || res.headers.get('Content-Type')?.split(';')[0] !== tar)
+            throw new Unavailable();
+          await extract(body);
+        }
+      );
+    },
     submit(
       requestId: string,
       pluginId: string,

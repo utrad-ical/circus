@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { getRequestListener } from '@hono/node-server';
 import { getCookie } from 'hono/cookie';
 import type { Context } from 'hono';
-import type { CsCore, DicomVoxelDumper } from '@utrad-ical/circus-cs-core';
+import type { DicomVoxelDumper } from './job-manager/createDicomVoxelDumper.ts';
 import type {
   DicomFileRepository,
   FunctionService,
@@ -98,7 +98,7 @@ export const createApp: FunctionService<
     logger: Logger;
     models: Models;
     blobStorage: Storage;
-    core: CsCore;
+    jobManager: Deps['jobManager'];
     rsSeriesRoutes: RsServices['rsSeriesRoutes'];
     rsWSServer: ws.WebSocketServer;
     rsWebsocketVolumeConnectionHandlerCreator: RsWebsocketVolumeConnectionHandlerCreator;
@@ -112,8 +112,6 @@ export const createApp: FunctionService<
     verifyUser: Deps['verifyUser'];
     transactionManager: TransactionManager;
     seriesOrientationResolver: SeriesOrientationResolver;
-    /** Only used by tests */
-    createDockerFileExtractor?: Deps['createDockerFileExtractor'];
   },
   CreateAppOptions
 > = async (
@@ -124,7 +122,7 @@ export const createApp: FunctionService<
     logger,
     models,
     blobStorage,
-    core,
+    jobManager,
     rsSeriesRoutes,
     rsWSServer,
     rsWebsocketVolumeConnectionHandlerCreator,
@@ -137,8 +135,7 @@ export const createApp: FunctionService<
     dicomVoxelDumper,
     verifyUser,
     transactionManager,
-    seriesOrientationResolver,
-    createDockerFileExtractor
+    seriesOrientationResolver
   }
 ) => {
   const {
@@ -161,7 +158,7 @@ export const createApp: FunctionService<
     dicomImporter,
     pluginResultsPath,
     pluginCachePath,
-    cs: core,
+    jobManager,
     volumeProvider,
     uploadFileSizeMaxBytes,
     dicomImageServerUrl,
@@ -170,7 +167,6 @@ export const createApp: FunctionService<
     dicomVoxelDumper,
     transactionManager,
     seriesOrientationResolver,
-    createDockerFileExtractor,
     verifyUser
   };
 
@@ -265,7 +261,7 @@ createApp.dependencies = [
   'logger',
   'models',
   'blobStorage',
-  'core',
+  'jobManager',
   'rsSeriesRoutes',
   'rsWSServer',
   'rsWebsocketVolumeConnectionHandlerCreator',

@@ -19,7 +19,6 @@ import type {
   pluginJobFeedback,
   pluginJobFeedbackCreate
 } from './pluginJobFeedback.ts';
-import type { pluginJobManager } from './pluginJobManager.ts';
 import type { preferences } from './preferences.ts';
 import type { projectCreate, projectDoc } from './project.ts';
 import type { revision, revisionCreate } from './revision.ts';
@@ -98,7 +97,6 @@ export type PluginJobCreated = z.input<typeof pluginJobCreated>;
 export type PluginJobPatch = z.input<typeof pluginJobPatch>;
 export type PluginJobFeedback = z.input<typeof pluginJobFeedback>;
 export type PluginJobFeedbackCreate = z.input<typeof pluginJobFeedbackCreate>;
-export type PluginJobManager = z.input<typeof pluginJobManager>;
 
 export type ProgressCreated = z.input<typeof progressCreated>;
 

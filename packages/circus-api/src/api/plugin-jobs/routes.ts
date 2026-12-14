@@ -36,7 +36,7 @@ export const patchPluginJob = defineRoute({
   verb: 'patch',
   path: '/plugin-jobs/:jobId',
   description: 'Cancels or invalidates an existing plug-in job.',
-  requiredPluginPrivilege: 'executePlugin',
+  requiredPluginPrivilege: 'readPlugin',
   requiredSeriesDomainCheck: true,
   request: pluginJobPatch
 });

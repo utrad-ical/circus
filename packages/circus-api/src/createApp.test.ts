@@ -49,7 +49,7 @@ before(async () => {
       volumeProvider: null as any, // dummy
       progressManager: null as any, // dummy
       mhdPacker: null as any, // dummy
-      core: null as any, // dummy
+      jobManager: null as any, // dummy
       dicomVoxelDumper: null as any, // dummy
       verifyUser: async () => null,
       transactionManager: null as any, // dummy

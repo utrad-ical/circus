@@ -32,7 +32,6 @@ export {
   pluginJobFeedback,
   pluginJobFeedbackCreate
 } from './pluginJobFeedback.ts';
-export { pluginJobManager } from './pluginJobManager.ts';
 export { pluginJobSeries } from './pluginJobSeries.ts';
 export { preferences } from './preferences.ts';
 export { projectCreate, projectDoc, projectPatch } from './project.ts';

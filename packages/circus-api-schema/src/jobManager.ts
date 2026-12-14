@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { pluginJobDoc } from './pluginJob.ts';
-import { requestId, runnerEvent } from './jobRunner.ts';
+import { dateField } from './formats.ts';
+import { imageId, runnerEvent } from './jobRunner.ts';
 
 export { resultsSchema } from './pluginResults.ts';
 
@@ -28,29 +29,8 @@ export const jobManagerConfig = z.strictObject({
   unreachableTimeoutSeconds: seconds.default(600)
 });
 
-export const execution = z.strictObject({
-  runnerId: connection.shape.id,
-  requestId,
-  phase: z.enum([
-    'preparing',
-    'submitting',
-    'running',
-    'cancelling',
-    'collectingLogs',
-    'retrieving',
-    'validating'
-  ]),
-  lastContactAt: z.date(),
-  unreachableSince: z.date().optional(),
-  cancelRequested: z.boolean().optional()
-});
-export type Execution = z.infer<typeof execution>;
-
-// Separate until the queue migration switches the API over to these documents.
-export const managedJobDoc = pluginJobDoc.extend({
-  priority: z.int(),
-  execution: execution.optional()
-});
+export type { Execution } from './pluginJob.ts';
+export const managedJobDoc = pluginJobDoc.required({ priority: true });
 export type ManagedJob = z.infer<typeof managedJobDoc>;
 
 export const jobLogEntry = z.union([
@@ -62,3 +42,23 @@ export const jobLogEntry = z.union([
   })
 ]);
 export type JobLogEntry = z.infer<typeof jobLogEntry>;
+
+export const jobRunners = z.array(
+  z.strictObject({
+    id: z.string(),
+    endpoint: z.string(),
+    maxConcurrency: z.int(),
+    running: z.int().nullable(),
+    status: z.enum(['healthy', 'incompatible', 'unavailable']),
+    retryAt: dateField().nullable(),
+    plugins: z.array(
+      z.strictObject({
+        pluginId: imageId,
+        pluginName: z.string(),
+        version: z.string()
+      })
+    )
+  })
+);
+export type JobRunners = z.input<typeof jobRunners>;
+export const registerPlugin = z.strictObject({ pluginId: imageId });

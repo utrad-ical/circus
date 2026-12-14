@@ -21,11 +21,8 @@ packages/circus-web-ui/dist
 
 # Local runtime data and test leftovers
 packages/circus-api/store
-packages/circus-cs-core/logs
-packages/circus-cs-core/tmp
-packages/circus-cs-core/test/working
-packages/circus-cs-core/test/docker/tmp
 packages/circus-job-runner/runner.yaml
+packages/circus-job-runner/test
 packages/circus-job-runner/tmp-runner-*
 packages/circus-job-runner/src/*.test.ts
 packages/circus-job-runner/src/testHelper.ts
@@ -35,3 +32,4 @@ packages/circus-rs/logs
 compose.yaml
 compose.*.yaml
 Dockerfile
+packages/circus-cs-core

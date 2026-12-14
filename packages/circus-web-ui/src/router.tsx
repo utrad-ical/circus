@@ -21,7 +21,7 @@ import AdminIndex from '#pages/admin/AdminIndex.tsx';
 import GeneralAdmin from '#pages/admin/GeneralAdmin.tsx';
 import GroupAdmin from '#pages/admin/GroupAdmin.tsx';
 import PluginAdmin from '#pages/admin/PluginAdmin.tsx';
-import PluginJobManagerAdmin from '#pages/admin/PluginJobManagerAdmin.tsx';
+import JobRunnersAdmin from '#pages/admin/JobRunnersAdmin.tsx';
 import PluginJobQueueAdmin from '#pages/admin/PluginJobQueueAdmin.tsx';
 import ProjectAdmin from '#pages/admin/ProjectAdmin.tsx';
 import UserAdmin from '#pages/admin/UserAdmin.tsx';
@@ -76,7 +76,7 @@ import {
   caseQuery,
   domainsQuery,
   globalPrivilegesQuery,
-  pluginJobManagerQuery,
+  jobRunnersQuery,
   pluginJobQuery,
   pluginQuery,
   preferencesQuery,
@@ -423,10 +423,11 @@ const routeTree = rootRoute.addChildren([
       load(allGroupsQuery)
     ]),
     adminListPage('admin/project', ProjectAdmin, 'admin/projects'),
-    page('admin/plugin-job-manager', PluginJobManagerAdmin, [
-      load(pluginJobManagerQuery)
+    page('admin/job-runners', JobRunnersAdmin, [load(jobRunnersQuery)]),
+    adminListPage('admin/plugins', PluginAdmin, 'admin/plugins', [
+      load(jobRunnersQuery),
+      load(allPluginsQuery)
     ]),
-    adminListPage('admin/plugins', PluginAdmin, 'admin/plugins'),
     listPage(
       'admin/plugin-job-queue',
       PluginJobQueueAdmin,

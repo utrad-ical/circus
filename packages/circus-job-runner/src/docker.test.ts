@@ -47,7 +47,6 @@ test('GPU selection is local to a runner', () => {
   assert.deepEqual(gpuRequests([1, 'GPU-abc'])[0].DeviceIDs, ['1', 'GPU-abc']);
 });
 
-// The same test images are built for cs-core in CI.
 test(
   'executes a container by immutable ID, exposes its output and detects nonzero exit',
   { timeout: 30000 },

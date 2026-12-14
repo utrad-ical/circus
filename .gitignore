@@ -4,3 +4,6 @@ node_modules
 /packages/circus-job-runner/runner.yaml
 /packages/circus-job-runner/tmp-runner-*/
 coverage
+
+/packages/circus-job-runner/test/docker/tmp/
+/packages/circus-cs-core/test/working/

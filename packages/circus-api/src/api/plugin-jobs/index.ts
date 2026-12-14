@@ -47,47 +47,46 @@ const maskPatientInfo = (ctx: CircusContext) => {
  */
 export const handlePatch: RouteMiddleware<typeof routes.patchPluginJob> = ({
   transactionManager,
-  cs
+  jobManager
 }) => {
   return async ctx => {
-    const jobId = ctx.req.param().jobId;
-    const newStatus = ctx.req.valid('json').status;
-    await transactionManager.withTransaction(async models => {
-      const job = await models.pluginJob.findByIdOrFail(jobId);
-
+    const { jobId } = ctx.req.param();
+    const { status: newStatus } = ctx.req.valid('json');
+    const job = ctx.var.job;
+    const roles =
+      ctx.var.userPrivileges.accessiblePlugins.find(
+        p => p.pluginId === job.pluginId
+      )?.roles ?? [];
+    if (newStatus === 'cancelled') {
       if (
-        newStatus === 'invalidated' &&
-        !ctx.var.userPrivileges.accessiblePlugins.some(
-          p => p.roles.includes('manageJobs') && p.pluginId === job.pluginId
+        !roles.includes('manageJobs') &&
+        !(
+          roles.includes('executePlugin') &&
+          job.userEmail === ctx.var.user.userEmail
         )
-      ) {
-        throw httpError(
-          403,
-          `You do not have permission to invalidate this job.`
-        );
-      }
-
-      if (
-        (newStatus === 'cancelled' && job.status !== 'in_queue') ||
-        (newStatus === 'invalidated' && job.status !== 'finished')
-      ) {
-        const verb = newStatus === 'cancelled' ? 'cancel' : 'invalidate';
+      )
+        throw httpError(403, 'You do not have permission to cancel this job.');
+      if (!(await jobManager.cancel(jobId)))
         throw httpError(
           status.UNPROCESSABLE_ENTITY,
-          `You cannot ${verb} this job because its status is "${job.status}".`
+          'This job cannot be cancelled.'
         );
-      }
-      if (newStatus === 'cancelled') {
-        const deleted = await cs.job.removeFromQueue(jobId);
-        if (!deleted) {
+    } else {
+      if (!roles.includes('manageJobs'))
+        throw httpError(
+          403,
+          'You do not have permission to invalidate this job.'
+        );
+      await transactionManager.withTransaction(async models => {
+        const current = await models.pluginJob.findByIdOrFail(jobId);
+        if (current.status !== 'finished')
           throw httpError(
             status.UNPROCESSABLE_ENTITY,
-            'You cannot cancel this job because it is already being processed.'
+            'Only finished jobs can be invalidated.'
           );
-        }
-      }
-      await models.pluginJob.modifyOne(jobId, { status: newStatus });
-    });
+        await models.pluginJob.modifyOne(jobId, { status: newStatus });
+      });
+    }
     return ctx.body(null, 204);
   };
 };

@@ -55,3 +55,36 @@ test('reports a failed migration without recording the new revision', async t =>
   const recorded = await db.collection('migration').findOne();
   assert.equal(recorded?.revision, 25);
 });
+
+test('migration 028 removes runConfiguration and indexes jobs idempotently', async t => {
+  const { db } = (await modelsPromise).database;
+  await deleteAllCollections(db);
+  t.after(() => deleteAllCollections(db));
+  const definitions = db.collection('pluginDefinitions');
+  const jobs = db.collection('pluginJobs');
+  await definitions.insertOne({
+    pluginId: 'old',
+    runConfiguration: { gpus: 'all', timeout: 900 }
+  });
+  const file = new URL(
+    './migrations/028-external-job-runner.js',
+    import.meta.url
+  );
+  const { up } = await import(file.href);
+  await up(db);
+  await up(db);
+  const projection = { _id: 0 };
+  assert.deepEqual(await definitions.findOne({}, { projection }), {
+    pluginId: 'old'
+  });
+  assert.ok(
+    (await jobs.indexes()).some(index =>
+      isDeepStrictEqual(index.key, {
+        status: 1,
+        priority: -1,
+        createdAt: 1,
+        _id: 1
+      })
+    )
+  );
+});

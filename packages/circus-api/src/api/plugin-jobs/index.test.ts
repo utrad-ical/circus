@@ -299,6 +299,19 @@ describe('plugin-job registration', () => {
     assert.equal(res.status, 400);
   });
 
+  test('rejects a job when no runner provides its image', async t => {
+    t.mock.method(apiTest.jobManager, 'canRegister', () => false);
+    const res = await dave.post('api/plugin-jobs', {
+      pluginId:
+        'd135e1fbb368e35f940ae8e6deb171e90273958dc3938de5a8237b73bb42d9c2',
+      series: [
+        { seriesUid: '111.222.333.444.777', partialVolumeDescriptor: 'auto' }
+      ]
+    });
+    assert.equal(res.status, 422);
+    assert.match(res.data.error, /runner/);
+  });
+
   test('registers a job with an automatically selected partial volume descriptor', async () => {
     const res = await dave.request({
       method: 'post',
@@ -306,6 +319,7 @@ describe('plugin-job registration', () => {
       data: {
         pluginId:
           'd135e1fbb368e35f940ae8e6deb171e90273958dc3938de5a8237b73bb42d9c2',
+        priority: 10,
         series: [
           {
             seriesUid: '111.222.333.444.777',
@@ -315,6 +329,17 @@ describe('plugin-job registration', () => {
       }
     });
     assert.equal(res.status, 201);
+    const job = await apiTest.database.db
+      .collection('pluginJobs')
+      .findOne({ jobId: res.data.jobId });
+    assert.equal(job?.priority, 10);
+    assert.equal(job?.status, 'in_queue');
+    const other = await bob.request({
+      method: 'patch',
+      url: 'api/plugin-jobs/' + res.data.jobId,
+      data: { status: 'cancelled' }
+    });
+    assert.equal(other.status, 403);
   });
 
   test('rejects a job whose series belong to different domains', async () => {

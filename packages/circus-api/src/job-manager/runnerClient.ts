@@ -1,0 +1,254 @@
+import { z } from 'zod';
+import {
+  runnerEvent,
+  runnerHealth,
+  runnerPlugin,
+  runStatus,
+  type RunnerEvent
+} from '@utrad-ical/circus-api-schema/job-runner';
+import type { Connection } from '@utrad-ical/circus-api-schema/job-manager';
+import pkg from '../../package.json' with { type: 'json' };
+
+export class Unavailable extends Error {}
+export class JobError extends Error {}
+
+const tar = 'application/x-tar';
+
+async function* readEvents(source: ReadableStream<Uint8Array>) {
+  let buffer = '';
+  const decoder = new TextDecoder();
+  for await (const bytes of source) {
+    const chunk = decoder.decode(bytes, { stream: true });
+    buffer += chunk;
+    let end: number;
+    while ((end = buffer.search(/\r?\n\r?\n/)) !== -1) {
+      const lines = buffer.slice(0, end).split(/\r?\n/);
+      buffer = buffer.slice(end).replace(/^\r?\n\r?\n/, '');
+      const data = lines
+        .filter(l => l.startsWith('data:'))
+        .map(l => l.slice(5))
+        .join('\n');
+      if (!data) {
+        yield null; // heartbeat
+        continue;
+      }
+      const event = runnerEvent.parse(JSON.parse(data));
+      const field = (name: string) =>
+        lines
+          .find(l => l.startsWith(name + ':'))
+          ?.slice(name.length + 1)
+          .trim();
+      if (field('id') !== String(event.id) || field('event') !== event.type)
+        throw new JobError('Inconsistent runner event');
+      yield event;
+    }
+  }
+  throw new Unavailable('Log stream disconnected');
+}
+
+export function createRunnerClient(config: Connection) {
+  const { id, endpoint, token, maxConcurrency } = config;
+  const base = endpoint.replace(/\/+$/, '');
+  const request = async <T>(
+    path: string,
+    signal: AbortSignal,
+    consume: (res: Response, body: ReadableStream<Uint8Array>) => Promise<T>,
+    options: {
+      method?: string;
+      headers?: Record<string, string>;
+      input?: ReadableStream<Uint8Array>;
+    } = {}
+  ) => {
+    // Limit inactivity, not total execution or transfer time.
+    const controller = new AbortController();
+    const combined = AbortSignal.any([signal, controller.signal]);
+    const timeout = setTimeout(() => controller.abort(), 30000);
+    const progress = () =>
+      new TransformStream<Uint8Array, Uint8Array>({
+        transform(bytes, out) {
+          timeout.refresh();
+          out.enqueue(bytes);
+        }
+      });
+    // Only source read errors mean input generation failed. A broken
+    // connection can also cancel the request body after the runner accepted it.
+    const reader = options.input?.getReader();
+    let sourceFailed = false;
+    const upload =
+      reader &&
+      new ReadableStream<Uint8Array>({
+        async pull(out) {
+          try {
+            const { value, done } = await reader.read();
+            if (done) out.close();
+            else {
+              timeout.refresh();
+              out.enqueue(value);
+            }
+          } catch (error) {
+            sourceFailed = true;
+            out.error(error);
+          }
+        },
+        cancel: reason => reader.cancel(reason)
+      });
+    try {
+      const init = {
+        method: options.method,
+        redirect: 'error' as const,
+        signal: combined,
+        headers: { ...options.headers, Authorization: 'Bearer ' + token },
+        duplex: 'half' as const,
+        body: upload
+      };
+      const res = await fetch(base + path, init).catch(() => {
+        throw new Unavailable('No response from runner');
+      });
+      if (res.status >= 500 || res.status === 401 || res.status === 403) {
+        await res.body?.cancel();
+        throw new Unavailable('Runner unavailable');
+      }
+      const body =
+        res.body?.pipeThrough(progress(), { signal: combined }) ??
+        new Response('').body!;
+      return await consume(res, body);
+    } catch (error) {
+      signal.throwIfAborted();
+      if (sourceFailed) throw new JobError('Could not generate CAD input');
+      if (controller.signal.aborted || error instanceof TypeError)
+        throw new Unavailable('Interrupted runner transfer');
+      throw error;
+    } finally {
+      clearTimeout(timeout);
+      controller.abort();
+      await reader?.cancel().catch(() => {});
+    }
+  };
+
+  const get = <T>(path: string, signal: AbortSignal, schema: z.ZodType<T>) =>
+    request(path, signal, async (res, body) => {
+      if (!res.ok) throw new Unavailable('Could not query runner');
+      return schema.parse(await new Response(body).json());
+    });
+
+  return {
+    id,
+    maxConcurrency,
+    async probe(signal: AbortSignal) {
+      const health = await get('/health', signal, runnerHealth);
+      if (health.id !== id || health.version !== pkg.version)
+        return { status: 'incompatible' as const, plugins: [], running: null };
+      if (health.status !== 'healthy') throw new Unavailable();
+      const plugins = await get('/plugins', signal, z.array(runnerPlugin));
+      return { status: 'healthy' as const, plugins, running: health.running };
+    },
+    submit(
+      requestId: string,
+      pluginId: string,
+      input: ReadableStream<Uint8Array>,
+      signal: AbortSignal
+    ) {
+      return request(
+        '/run',
+        signal,
+        async (res, body) => {
+          if (res.status === 429) {
+            const seconds = Number(res.headers.get('Retry-After'));
+            return {
+              retryAfter:
+                Number.isSafeInteger(seconds) && seconds > 0 ? seconds : 5
+            };
+          }
+          if (res.status === 409)
+            throw new Unavailable('Upload still in progress');
+          if (res.status !== 202)
+            throw new JobError(
+              'Runner rejected input (HTTP ' + res.status + ')'
+            );
+          const reply = await new Response(body).json().catch(() => null);
+          if (reply?.requestId !== requestId)
+            throw new Unavailable('Unknown submission status');
+          return null;
+        },
+        {
+          method: 'POST',
+          input,
+          headers: {
+            'X-Request-ID': requestId,
+            'X-Plugin-ID': pluginId,
+            'Content-Type': tar
+          }
+        }
+      );
+    },
+    status(requestId: string, pluginId: string, signal: AbortSignal) {
+      return request('/status/' + requestId, signal, async (res, body) => {
+        if (res.status === 404) return null;
+        if (!res.ok) throw new Unavailable();
+        const state = runStatus.parse(await new Response(body).json());
+        if (state.requestId !== requestId || state.pluginId !== pluginId)
+          throw new JobError('Runner returned an unexpected execution');
+        return state;
+      });
+    },
+    logs(
+      requestId: string,
+      after: number,
+      signal: AbortSignal,
+      onEvent: (e: RunnerEvent | null) => Promise<void>
+    ) {
+      return request(
+        '/logs/' + requestId,
+        signal,
+        async (res, body) => {
+          if (res.status === 404)
+            throw new JobError('Runner lost execution logs');
+          if (!res.ok) throw new Unavailable();
+          for await (const event of readEvents(body)) {
+            if (event && event.id <= after) continue;
+            await onEvent(event);
+            if (event) {
+              after = event.id;
+              if ('exitCode' in event) return event;
+            }
+          }
+          throw new Unavailable();
+        },
+        { headers: { 'Last-Event-ID': String(after) } }
+      );
+    },
+    cancel(requestId: string, signal: AbortSignal) {
+      return request(
+        '/cancel/' + requestId,
+        signal,
+        async res => {
+          if (!res.ok && res.status !== 409) throw new Unavailable();
+        },
+        { method: 'POST' }
+      );
+    },
+    result(
+      requestId: string,
+      signal: AbortSignal,
+      extract: (body: ReadableStream<Uint8Array>) => Promise<void>
+    ) {
+      return request('/result/' + requestId, signal, async (res, body) => {
+        if (res.status === 404) throw new JobError('Runner result has expired');
+        if (!res.ok) throw new Unavailable();
+        if (res.headers.get('Content-Type')?.split(';')[0] !== tar)
+          throw new JobError('Expected a tar archive');
+        await extract(body);
+      });
+    },
+    acknowledge(requestId: string, signal: AbortSignal) {
+      return request(
+        '/result/' + requestId,
+        signal,
+        async res => {
+          if (!res.ok && res.status !== 404) throw new Unavailable();
+        },
+        { method: 'DELETE' }
+      );
+    }
+  };
+}

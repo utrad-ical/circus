@@ -241,6 +241,26 @@ test('streams inputs and logs over HTTP, validates nested results and acknowledg
   assert.ok(!JSON.stringify(m.runners()).includes('test-only-token'));
 });
 
+test('loads a plug-in from the next matching runner if the first goes offline', async t => {
+  const f = await setup(t);
+  const first = await f.host('first', [a]);
+  await f.host('other', [b]);
+  const last = await f.host('last', [a]);
+  const m = f.manager();
+  await m.refresh();
+  first.network.intercept = async () => new Response(null, { status: 503 });
+  const manifest = await m.loadPlugin(a, async () =>
+    assert.fail('No displays expected')
+  );
+  assert.equal(manifest?.pluginName, 'Test');
+  assert.equal(f.requests.filter(r => r.endsWith('/displays')).length, 2);
+  last.network.intercept = first.network.intercept;
+  await assert.rejects(
+    m.loadPlugin(a, async () => {}),
+    /Runner unavailable/
+  );
+});
+
 test('chooses runnable jobs by priority, registration order and runner order', async t => {
   const f = await setup(t);
   await f.host('local', [a]);

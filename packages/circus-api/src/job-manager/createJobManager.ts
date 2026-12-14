@@ -12,6 +12,7 @@ import {
   type Processing,
   type Context
 } from './execute.ts';
+import { Unavailable } from './runnerClient.ts';
 import { createRunnerPool } from './runnerPool.ts';
 import { jobFiles } from './jobFiles.ts';
 
@@ -183,14 +184,21 @@ export function createJobManager(options: unknown, deps: Dependencies) {
       pluginId: string,
       extract: (body: ReadableStream<Uint8Array>) => Promise<void>
     ) {
+      let lastError: Unavailable | undefined;
       for (const runner of pool.snapshots()) {
         if (runner.status !== 'healthy') continue;
         const candidate = runner.plugins.find(p => p.pluginId === pluginId);
         if (!candidate) continue;
         const client = pool.find(runner.id)!.client;
-        await client.displays(pluginId, shutdown.signal, extract);
-        return candidate.manifest;
+        try {
+          await client.displays(pluginId, shutdown.signal, extract);
+          return candidate.manifest;
+        } catch (error) {
+          if (!(error instanceof Unavailable)) throw error;
+          lastError = error;
+        }
       }
+      if (lastError) throw lastError;
       return null;
     },
     canRegister: (pluginId: string) =>

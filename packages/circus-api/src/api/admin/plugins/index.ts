@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { httpError } from '../../../middleware/errorHandler.ts';
+import { Unavailable } from '../../../job-manager/runnerClient.ts';
 import { extractArchive } from '../../../job-manager/jobFiles.ts';
 import type { Models } from '../../../interface.ts';
 import { z } from 'zod';
@@ -87,7 +88,13 @@ export const handlePost: RouteMiddleware<typeof routes.postPlugin> = ({
       const displays = path.join(tmp, 'displays');
       const manifest = await jobManager.loadPlugin(pluginId, async body => {
         await fs.mkdir(displays);
-        await extractArchive(body, displays, undefined, true);
+        try {
+          await extractArchive(body, displays, undefined, true);
+        } catch (error) {
+          // A retry from another runner must start with an empty directory.
+          await fs.rm(displays, { recursive: true, force: true });
+          throw error;
+        }
       });
       if (!manifest)
         throw httpError(404, 'No available runner provides this image.');
@@ -129,6 +136,13 @@ export const handlePost: RouteMiddleware<typeof routes.postPlugin> = ({
         }
       });
       return ctx.body(null, 201);
+    } catch (error) {
+      if (error instanceof Unavailable)
+        throw httpError(
+          503,
+          'Could not retrieve plug-in files from any runner.'
+        );
+      throw error;
     } finally {
       await fs.rm(tmp, { recursive: true, force: true });
     }

@@ -156,6 +156,53 @@ describe('admin/plugins', () => {
     );
   });
 
+  test('refreshes only the display files and keeps them after a failed refresh', async t => {
+    const pluginId =
+      'd135e1fbb368e35f940ae8e6deb171e90273958dc3938de5a8237b73bb42d9c2';
+    const cache = path.join(
+      import.meta.dirname,
+      '../../../../test/plugin-cache',
+      pluginId
+    );
+    t.after(() => fs.rm(cache, { recursive: true, force: true }));
+    const url = 'api/admin/plugins/' + pluginId + '/displays';
+    const file = 'api/plugin-displays/' + pluginId + '/remoteEntry.js';
+    const before = (await client.get('api/plugins/' + pluginId)).data;
+    assert.equal((await apiTest.clients.bob.post(url, {})).status, 403);
+    assert.equal((await client.post(url, {})).status, 404);
+    let entry = 'remoteEntry.js';
+    let content = 'first';
+    t.mock.method(
+      apiTest.jobManager,
+      'loadPlugin',
+      async (
+        id: string,
+        extract: (stream: ReadableStream<Uint8Array>) => Promise<void>
+      ) => {
+        assert.equal(id, pluginId);
+        const bytes = await packTar([
+          {
+            header: { name: entry, type: 'file', size: content.length },
+            body: content
+          }
+        ]);
+        await extract(new Response(bytes).body!);
+        return { pluginName: 'Original', version: '0.1.0' };
+      }
+    );
+    assert.equal((await client.post(url, {})).status, 204);
+    assert.equal((await client.get(file)).data, 'first');
+    content = 'second';
+    assert.equal((await client.post(url, {})).status, 204);
+    entry = 'other.js';
+    assert.equal((await client.post(url, {})).status, 422);
+    assert.equal((await client.get(file)).data, 'second');
+    assert.deepEqual(
+      (await client.get('api/plugins/' + pluginId)).data,
+      before
+    );
+  });
+
   test('serializes runner toggles and requires confirmation for the last assignment', async t => {
     const pluginId =
       'd135e1fbb368e35f940ae8e6deb171e90273958dc3938de5a8237b73bb42d9c2';

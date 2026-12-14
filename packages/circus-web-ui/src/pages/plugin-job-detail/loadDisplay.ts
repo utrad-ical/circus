@@ -78,7 +78,7 @@ const createShareScope = (pluginId: string) =>
   );
 
 const loadContainer = async (pluginId: string): Promise<Container> => {
-  const baseUrl = `/api/plugin-displays/${pluginId}/displays/`;
+  const baseUrl = `/api/plugin-displays/${pluginId}/`;
   const res = await fetch(baseUrl + 'remoteEntry.js');
   if (!res.ok) throw new Error(`Failed to load displays of ${pluginId}`);
   const script = await res.text();

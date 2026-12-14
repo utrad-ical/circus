@@ -1,13 +1,14 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { httpError } from '../../../middleware/errorHandler.ts';
-import { Unavailable } from '../../../job-manager/runnerClient.ts';
+import { JobError, Unavailable } from '../../../job-manager/runnerClient.ts';
 import { extractArchive } from '../../../job-manager/jobFiles.ts';
 import type { Models } from '../../../interface.ts';
 import { z } from 'zod';
 import performSearch, { extractFilter } from '../../performSearch.ts';
 import { mongoFilter } from '../../../schemas/mongoFilter.ts';
-import type { RouteMiddleware } from '../../../typings/middlewares.ts';
+import type { RunnerPlugin } from '@utrad-ical/circus-api-schema/job-runner';
+import type { Deps, RouteMiddleware } from '../../../typings/middlewares.ts';
 import type * as routes from './routes.ts';
 
 // A single API process owns registration and edits. Check uniqueness and
@@ -107,31 +108,46 @@ export const handleSearch: RouteMiddleware<typeof routes.searchPlugins> = ({
   };
 };
 
-export const handlePost: RouteMiddleware<typeof routes.postPlugin> = ({
-  models,
-  jobManager,
-  pluginCachePath
-}) => {
+async function withPluginFiles(
+  { pluginCachePath, jobManager }: Deps,
+  pluginId: string,
+  save: (tmp: string, manifest: RunnerPlugin['manifest']) => Promise<void>
+) {
+  await fs.mkdir(pluginCachePath, { recursive: true });
+  const tmp = await fs.mkdtemp(path.join(pluginCachePath, '.register-'));
+  try {
+    const displays = path.join(tmp, 'displays');
+    const manifest = await jobManager.loadPlugin(pluginId, async body => {
+      await fs.mkdir(displays);
+      try {
+        await extractArchive(body, displays, undefined, true);
+      } catch (error) {
+        // A retry from another runner must start with an empty directory.
+        await fs.rm(displays, { recursive: true, force: true });
+        throw error;
+      }
+    });
+    if (!manifest)
+      throw httpError(404, 'No available runner provides this image.');
+    await save(tmp, manifest);
+  } catch (error) {
+    if (error instanceof Unavailable)
+      throw httpError(503, 'Could not retrieve plug-in files from any runner.');
+    if (error instanceof JobError)
+      throw httpError(422, 'Invalid custom display archive.');
+    throw error;
+  } finally {
+    await fs.rm(tmp, { recursive: true, force: true });
+  }
+}
+
+export const handlePost: RouteMiddleware<typeof routes.postPlugin> = deps => {
+  const { models, pluginCachePath } = deps;
   return async ctx => {
     const { pluginId } = ctx.req.valid('json');
     if (await models.plugin.findById(pluginId))
       throw httpError(409, 'This image is already registered.');
-    await fs.mkdir(pluginCachePath, { recursive: true });
-    const tmp = await fs.mkdtemp(path.join(pluginCachePath, '.register-'));
-    try {
-      const displays = path.join(tmp, 'displays');
-      const manifest = await jobManager.loadPlugin(pluginId, async body => {
-        await fs.mkdir(displays);
-        try {
-          await extractArchive(body, displays, undefined, true);
-        } catch (error) {
-          // A retry from another runner must start with an empty directory.
-          await fs.rm(displays, { recursive: true, force: true });
-          throw error;
-        }
-      });
-      if (!manifest)
-        throw httpError(404, 'No available runner provides this image.');
+    await withPluginFiles(deps, pluginId, async (tmp, manifest) => {
       const {
         pluginName,
         version,
@@ -169,16 +185,46 @@ export const handlePost: RouteMiddleware<typeof routes.postPlugin> = ({
           throw error;
         }
       });
-      return ctx.body(null, 201);
-    } catch (error) {
-      if (error instanceof Unavailable)
-        throw httpError(
-          503,
-          'Could not retrieve plug-in files from any runner.'
-        );
-      throw error;
-    } finally {
-      await fs.rm(tmp, { recursive: true, force: true });
-    }
+    });
+    return ctx.body(null, 201);
   };
+};
+
+export const handleRefreshDisplays: RouteMiddleware<
+  typeof routes.refreshDisplays
+> = deps => async ctx => {
+  const { pluginId } = await deps.models.plugin.findByIdOrFail(
+    ctx.req.param().pluginId
+  );
+  await withPluginFiles(deps, pluginId, async tmp => {
+    const incoming = path.join(tmp, 'displays');
+    const entry = await fs
+      .stat(path.join(incoming, 'remoteEntry.js'))
+      .catch(error => {
+        if (error.code !== 'ENOENT') throw error;
+      });
+    if (!entry?.isFile() || !entry.size)
+      throw httpError(422, 'The image has no custom display entry point.');
+    const dir = path.join(deps.pluginCachePath, pluginId);
+    const current = path.join(dir, 'displays');
+    const previous = tmp + '-previous';
+    await writePlugin(async () => {
+      await fs.mkdir(dir, { recursive: true });
+      const backedUp = await fs.rename(current, previous).then(
+        () => true,
+        error => {
+          if (error.code !== 'ENOENT') throw error;
+          return false;
+        }
+      );
+      try {
+        await fs.rename(incoming, current);
+      } catch (error) {
+        if (backedUp) await fs.rename(previous, current);
+        throw error;
+      }
+      if (backedUp) await fs.rm(previous, { recursive: true, force: true });
+    });
+  });
+  return ctx.body(null, 204);
 };

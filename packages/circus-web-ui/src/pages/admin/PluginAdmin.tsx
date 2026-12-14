@@ -16,6 +16,7 @@ import {
   useSuspenseQuery
 } from '@tanstack/react-query';
 import { api } from '#utils/api.ts';
+import useShowMessage from '#utils/useShowMessage.ts';
 import { allPluginsQuery, jobRunnersQuery } from '../../queries.ts';
 import type { DataGridColumnDefinition } from '#components/DataGrid.tsx';
 
@@ -32,6 +33,31 @@ const pluginIdColumn = {
   )
 };
 
+const RefreshDisplays = (props: { plugin: Plugin }) => {
+  const { plugin } = props;
+  const notify = useShowMessage();
+  const refresh = useMutation({
+    mutationFn: () =>
+      api('admin/plugins/' + plugin.pluginId + '/displays', { method: 'POST' }),
+    onSuccess: () =>
+      notify('Custom displays refreshed. Reload any open results pages.')
+  });
+  if (!plugin.displayStrategy.some(d => d.type?.startsWith('@'))) return null;
+  return (
+    <Button
+      size="small"
+      disabled={refresh.isPending}
+      icon="material-autorenew"
+      onClick={event => {
+        event.stopPropagation();
+        refresh.mutate();
+      }}
+    >
+      Refresh displays
+    </Button>
+  );
+};
+
 const listColumns: DataGridColumnDefinition<Plugin>[] = [
   pluginIdColumn,
   {
@@ -46,7 +72,8 @@ const listColumns: DataGridColumnDefinition<Plugin>[] = [
     )
   },
   { key: 'version', caption: 'Version' },
-  { key: 'description', caption: 'Description' }
+  { key: 'description', caption: 'Description' },
+  { renderer: ({ value }) => <RefreshDisplays plugin={value} /> }
 ];
 
 // The ID and the type cannot be changed

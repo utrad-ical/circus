@@ -611,3 +611,30 @@ test('a recovered exit releases capacity even while the last log events are pend
   await f.waitFor('recover-exit', 'finished');
   assert.equal(f.started.length, 2);
 });
+
+test('an uncertain cancellation still reserves its runner but permits uploads to others', async t => {
+  const f = await setup(t);
+  await f.host('first', [a]);
+  await f.host('other', [b]);
+  const m = f.manager({ maxConcurrentUploads: 1 });
+  await f.jobs.insertMany([
+    {
+      ...job('pending'),
+      status: 'processing',
+      execution: {
+        phase: 'submitting',
+        runnerId: 'first',
+        requestId: 'pending',
+        lastContactAt: new Date(),
+        cancelRequested: true
+      }
+    },
+    job('waiting'),
+    job('next', b)
+  ]);
+  await m.tick();
+  await f.waitFor('next', 'finished');
+  assert.equal((await f.get('waiting')).status, 'in_queue');
+  assert.equal((await f.get('pending')).status, 'processing');
+  assert.deepEqual(f.started, ['other']);
+});

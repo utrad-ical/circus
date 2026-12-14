@@ -63,7 +63,10 @@ export function createRunnerClient(config: Connection) {
     // Limit inactivity, not total execution or transfer time.
     const controller = new AbortController();
     const combined = AbortSignal.any([signal, controller.signal]);
-    const timeout = setTimeout(() => controller.abort(), 30000);
+    let readingInput = false;
+    const timeout = setTimeout(() => {
+      if (!readingInput) controller.abort();
+    }, 30000);
     const progress = () =>
       new TransformStream<Uint8Array, Uint8Array>({
         transform(bytes, out) {
@@ -77,21 +80,29 @@ export function createRunnerClient(config: Connection) {
     let sourceFailed = false;
     const upload =
       reader &&
-      new ReadableStream<Uint8Array>({
-        async pull(out) {
-          const { value, done } = await reader.read().catch(error => {
-            sourceFailed = true;
-            throw error;
-          });
-          if (done) return out.close();
-          if (value.length) {
-            timeout.refresh();
-            await options.onUpload?.();
-          }
-          out.enqueue(value);
+      new ReadableStream<Uint8Array>(
+        {
+          async pull(out) {
+            // Reading the next DICOM series can take longer than the network
+            // timeout. Refresh also restarts a timer that fired during the read.
+            readingInput = true;
+            try {
+              const { value, done } = await reader.read().catch(error => {
+                sourceFailed = true;
+                throw error;
+              });
+              if (done) return out.close();
+              if (value.length) await options.onUpload?.();
+              out.enqueue(value);
+            } finally {
+              readingInput = false;
+              if (!combined.aborted) timeout.refresh();
+            }
+          },
+          cancel: reason => reader.cancel(reason)
         },
-        cancel: reason => reader.cancel(reason)
-      });
+        { highWaterMark: 0 }
+      );
     try {
       const init = {
         method: options.method,

@@ -101,6 +101,7 @@ export function createJobManager(options: unknown, deps: Dependencies) {
       const execution = job.execution!;
       if (
         uploading(execution.phase) &&
+        !execution.cancelRequested &&
         pool.find(execution.runnerId)?.healthy
       ) {
         if (uploads >= config.maxConcurrentUploads) continue;

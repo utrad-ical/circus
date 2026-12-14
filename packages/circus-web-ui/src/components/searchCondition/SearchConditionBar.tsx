@@ -122,8 +122,16 @@ const SearchConditionBar: FC<{
   onChange: (value: SearchNode | null) => void;
   /** Buttons placed after the others (e.g., saving a preset) */
   actions?: ReactNode;
+  textPlaceholder?: string;
 }> = props => {
-  const { fields, schemaFields, value, onChange, actions } = props;
+  const {
+    fields,
+    schemaFields,
+    value,
+    onChange,
+    actions,
+    textPlaceholder = 'modality:CT age:>=40 (sex:F OR -seriesDate:<-1y)'
+  } = props;
   const [text, setText] = useState<string | null>(null);
   const [textError, setTextError] = useState<string | null>(null);
 
@@ -174,7 +182,7 @@ const SearchConditionBar: FC<{
             className={styles.textInput}
             value={text}
             aria-invalid={textError ? true : undefined}
-            placeholder="modality:CT age:>=40 (sex:F OR -seriesDate:<-1y)"
+            placeholder={textPlaceholder}
             onChange={ev => {
               setText(ev.target.value);
               setTextError(null);

@@ -3,6 +3,7 @@ import React, { type FC } from 'react';
 import type { Plugin } from '@utrad-ical/circus-api-schema';
 import BodyPartIcon from '#components/BodyPartIcon.tsx';
 import IconEditor from './IconEditor.tsx';
+import PluginInputsEditor from './PluginInputsEditor.tsx';
 import CopyToClipboardButton from '#components/CopyToClipboardButton.tsx';
 import JsonEditor from './JsonEditor.tsx';
 import * as et from '#components/editorTypes.tsx';
@@ -16,6 +17,8 @@ import {
   useSuspenseQuery
 } from '@tanstack/react-query';
 import { api } from '#utils/api.ts';
+import { ApiHttpError } from '#utils/apiHttpError.ts';
+import { apiErrorMessage } from '#utils/apiErrorMessage.ts';
 import useShowMessage from '#utils/useShowMessage.ts';
 import { allPluginsQuery, jobRunnersQuery } from '../../queries.ts';
 import type { DataGridColumnDefinition } from '#components/DataGrid.tsx';
@@ -33,12 +36,33 @@ const pluginIdColumn = {
   )
 };
 
+const pluginErrors = [404, 409, 422, 503];
+const usePluginError = () => {
+  const notify = useShowMessage();
+  return (error: Error) => {
+    if (
+      !(error instanceof ApiHttpError) ||
+      !pluginErrors.includes(error.response.status)
+    )
+      return;
+    const data = error.response.data as { error?: unknown } | null;
+    notify(
+      typeof data?.error === 'string' ? data.error : apiErrorMessage(error),
+      'danger'
+    );
+  };
+};
+
 const RefreshDisplays = (props: { plugin: Plugin }) => {
   const { plugin } = props;
   const notify = useShowMessage();
   const refresh = useMutation({
     mutationFn: () =>
-      api('admin/plugins/' + plugin.pluginId + '/displays', { method: 'POST' }),
+      api('admin/plugins/' + plugin.pluginId + '/displays', {
+        method: 'POST',
+        handleErrors: pluginErrors
+      }),
+    onError: usePluginError(),
     onSuccess: () =>
       notify('Custom displays refreshed. Reload any open results pages.')
   });
@@ -81,6 +105,7 @@ const editorProperties = [
   { key: 'pluginName', caption: 'Plug-in Name', editor: et.text() },
   { key: 'version', caption: 'Version', editor: et.text() },
   { key: 'icon', caption: 'Icon', editor: IconEditor },
+  { key: 'inputs', caption: 'Inputs', editor: PluginInputsEditor },
   { key: 'displayStrategy', caption: 'Display Strategy', editor: JsonEditor }
 ] satisfies PropertyEditorProperties<Plugin>;
 
@@ -93,7 +118,12 @@ const AvailablePlugins = () => {
   const queryClient = useQueryClient();
   const register = useMutation({
     mutationFn: (pluginId: string) =>
-      api('admin/plugins', { method: 'post', data: { pluginId } }),
+      api('admin/plugins', {
+        method: 'post',
+        data: { pluginId },
+        handleErrors: pluginErrors
+      }),
+    onError: usePluginError(),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ['admin/plugins'] })
   });

@@ -22,6 +22,14 @@ const positiveInt = (
   return Number(value);
 };
 
+export function withWaitingReason<
+  T extends { status: string; pluginId: string }
+>(job: T, manager: Deps['jobManager']) {
+  const reason =
+    job.status === 'in_queue' && manager.waitingReason(job.pluginId);
+  return reason ? { ...job, waitingReason: reason } : job;
+}
+
 const states = ['wait', 'processing', 'all'];
 
 /**
@@ -29,7 +37,7 @@ const states = ['wait', 'processing', 'all'];
  * With `userEmail`, only the jobs of that user are included.
  */
 export const listQueuedJobs = async (
-  { models }: Pick<Deps, 'models'>,
+  { models, jobManager }: Pick<Deps, 'models' | 'jobManager'>,
   ctx: CircusContext,
   userEmail?: string
 ) => {
@@ -56,7 +64,10 @@ export const listQueuedJobs = async (
     limit
   });
   const items = [];
-  while (await cursor.hasNext()) items.push(await cursor.next());
+  while (await cursor.hasNext()) {
+    const job = await cursor.next();
+    if (job) items.push(withWaitingReason(job, jobManager));
+  }
   return { items, page, totalItems: await cursor.count() };
 };
 

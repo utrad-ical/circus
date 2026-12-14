@@ -1,6 +1,7 @@
 import { defineRoute, defineRouteGroup, route } from '../../defineRoute.ts';
 import { z } from 'zod';
 import { searchResultOf } from '../../schemas/derive.ts';
+import { handleLog } from './log.ts';
 import createPluginJob from './createPluginJob.ts';
 import {
   handleDeleteFeedback,
@@ -15,7 +16,7 @@ import {
 import {
   pluginJobCreate,
   pluginJobCreated,
-  pluginJobDoc,
+  pluginJobView,
   pluginJobFeedbackCreate,
   pluginJobFeedbacks,
   pluginJobPatch,
@@ -35,7 +36,7 @@ export const postPluginJob = defineRoute({
 export const patchPluginJob = defineRoute({
   verb: 'patch',
   path: '/plugin-jobs/:jobId',
-  description: 'Cancels or invalidates an existing plug-in job.',
+  description: 'Cancels, reprioritizes or invalidates an existing plug-in job.',
   requiredPluginPrivilege: 'readPlugin',
   requiredSeriesDomainCheck: true,
   request: pluginJobPatch
@@ -61,7 +62,15 @@ export const getPluginJob = defineRoute({
   description: 'Returns the detail of the specified plug-in job.',
   requiredPluginPrivilege: 'readPlugin',
   requiredSeriesDomainCheck: true,
-  response: pluginJobDoc
+  response: pluginJobView
+});
+
+export const getJobLog = defineRoute({
+  verb: 'get',
+  path: '/plugin-jobs/:jobId/log',
+  description: 'Streams saved and live job logs. Resume with Last-Event-ID.',
+  requiredPluginPrivilege: 'readPlugin',
+  requiredSeriesDomainCheck: true
 });
 
 export const getAttachmentList = defineRoute({
@@ -129,6 +138,7 @@ export default defineRouteGroup({
     route(searchPluginJobs, handleSearch),
     route(searchPluginJobsInMyList, handleSearch),
     route(getPluginJob, handleGet),
+    route(getJobLog, handleLog),
     route(getAttachmentList, handleGetAttachmentList),
     route(getAttachment, handleGetAttachment),
     route(postConsensualFeedback, handlePostFeedback(true)),

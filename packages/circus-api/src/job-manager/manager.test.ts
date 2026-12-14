@@ -274,6 +274,10 @@ test('chooses runnable jobs by priority, registration order and runner order', a
     job('third', b, 10)
   ]);
   await Promise.all([m.tick(), m.tick()]);
+  assert.deepEqual(
+    m.runners().map(r => r.slotJobIds),
+    [['first'], ['second']]
+  );
   assert.equal((await f.get('first')).execution?.runnerId, 'local');
   assert.equal((await f.get('second')).execution?.runnerId, 'other');
   assert.equal((await f.get('third')).status, 'in_queue');
@@ -408,6 +412,12 @@ test('waits indefinitely when a runner is unreachable or incompatible and honors
   await m.refresh();
   await m.tick();
   assert.equal(m.runners()[0].status, 'incompatible');
+  assert.equal(m.runners()[0].version, 'other');
+  assert.ok(m.runners()[0].checkedAt);
+  assert.match(m.runners()[0].error!, /Expected version/);
+  first.network.intercept = async () => new Response(null, { status: 401 });
+  await m.refresh();
+  assert.equal(m.runners()[0].error, 'Runner authentication failed');
   assert.equal((await f.get('later')).status, 'in_queue');
   assert.equal(f.started.length, 0);
   first.network.intercept = async (req, send) =>

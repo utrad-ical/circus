@@ -65,6 +65,13 @@ export const pluginJobDoc = z
   })
   .describe('Represents a CIRCUS CS plug-in job.');
 
+// Waiting reasons depend on current runner availability and are not persisted.
+export const pluginJobView = pluginJobDoc.extend({
+  waitingReason: z
+    .enum(['missing', 'unavailable', 'full', 'uploadLimit'])
+    .optional()
+});
+
 /**
  * A plug-in job returned by the search endpoints, without the results,
  * and with the domain and the patient info of the first series.

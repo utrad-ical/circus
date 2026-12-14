@@ -1,6 +1,6 @@
 import type { Connection } from '@utrad-ical/circus-api-schema/job-manager';
 import type { RunnerPlugin } from '@utrad-ical/circus-api-schema/job-runner';
-import { createRunnerClient } from './runnerClient.ts';
+import { createRunnerClient, Unavailable } from './runnerClient.ts';
 
 export function createRunnerPool(connections: Connection[]) {
   const entries = connections.map(connection => {
@@ -9,6 +9,9 @@ export function createRunnerPool(connections: Connection[]) {
     let plugins: RunnerPlugin[] = [];
     let running: number | null = null;
     let retryAt = 0;
+    let version: string | null = null;
+    let checkedAt: Date | null = null;
+    let error: string | null = null;
     return {
       client,
       get healthy() {
@@ -29,9 +32,19 @@ export function createRunnerPool(connections: Connection[]) {
           running = result.running;
           status = result.status;
           plugins = result.plugins;
-        } catch {
+          version = result.version;
+          error = result.error;
+        } catch (err) {
           running = null;
           status = 'unavailable';
+          error =
+            err instanceof Unavailable
+              ? err.message
+              : err instanceof Error && err.name === 'TimeoutError'
+                ? 'Health check timed out'
+                : 'Invalid runner response';
+        } finally {
+          checkedAt = new Date();
         }
       },
       snapshot: () => ({
@@ -39,6 +52,9 @@ export function createRunnerPool(connections: Connection[]) {
         endpoint: connection.endpoint,
         maxConcurrency: client.maxConcurrency,
         status,
+        version,
+        checkedAt,
+        error,
         plugins,
         running,
         retryAt: retryAt > Date.now() ? new Date(retryAt) : null
@@ -46,12 +62,12 @@ export function createRunnerPool(connections: Connection[]) {
     };
   });
 
-  const available = (used: Map<string, number>) =>
+  const available = (used: Map<string, string[]>) =>
     entries.filter(
       r =>
         r.healthy &&
         !r.busy &&
-        (used.get(r.client.id) ?? 0) < r.client.maxConcurrency
+        (used.get(r.client.id)?.length ?? 0) < r.client.maxConcurrency
     );
   return {
     refresh: (signal: AbortSignal) =>

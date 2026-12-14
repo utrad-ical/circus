@@ -392,6 +392,24 @@ describe('plugin-job registration', () => {
 });
 
 describe('job cancellation', () => {
+  test('only a job manager can reprioritize a waiting job', async () => {
+    const url = 'api/plugin-jobs/01gr80z2v58f9jytq60snybgfa';
+    assert.equal((await bob.patch(url, { priority: 10 })).status, 403);
+    assert.equal((await dave.patch(url, { priority: 10 })).status, 204);
+    const { data } = await bob.get(url);
+    assert.equal(data.priority, 10);
+    assert.equal(data.waitingReason, 'missing');
+    assert.equal((await dave.patch(url, { abandon: true })).status, 400);
+    assert.equal(
+      (
+        await dave.patch('api/plugin-jobs/01dxgwv3k0medrvhdag4mpw9wa', {
+          priority: 1
+        })
+      ).status,
+      422
+    );
+  });
+
   test('cancel a job', async () => {
     const res = await dave.request({
       method: 'patch',

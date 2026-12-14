@@ -78,7 +78,7 @@ export function createJobManager(options: unknown, deps: Dependencies) {
     nextProbe = Date.now() + config.healthIntervalSeconds * 1000;
   };
 
-  let used = new Map<string, number>();
+  let used = new Map<string, string[]>();
   let uploads = 0;
   const cycle = async () => {
     if (Date.now() >= nextProbe) await refresh();
@@ -91,10 +91,14 @@ export function createJobManager(options: unknown, deps: Dependencies) {
       .toArray();
     used = new Map();
     uploads = 0;
-    const reserve = (id: string) => used.set(id, (used.get(id) ?? 0) + 1);
+    const reserve = (id: string, jobId: string) => {
+      const ids = used.get(id);
+      if (ids) ids.push(jobId);
+      else used.set(id, [jobId]);
+    };
     for (const job of processing) {
       const execution = job.execution!;
-      if (holdsSlot(execution.phase)) reserve(execution.runnerId);
+      if (holdsSlot(execution.phase)) reserve(execution.runnerId, job.jobId);
       if (uploading(execution.phase) && inProgress.has(job.jobId)) uploads++;
     }
     for (const job of processing) {
@@ -125,7 +129,7 @@ export function createJobManager(options: unknown, deps: Dependencies) {
       };
       const next = await jobs.findOne(waiting, {
         sort: { priority: -1, createdAt: 1, _id: 1 },
-        projection: { pluginId: 1, jobId: 1 }
+        projection: { pluginId: 1, jobId: 1, priority: 1 }
       });
       if (!next || shutdown.signal.aborted || active.has(next.jobId)) return;
       const runner = pool.available(used).find(r => r.supports(next.pluginId));
@@ -138,7 +142,7 @@ export function createJobManager(options: unknown, deps: Dependencies) {
         phase: 'preparing'
       };
       const job = await jobs.findOneAndUpdate(
-        { _id: next._id, status: 'in_queue' },
+        { _id: next._id, status: 'in_queue', priority: next.priority },
         {
           $set: {
             status: 'processing',
@@ -151,7 +155,7 @@ export function createJobManager(options: unknown, deps: Dependencies) {
       );
       if (!job) continue;
       uploads++;
-      reserve(execution.runnerId);
+      reserve(execution.runnerId, job.jobId);
       launch({ ...job, execution });
     }
   };
@@ -179,7 +183,11 @@ export function createJobManager(options: unknown, deps: Dependencies) {
       await pending;
       await Promise.all([...active.values()].map(a => a.done));
     },
-    runners: pool.snapshots,
+    runners: () =>
+      pool.snapshots().map(runner => ({
+        ...runner,
+        slotJobIds: used.get(runner.id) ?? []
+      })),
     async loadPlugin(
       pluginId: string,
       extract: (body: ReadableStream<Uint8Array>) => Promise<void>
@@ -208,6 +216,13 @@ export function createJobManager(options: unknown, deps: Dependencies) {
       if (availability !== 'available') return availability;
       if (!pool.available(used).some(r => r.supports(pluginId))) return 'full';
       return uploads >= config.maxConcurrentUploads ? 'uploadLimit' : null;
+    },
+    async changePriority(jobId: string, priority: number) {
+      const result = await jobs.updateOne(
+        { jobId, status: 'in_queue', priority: { $exists: true } },
+        { $set: { priority, updatedAt: new Date() } }
+      );
+      return result.matchedCount === 1;
     },
     async cancel(jobId: string) {
       const now = new Date();

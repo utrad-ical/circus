@@ -163,6 +163,10 @@ describe('admin/plugins', () => {
       {
         id: 'local',
         running: 0,
+        slotJobIds: [],
+        version: '2.0.0',
+        checkedAt: new Date(),
+        error: null,
         maxConcurrency: 1,
         retryAt: null,
         endpoint: 'http://job-runner:8080',

@@ -49,6 +49,10 @@ export const jobRunners = z.array(
     endpoint: z.string(),
     maxConcurrency: z.int(),
     running: z.int().nullable(),
+    slotJobIds: z.array(z.string()),
+    version: z.string().nullable(),
+    checkedAt: dateField().nullable(),
+    error: z.string().nullable(),
     status: z.enum(['healthy', 'incompatible', 'unavailable']),
     retryAt: dateField().nullable(),
     plugins: z.array(

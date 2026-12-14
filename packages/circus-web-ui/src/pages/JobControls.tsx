@@ -6,6 +6,7 @@ import DropdownButton from '#components/DropdownButton.tsx';
 import MenuItem from '#components/MenuItem.tsx';
 import { confirm } from '#components/dialogs.tsx';
 import { api } from '#utils/api.ts';
+import { invalidateLists } from '#utils/searchList.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
 import useShowMessage from '#utils/useShowMessage.ts';
 
@@ -127,7 +128,7 @@ export const useJobControls = (job: JobSummary, admin = false) => {
     onSettled: () =>
       Promise.all(
         ['plugin-jobs', 'plugin-job-queue', 'admin/plugin-job-queue'].map(key =>
-          client.invalidateQueries({ queryKey: [key] })
+          invalidateLists(client, key)
         )
       )
   });

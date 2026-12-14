@@ -1,18 +1,13 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useJobControls } from '../JobControls.tsx';
 import { useSetAtom } from 'jotai';
 import {
-  invalidateLists,
   type ListState,
   nextPreviousListAtom,
   useSelection
 } from '#utils/searchList.ts';
-import type {
-  PluginJobPatch,
-  PluginJobSearchItem
-} from '@utrad-ical/circus-api-schema';
+import type { PluginJobSearchItem } from '@utrad-ical/circus-api-schema';
 import u from '#components/utilities.module.css';
 import Button from '#components/Button.tsx';
-import { confirm } from '#components/dialogs.tsx';
 import type {
   DataGridColumnDefinition,
   DataGridRenderer
@@ -29,8 +24,6 @@ import { searchPages } from '#utils/searchPresets.ts';
 import React, { Fragment, useContext } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import styles from './PluginJobSearchResults.module.css';
-import { api } from '#utils/api.ts';
-import useShowMessage from '#utils/useShowMessage.ts';
 import {
   Executer,
   FeedbackRenderer,
@@ -43,34 +36,19 @@ import {
 
 const Operation: DataGridRenderer<PluginJobSearchItem> = props => {
   const { value: job } = props;
-  const showMessage = useShowMessage();
+  const actions = useJobControls(job);
   const ids = useContext(ResultIdsContext);
   const setNextPreviousList = useSetAtom(nextPreviousListAtom);
-  const queryClient = useQueryClient();
   const navigate = useNavigate();
 
   const handleViewClick = () => {
-    if (job.status !== 'finished') return;
     setNextPreviousList(ids);
     navigate({ to: '/plugin-job/$jobId', params: { jobId: job.jobId } });
-  };
-
-  const handleMenuClick = async (selection: any) => {
-    if (!(await confirm(`Are you sure you want to ${selection} this job?`))) {
-      return;
-    }
-    await api<unknown, PluginJobPatch>(`/plugin-jobs/${job.jobId}`, {
-      method: 'PATCH',
-      data: { status: selection === 'cancel' ? 'cancelled' : 'invalidated' }
-    });
-    showMessage(`Job ${selection}ed successfully.`, 'success', { short: true });
-    invalidateLists(queryClient, 'plugin-jobs');
   };
 
   return (
     <Fragment>
       <Button
-        disabled={job.status !== 'finished'}
         icon="circus-series"
         size="small"
         variant="primary"
@@ -84,12 +62,17 @@ const Operation: DataGridRenderer<PluginJobSearchItem> = props => {
         title={<Icon icon="material-more_horiz" />}
         align="end"
         noCaret
-        onSelect={handleMenuClick}
+        disabled={
+          actions.isPending || (!actions.canCancel && !actions.canInvalidate)
+        }
+        onSelect={key =>
+          key === 'cancel' ? actions.cancel() : actions.invalidate()
+        }
       >
-        <MenuItem eventKey="cancel" disabled={job.status !== 'in_queue'}>
+        <MenuItem eventKey="cancel" disabled={!actions.canCancel}>
           Cancel
         </MenuItem>
-        <MenuItem eventKey="invalidate" disabled={job.status !== 'finished'}>
+        <MenuItem eventKey="invalidate" disabled={!actions.canInvalidate}>
           Invalidate
         </MenuItem>
       </DropdownButton>

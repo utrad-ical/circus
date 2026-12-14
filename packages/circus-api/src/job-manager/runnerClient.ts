@@ -117,7 +117,11 @@ export function createRunnerClient(config: Connection) {
       });
       if (res.status >= 500 || res.status === 401 || res.status === 403) {
         await res.body?.cancel();
-        throw new Unavailable('Runner unavailable');
+        throw new Unavailable(
+          res.status === 401 || res.status === 403
+            ? 'Runner authentication failed'
+            : 'Runner unavailable (HTTP ' + res.status + ')'
+        );
       }
       const body =
         res.body?.pipeThrough(progress(), { signal: combined }) ??
@@ -148,10 +152,26 @@ export function createRunnerClient(config: Connection) {
     async probe(signal: AbortSignal) {
       const health = await get('/health', signal, runnerHealth);
       if (health.id !== id || health.version !== pkg.version)
-        return { status: 'incompatible' as const, plugins: [], running: null };
-      if (health.status !== 'healthy') throw new Unavailable();
+        return {
+          status: 'incompatible' as const,
+          version: health.version,
+          error:
+            health.id !== id
+              ? 'Runner ID mismatch'
+              : 'Expected version ' + pkg.version,
+          plugins: [],
+          running: null
+        };
+      if (health.status !== 'healthy')
+        throw new Unavailable('Runner reported unhealthy status');
       const plugins = await get('/plugins', signal, z.array(runnerPlugin));
-      return { status: 'healthy' as const, plugins, running: health.running };
+      return {
+        status: 'healthy' as const,
+        version: health.version,
+        error: null,
+        plugins,
+        running: health.running
+      };
     },
     displays(
       pluginId: string,

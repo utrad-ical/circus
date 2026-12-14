@@ -1,3 +1,4 @@
+import { withWaitingReason } from '../plugin-job-queue/index.ts';
 import { httpError } from '../../middleware/errorHandler.ts';
 import fs from 'fs';
 import { Readable } from 'node:stream';
@@ -43,7 +44,7 @@ const maskPatientInfo = (ctx: CircusContext) => {
 };
 
 /**
- * Cancels or invalidates a job.
+ * Cancels, reprioritizes or invalidates a job.
  */
 export const handlePatch: RouteMiddleware<typeof routes.patchPluginJob> = ({
   transactionManager,
@@ -51,13 +52,21 @@ export const handlePatch: RouteMiddleware<typeof routes.patchPluginJob> = ({
 }) => {
   return async ctx => {
     const { jobId } = ctx.req.param();
-    const { status: newStatus } = ctx.req.valid('json');
+    const patch = ctx.req.valid('json');
     const job = ctx.var.job;
     const roles =
       ctx.var.userPrivileges.accessiblePlugins.find(
         p => p.pluginId === job.pluginId
       )?.roles ?? [];
-    if (newStatus === 'cancelled') {
+    if ('priority' in patch) {
+      if (!roles.includes('manageJobs'))
+        throw httpError(
+          403,
+          'You do not have permission to change job priority.'
+        );
+      if (!(await jobManager.changePriority(jobId, patch.priority)))
+        throw httpError(422, 'Only waiting jobs can be reprioritized.');
+    } else if (patch.status === 'cancelled') {
       if (
         !roles.includes('manageJobs') &&
         !(
@@ -84,7 +93,7 @@ export const handlePatch: RouteMiddleware<typeof routes.patchPluginJob> = ({
             status.UNPROCESSABLE_ENTITY,
             'Only finished jobs can be invalidated.'
           );
-        await models.pluginJob.modifyOne(jobId, { status: newStatus });
+        await models.pluginJob.modifyOne(jobId, { status: patch.status });
       });
     }
     return ctx.body(null, 204);
@@ -341,15 +350,10 @@ export const handleSearch: RouteMiddleware<
   };
 };
 
-export const handleGet: RouteMiddleware<typeof routes.getPluginJob> = ({
-  models
-}) => {
-  return async (ctx, json) => {
-    const jobId = ctx.req.param().jobId;
-    const job = await models.pluginJob.findByIdOrFail(jobId);
-    return json(job);
-  };
-};
+export const handleGet: RouteMiddleware<typeof routes.getPluginJob> =
+  ({ jobManager }) =>
+  async (ctx, json) =>
+    json(withWaitingReason(ctx.var.job, jobManager));
 
 export const handleGetAttachmentList: RouteMiddleware<
   typeof routes.getAttachmentList

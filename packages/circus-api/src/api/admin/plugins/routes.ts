@@ -1,7 +1,15 @@
 import { defineRoute, defineRouteGroup, route } from '../../../defineRoute.ts';
-import { registerPlugin } from '@utrad-ical/circus-api-schema/job-manager';
+import {
+  registerPlugin,
+  runnerPluginPatch
+} from '@utrad-ical/circus-api-schema/job-manager';
 import { searchResultOf } from '../../../schemas/derive.ts';
-import { handlePatch, handlePost, handleSearch } from './index.ts';
+import {
+  handlePatch,
+  handlePost,
+  handleSearch,
+  handleRunnerPatch
+} from './index.ts';
 import { pluginDoc, pluginPatch } from '@utrad-ical/circus-api-schema';
 
 export const searchPlugins = defineRoute({
@@ -21,6 +29,15 @@ export const patchPlugin = defineRoute({
   request: pluginPatch
 });
 
+export const patchRunnerPlugin = defineRoute({
+  verb: 'patch',
+  path: '/admin/plugins/:pluginId/runners/:runnerId',
+  description:
+    'Enables or disables new assignments of a plug-in to one runner.',
+  requiredGlobalPrivilege: 'manageServer',
+  request: runnerPluginPatch
+});
+
 export const postPlugin = defineRoute({
   verb: 'post',
   path: '/admin/plugins',
@@ -35,6 +52,7 @@ export default defineRouteGroup({
   routes: [
     route(searchPlugins, handleSearch),
     route(patchPlugin, handlePatch),
+    route(patchRunnerPlugin, handleRunnerPatch),
     route(postPlugin, handlePost)
   ]
 });

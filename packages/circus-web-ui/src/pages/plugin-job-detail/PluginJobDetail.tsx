@@ -49,6 +49,7 @@ import {
 } from '../search/SearchResultRenderer.tsx';
 import DeleteFeedbackModal from './DeleteFeedbackModal.tsx';
 import InvestigateJobModal from './InvestigateJobModal.tsx';
+import JobProgress from './JobProgress.tsx';
 import MainDisplay from './MainDisplay.tsx';
 import PersonalConsensualSwitch from './PersonalConsensualSwitch.tsx';
 import loadDisplay from './loadDisplay.ts';
@@ -115,12 +116,7 @@ const RelevantJobs: React.FC<{
             currentJobId === value.jobId ? null : (
               <div className="register">
                 <Link to="/plugin-job/$jobId" params={{ jobId: value.jobId }}>
-                  <Button
-                    disabled={value.status !== 'finished'}
-                    icon="circus-series"
-                    size="small"
-                    variant="primary"
-                  >
+                  <Button icon="circus-series" size="small" variant="primary">
                     View
                   </Button>
                 </Link>
@@ -145,7 +141,22 @@ const RelevantJobs: React.FC<{
 
 const dataOf = <T,>(results: { data: T }[]) => results.map(r => r.data);
 
-const PluginJobDetail: React.FC<{}> = props => {
+const PluginJobDetail = () => {
+  const { jobId } = useParams({ from: '/app/plugin-job/$jobId' });
+  const { data: job } = useSuspenseQuery({
+    ...pluginJobQuery(jobId),
+    refetchOnMount: false,
+    refetchInterval: query => {
+      const status = query.state.data?.status;
+      return status === 'in_queue' || status === 'processing' ? 1500 : false;
+    }
+  });
+  if (job.status !== 'finished' && job.status !== 'invalidated')
+    return <JobProgress key={jobId} job={job} />;
+  return <JobResults job={job} />;
+};
+
+const JobResults = ({ job }: { job: PluginJob }) => {
   const { jobId } = useParams({ from: '/app/plugin-job/$jobId' });
   const initialMode =
     useSearch({ from: '/app/plugin-job/$jobId' }).initialmode ?? '';
@@ -165,12 +176,6 @@ const PluginJobDetail: React.FC<{}> = props => {
   );
   const queryClient = useQueryClient();
 
-  // Loaded by the route; reloaded only after the feedback changes,
-  // so that the feedback being entered is not reset
-  const { data: job } = useSuspenseQuery({
-    ...pluginJobQuery(jobId),
-    refetchOnMount: false
-  });
   const { data: pluginData } = useSuspenseQuery(pluginQuery(job.pluginId));
   const seriesUids = useMemo(
     () => Array.from(new Set(job.series.map(s => s.seriesUid))),

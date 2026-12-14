@@ -19,8 +19,9 @@ export default defineRouteGroup({
           json(
             jobManager.runners().map(({ plugins, ...runner }) => ({
               ...runner,
-              plugins: plugins.map(({ pluginId, manifest }) => ({
+              plugins: plugins.map(({ pluginId, manifest, enabled }) => ({
                 pluginId,
+                enabled,
                 pluginName: manifest.pluginName,
                 version: manifest.version
               }))

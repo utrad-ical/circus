@@ -2,20 +2,15 @@ import { httpError } from '../../middleware/errorHandler.ts';
 import type { RouteMiddleware } from '../../typings/middlewares.ts';
 import type * as routes from './routes.ts';
 
-export const handleGet: RouteMiddleware<typeof routes.getPlugin> = ({
-  models
-}) => {
+export const handleGet: RouteMiddleware<typeof routes.getPlugin> = () => {
   return async (ctx, json) => {
     const pluginId = ctx.req.param().pluginId;
-    if (
-      !ctx.var.userPrivileges.accessiblePlugins.find(
-        p => p.roles.includes('readPlugin') && p.pluginId === pluginId
-      )
-    ) {
-      throw httpError(403, `You do not have permission to get this plugin.`);
-    }
-    const plugin = await models.plugin.findByIdOrFail(pluginId);
-    return json(plugin);
+    const access = ctx.var.userPrivileges.accessiblePlugins.find(
+      p => p.roles.includes('readPlugin') && p.pluginId === pluginId
+    );
+    if (!access)
+      throw httpError(403, 'You do not have permission to get this plugin.');
+    return json(access.plugin);
   };
 };
 

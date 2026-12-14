@@ -190,6 +190,8 @@ async function setup(t: TestContext) {
       .filter(Boolean)
       .map(s => jobLogEntry.parse(JSON.parse(s)));
   return {
+    db,
+    cleanup,
     jobs,
     get,
     waitFor,
@@ -261,6 +263,40 @@ test('loads a plug-in from the next matching runner if the first goes offline', 
   );
 });
 
+test('restores runner exclusions, skips disabled jobs and resumes them when enabled', async t => {
+  const f = await setup(t);
+  await f.host('first', [a, b]);
+  await f.host('second', [a]);
+  const definitions = f.db.collection('pluginDefinitions');
+  const { insertedId } = await definitions.insertOne({
+    pluginId: a,
+    disabledRunnerIds: ['first', 'second']
+  });
+  f.cleanup.push(async () => {
+    await definitions.deleteOne({ _id: insertedId });
+  });
+  const m = f.manager();
+  await f.jobs.insertMany([job('waiting', a, 10), job('other', b)]);
+  await m.tick();
+  assert.equal(m.canRegister(a), true);
+  assert.equal(m.waitingReason(a), 'disabled');
+  assert.equal((await f.get('waiting')).status, 'in_queue');
+  await f.waitFor('other', 'finished');
+  m.setDisabledRunners(a, ['first']);
+  await m.refresh();
+  assert.equal(
+    m.runners()[0].plugins.find(p => p.pluginId === a)?.enabled,
+    false
+  );
+  await m.tick();
+  m.setDisabledRunners(a, ['first', 'second']);
+  assert.equal(
+    (await f.waitFor('waiting', 'finished')).execution?.runnerId,
+    'second'
+  );
+  assert.deepEqual(f.started, ['first', 'second']);
+});
+
 test('chooses runnable jobs by priority, registration order and runner order', async t => {
   const f = await setup(t);
   await f.host('local', [a]);
@@ -274,6 +310,10 @@ test('chooses runnable jobs by priority, registration order and runner order', a
     job('third', b, 10)
   ]);
   await Promise.all([m.tick(), m.tick()]);
+  assert.deepEqual(
+    m.runners().map(r => r.slotJobIds),
+    [['first'], ['second']]
+  );
   assert.equal((await f.get('first')).execution?.runnerId, 'local');
   assert.equal((await f.get('second')).execution?.runnerId, 'other');
   assert.equal((await f.get('third')).status, 'in_queue');
@@ -408,6 +448,12 @@ test('waits indefinitely when a runner is unreachable or incompatible and honors
   await m.refresh();
   await m.tick();
   assert.equal(m.runners()[0].status, 'incompatible');
+  assert.equal(m.runners()[0].version, 'other');
+  assert.ok(m.runners()[0].checkedAt);
+  assert.match(m.runners()[0].error!, /Expected version/);
+  first.network.intercept = async () => new Response(null, { status: 401 });
+  await m.refresh();
+  assert.equal(m.runners()[0].error, 'Runner authentication failed');
   assert.equal((await f.get('later')).status, 'in_queue');
   assert.equal(f.started.length, 0);
   first.network.intercept = async (req, send) =>

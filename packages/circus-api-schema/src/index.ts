@@ -25,6 +25,7 @@ export { permanentToken } from './permanentToken.ts';
 export { plugin, pluginCreate, pluginDoc, pluginPatch } from './plugin.ts';
 export {
   pluginJobDoc,
+  pluginJobView,
   pluginJobSearchResult,
   pluginJobStatus
 } from './pluginJob.ts';

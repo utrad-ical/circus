@@ -106,9 +106,17 @@ export const pluginJobCreate = z.strictObject({
 
 export const pluginJobCreated = z.strictObject({ jobId: z.string() });
 
-export const pluginJobPatch = z.strictObject({
-  status: z.enum(['cancelled', 'invalidated'])
-});
+const changePriority = z.strictObject({ priority: z.int() });
+export const pluginJobPatch = z.union([
+  z.strictObject({ status: z.enum(['cancelled', 'invalidated']) }),
+  changePriority
+]);
+
+export const adminJobQueuePatch = z.union([
+  z.strictObject({ status: z.literal('cancelled') }),
+  changePriority,
+  z.strictObject({ abandon: z.literal(true) })
+]);
 
 export const pluginJobFeedbacks = z.array(pluginJobFeedback);
 

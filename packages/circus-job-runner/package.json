@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node src/main.ts",
+    "dev": "node --watch --env-file-if-exists=../../.env src/dev.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

@@ -14,12 +14,15 @@ export const dicomUtilityRunnerDockerImage =
 const defaultMongoUrl = isContainerMode
   ? 'mongodb://mongo/circus-api'
   : 'mongodb://localhost:27017/circus-api';
+const defaultRunnerEndpoint = isContainerMode
+  ? 'http://job-runner:8080'
+  : 'http://127.0.0.1:8082';
 const token = process.env.CIRCUS_RUNNER_TOKEN;
 const defaults: Configuration = {
   jobManager: {
     options: {
       runners: token
-        ? [{ id: 'local', endpoint: 'http://job-runner:8080', token }]
+        ? [{ id: 'local', endpoint: defaultRunnerEndpoint, token }]
         : []
     }
   },

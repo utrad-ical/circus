@@ -412,6 +412,9 @@ importers:
 
   packages/circus-cs-core:
     dependencies:
+      '@utrad-ical/circus-api-schema':
+        specifier: workspace:*
+        version: link:../circus-api-schema
       '@utrad-ical/circus-lib':
         specifier: workspace:*
         version: link:../circus-lib

@@ -1,6 +1,6 @@
 import path from 'path';
 import fs from 'node:fs/promises';
-import { resultsSchema } from '../schemas/results.ts';
+import { resultsSchema } from '@utrad-ical/circus-api-schema/job-manager';
 
 /**
  * Performs the validation.

@@ -20,20 +20,19 @@ const archive = (stream: ReadableStream<Uint8Array>) =>
 
 export function createApp(runner: Runner, token: string) {
   const app = new Hono();
-  const auth = bearerAuth({ token: runnerToken.parse(token) });
   app.use('*', async (c, next) => {
     c.header('Cache-Control', 'no-store');
-    const header = c.req.header('Authorization');
-    if (
-      !header ||
-      !/^Bearer /i.test(header) ||
-      !runnerToken.safeParse(header.slice(7)).success
-    ) {
-      c.header('WWW-Authenticate', 'Bearer');
-      return c.text('Unauthorized', 401);
-    }
-    return auth(c, next);
+    await next();
   });
+  app.use(
+    '*',
+    bearerAuth({
+      token: runnerToken.parse(token),
+      invalidAuthenticationHeader: {
+        message: () => new Response('Unauthorized', { status: 401 })
+      }
+    })
+  );
 
   app.get('/health', async c => {
     const healthy = await runner.engine.ping().then(

@@ -44,3 +44,51 @@ test('search condition bar', async ({ page }) => {
   await expect(page.getByText('NOT', { exact: true })).toBeVisible();
   expect(problems).toEqual([]);
 });
+
+for (const [resource, idLabel] of [
+  ['series', 'Series UID'],
+  ['case', 'Case ID'],
+  ['plugin-jobs', 'Job ID']
+]) {
+  test(`${resource} row navigation keeps selection and actions separate`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const path = '/browse/' + resource;
+    await page.goto(path);
+    const row = page.locator('tbody tr').first();
+    const link = row.getByRole('link').first();
+    await expect(link).toBeVisible();
+    const href = await link.getAttribute('href');
+    const checkbox = row.getByRole('checkbox');
+    await checkbox.check();
+    await expect(checkbox).toBeChecked();
+    expect(
+      await page
+        .locator('#app')
+        .evaluate(el => el.scrollWidth <= el.clientWidth)
+    ).toBe(true);
+
+    await row.getByRole('button', { name: 'Actions' }).click();
+    const menu = row.getByRole('menu');
+    if (resource === 'series') {
+      await expect(
+        menu.getByRole('menuitem', { name: 'New Case' })
+      ).toHaveAttribute('href', /^\/new-case\//);
+      await expect(
+        menu.getByRole('menuitem', { name: 'New Job' })
+      ).toHaveAttribute('href', /^\/new-job\//);
+    }
+    const id = menu.getByRole('menuitem').filter({ hasText: idLabel });
+    await id.click();
+    await expect(id.getByTitle('Copied')).toBeVisible();
+    if (resource === 'series') {
+      await menu.getByRole('menuitem', { name: /Study UID/ }).click();
+      await expect(menu.getByTitle('Copied')).toHaveCount(2);
+    }
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(path);
+    await row.locator('td').nth(2).click();
+    await expect(page).toHaveURL(href!);
+  });
+}

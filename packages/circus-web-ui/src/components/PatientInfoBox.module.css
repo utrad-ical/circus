@@ -14,3 +14,32 @@
     font-weight: bold;
   }
 }
+
+.compact {
+  display: flex;
+  align-items: baseline;
+  .patientName {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    margin-inline-end: 0.5em;
+  }
+  > span:not(.patientName) {
+    flex: none;
+  }
+  + .sub {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.6em;
+    color: var(--muted);
+    .patientId {
+      overflow-wrap: anywhere;
+      &:empty {
+        display: none;
+      }
+    }
+    > span:not(.patientId) {
+      white-space: nowrap;
+    }
+  }
+}

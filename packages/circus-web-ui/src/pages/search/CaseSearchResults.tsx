@@ -2,7 +2,13 @@ import type {
   CaseSearchItem,
   CaseTagsPatch
 } from '@utrad-ical/circus-api-schema';
-import u from '#components/utilities.module.css';
+import {
+  followRowLink,
+  ResultActions,
+  ResultName,
+  useRememberResults
+} from './ResultRow.tsx';
+import styles from './SearchResults.module.css';
 import Button from '#components/Button.tsx';
 import { confirm } from '#components/dialogs.tsx';
 import CaseExportModal from '#components/CaseExportModal.tsx';
@@ -13,66 +19,80 @@ import DropdownButton from '#components/DropdownButton.tsx';
 import Icon from '#components/Icon.tsx';
 import MenuItem from '#components/MenuItem.tsx';
 import MyListDropdown from '#components/MyListDropdown.tsx';
-import SearchResultsView, {
-  ResultIdsContext
-} from '#components/SearchResultsView.tsx';
+import SearchResultsView from '#components/SearchResultsView.tsx';
 import { searchPages } from '#utils/searchPresets.ts';
 import { namedProjectTags } from '#utils/projectTags.ts';
 import { PhysicalTag } from '#components/Tag.tsx';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useSetAtom } from 'jotai';
-import React, { useContext, useMemo, useState } from 'react';
+import React, { type FC, useMemo, useState } from 'react';
 import {
   invalidateLists,
   type ListState,
-  nextPreviousListAtom,
   useSelection
 } from '#utils/searchList.ts';
 import { api } from '#utils/api.ts';
+import { useAccessibleProject } from '#utils/accessible.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
-import {
-  CaseId,
-  PatientInfo,
-  Project,
-  Tags,
-  Times
-} from './SearchResultRenderer.tsx';
+import { PatientInfo, Tags, Times } from './SearchResultRenderer.tsx';
 
-const Operation: React.FC<{
-  value: CaseSearchItem;
-}> = props => {
-  const item = props.value;
-  const ids = useContext(ResultIdsContext);
-  const setNextPreviousList = useSetAtom(nextPreviousListAtom);
-  const handleClick = () => setNextPreviousList(ids);
-
+const CaseLink = (props: { value: CaseSearchItem }) => {
+  const { value } = props;
+  const remember = useRememberResults();
+  const project = useAccessibleProject(value.projectId);
   return (
-    <div className="register">
-      <Link to="/case/$caseId" params={{ caseId: item.caseId }}>
+    <Link
+      className={styles.link}
+      to="/case/$caseId"
+      params={{ caseId: value.caseId }}
+      onClick={remember}
+    >
+      <ResultName
+        name={project?.projectName ?? value.projectId}
+        description={project?.description}
+        icon={project?.icon}
+      />
+    </Link>
+  );
+};
+
+const CaseTags = (props: { value: CaseSearchItem }) => {
+  const { value } = props;
+  const [expanded, setExpanded] = useState(false);
+  const remaining = value.tags.length - 2;
+  return (
+    <div className={styles.tagList}>
+      <Tags
+        value={{
+          projectId: value.projectId,
+          tags: expanded ? value.tags : value.tags.slice(0, 2)
+        }}
+      />
+      {remaining > 0 && (
         <Button
-          icon="circus-case"
-          size="small"
-          variant="primary"
-          onClick={handleClick}
+          size="xsmall"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
         >
-          View
+          {expanded ? 'Less' : '+' + remaining}
         </Button>
-      </Link>
+      )}
     </div>
   );
 };
 
 const columns: DataGridColumnDefinition<CaseSearchItem>[] = [
-  { caption: 'Project', className: 'project', renderer: Project() },
-  { caption: 'Patient', className: 'patient', renderer: PatientInfo },
-  { caption: 'Case ID', className: 'caseId', renderer: CaseId },
-  { caption: 'Create/Update', className: 'created-at', renderer: Times() },
-  { caption: 'Tags', className: 'tags', renderer: Tags },
-  { caption: '', className: u.textRight, renderer: Operation }
+  { caption: 'Project', className: styles.project, renderer: CaseLink },
+  { caption: 'Patient', className: styles.patient, renderer: PatientInfo },
+  { caption: 'Create/Update', className: styles.times, renderer: Times() },
+  { caption: 'Tags', className: styles.tags, renderer: CaseTags },
+  {
+    className: styles.actions,
+    renderer: ({ value }) => <ResultActions ids={{ 'Case ID': value.caseId }} />
+  }
 ];
 
-const DataView: React.FC<{
+const DataView: FC<{
   value: CaseSearchItem[];
   selected: string[];
   onSelectionChange: (id: string, isSelected: boolean) => void;
@@ -81,7 +101,8 @@ const DataView: React.FC<{
 
   return (
     <DataGrid
-      className="case-search-result"
+      className={styles.cases}
+      onItemClick={followRowLink}
       itemPrimaryKey="caseId"
       columns={columns}
       value={value}
@@ -94,7 +115,7 @@ const DataView: React.FC<{
 
 const { sortOptions } = searchPages.case;
 
-const CaseSearchResultsView: React.FC<{
+const CaseSearchResultsView: FC<{
   list: ListState<CaseSearchItem>;
   refreshable?: boolean;
 }> = props => {

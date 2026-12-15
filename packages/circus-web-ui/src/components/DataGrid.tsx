@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { type MouseEvent, useEffect, useRef } from 'react';
 import classnames from 'classnames';
 import styles from './DataGrid.module.css';
 import table from './table.module.css';
@@ -37,7 +37,11 @@ export interface DataGridColumnDefinition<T extends {} = any> {
 
 export interface DataGridProps<T extends {}> {
   value: T[];
-  onItemClick?: (index: number, item: T) => void;
+  onItemClick?: (
+    index: number,
+    item: T,
+    event: MouseEvent<HTMLTableRowElement>
+  ) => void;
   active?: T;
   columns: DataGridColumnDefinition<T>[];
   itemPrimaryKey?: keyof T;
@@ -63,10 +67,6 @@ const DataGrid: <T extends {}>(
   const columns = props.columns.map(normalizeColumn);
   if (itemSelectable && !itemPrimaryKey)
     throw new Error('itemPrimaryKey not set');
-
-  const handleItemClick = (index: number) => {
-    onItemClick && onItemClick(index, value[index]);
-  };
 
   const handleSelectAllChange = (ev: React.ChangeEvent<HTMLInputElement>) => {
     const checked = ev.target.checked;
@@ -113,6 +113,7 @@ const DataGrid: <T extends {}>(
           {itemSelectable && (
             <th>
               <input
+                aria-label="Select all on this page"
                 ref={allCheckRef}
                 type="checkbox"
                 checked={allCheckStatus === true}
@@ -136,12 +137,13 @@ const DataGrid: <T extends {}>(
             <tr
               key={key}
               className={classnames(active === item && table.active)}
-              onClick={() => handleItemClick(i)}
+              onClick={event => onItemClick?.(i, item, event)}
             >
               {itemSelectable && itemPrimaryKey && (
                 <td>
                   <input
                     type="checkbox"
+                    aria-label={`Select row ${i + 1}`}
                     checked={selectedItems!.indexOf(key) >= 0}
                     onChange={ev => {
                       ev.stopPropagation();

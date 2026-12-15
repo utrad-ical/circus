@@ -4,6 +4,7 @@ import React from 'react';
 import { type ListState, useUrlList } from '#utils/searchList.ts';
 import { listPages } from '#utils/searchPresets.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
+import styles from '../search/SearchResults.module.css';
 import MyListHome from './MyListHome.tsx';
 
 const MyListPage = <T,>(props: {
@@ -44,7 +45,7 @@ const MyListPage = <T,>(props: {
   if (!list) return <div>Not found</div>;
 
   return (
-    <div>
+    <div className={styles.page}>
       <h1>
         <Icon icon="material-folder_open" /> {title}: {list.name}
       </h1>

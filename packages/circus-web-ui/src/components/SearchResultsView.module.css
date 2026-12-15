@@ -1,12 +1,41 @@
 .searchResultsView {
   .header {
     display: flex;
-    justify-content: space-between;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px 16px;
     margin: 0.5em 0 0.3em;
+  }
+  .bulk,
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: center;
+    min-width: 0;
+  }
+  .bulk {
+    margin-right: auto;
+    &:empty {
+      display: none;
+    }
+  }
+  .controls {
+    column-gap: 1em;
+    justify-content: flex-end;
+    > span {
+      white-space: nowrap;
+    }
   }
 
   .pager {
     text-align: center;
+    > nav {
+      max-width: 100%;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
   }
 
   &.busy {

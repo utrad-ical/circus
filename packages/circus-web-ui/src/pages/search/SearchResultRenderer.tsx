@@ -27,7 +27,7 @@ export const PatientInfo = (props: {
   const {
     value: { patientInfo }
   } = props;
-  return <PatientInfoBox value={patientInfo} />;
+  return <PatientInfoBox value={patientInfo} compact />;
 };
 
 type TimeField = 'createdAt' | 'updatedAt' | 'finishedAt' | 'seriesDate';
@@ -65,12 +65,6 @@ export const Project =
       />
     );
   };
-
-export const CaseId = (props: { value: Pick<CaseSearchItem, 'caseId'> }) => {
-  const { caseId } = props.value;
-  const ids = useMemo(() => ({ 'Case ID': caseId }), [caseId]);
-  return <IdDisplay value={ids} />;
-};
 
 /**
  * @param usePlugin Where the plug-in is read from (e.g., the admin list).

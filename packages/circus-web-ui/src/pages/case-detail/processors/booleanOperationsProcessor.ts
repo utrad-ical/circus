@@ -69,7 +69,7 @@ const booleanOperationsProcessor: Processor<BooleanOperationsOptions> = (
     const symbol = { add: '+', subtract: '-', intersect: '∩' }[operation];
     const newLabel: InternalLabelOf<'voxel'> = {
       temporaryKey: generateUniqueId(),
-      name: `(${label.name})${symbol}(${targetLabel.name})`,
+      name: `(${label.name}) ${symbol} (${targetLabel.name})`,
       ...createNewLabelData('voxel', { color, alpha: initialAlpha }),
       attributes: {},
       hidden: false

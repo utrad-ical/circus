@@ -14,7 +14,7 @@ import React, {
   useEffect,
   useState
 } from 'react';
-import Button from '#components/Button.tsx';
+import Button, { type ButtonVariant } from '#components/Button.tsx';
 import Icon from '#components/Icon.tsx';
 import PopoverButton, { PopoverContext } from '#components/PopoverButton.tsx';
 import FieldPicker from './FieldPicker.tsx';
@@ -37,15 +37,17 @@ import TermLabel, { Not } from './TermLabel.tsx';
 /** Renders the content only while open, so that it starts afresh each time */
 const Popover: FC<{
   title: ReactNode;
+  variant?: ButtonVariant;
   className?: string;
   children: (hide: () => void) => ReactNode;
 }> = props => {
-  const { title, className, children } = props;
+  const { title, variant, className, children } = props;
   const [count, setCount] = useState(0);
   const [open, setOpen] = useState(false);
   return (
     <PopoverButton
       title={title}
+      variant={variant}
       size="small"
       noCaret
       className={className}
@@ -280,44 +282,50 @@ const SearchConditionBar: FC<{
             </button>
           </span>
         ))}
-        <Popover
-          title={
-            <>
-              <Icon icon="material-add" />
-              Add condition
-            </>
-          }
-        >
-          {hide => (
-            <AddCondition
-              fields={fields}
-              schemaFields={schemaFields}
-              onAdd={item => setChips([...chips, { kind: 'term', ...item }])}
-              hide={hide}
-            />
-          )}
-        </Popover>
-        <Popover
-          title={
-            <>
-              <Icon icon="material-data_object" />
-              Add group
-            </>
-          }
-        >
-          {hide => (
-            <GroupEditor
-              initial={emptyGroup}
-              fields={fields}
-              schemaFields={schemaFields}
-              onApply={group => {
-                setChips([...chips, { kind: 'group', ...group }]);
-                hide();
-              }}
-              onCancel={hide}
-            />
-          )}
-        </Popover>
+        <div className={styles.additions}>
+          <Popover
+            variant="link"
+            className={styles.add}
+            title={
+              <>
+                <Icon icon="material-filter_plus" />
+                Add filter
+              </>
+            }
+          >
+            {hide => (
+              <AddCondition
+                fields={fields}
+                schemaFields={schemaFields}
+                onAdd={item => setChips([...chips, { kind: 'term', ...item }])}
+                hide={hide}
+              />
+            )}
+          </Popover>
+          <Popover
+            variant="link"
+            className={styles.add}
+            title={
+              <>
+                <Icon icon="material-data_object" />
+                Add group
+              </>
+            }
+          >
+            {hide => (
+              <GroupEditor
+                initial={emptyGroup}
+                fields={fields}
+                schemaFields={schemaFields}
+                onApply={group => {
+                  setChips([...chips, { kind: 'group', ...group }]);
+                  hide();
+                }}
+                onCancel={hide}
+              />
+            )}
+          </Popover>
+        </div>
         <span className={styles.tools}>
           <Button
             size="small"

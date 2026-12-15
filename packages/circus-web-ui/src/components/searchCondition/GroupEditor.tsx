@@ -127,10 +127,12 @@ const GroupEditor: FC<{
       <div>
         <Button
           size="small"
-          icon="material-add"
+          variant="link"
+          className={styles.add}
+          icon="material-filter_plus"
           onClick={() => setView({ type: 'pick' })}
         >
-          Add condition
+          Add filter
         </Button>
       </div>
       <label className={styles.not}>

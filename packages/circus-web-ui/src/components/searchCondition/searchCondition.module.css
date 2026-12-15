@@ -4,11 +4,19 @@
   gap: 0.35em;
 }
 
-.chips {
+.chips,
+.additions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.35em;
+}
+
+button.add {
+  border: none;
+  padding-inline: 0.45em;
+  color: color-mix(in oklch, var(--theme) 75%, var(--text));
+  font-weight: 600;
 }
 
 /* Kept together at the end, even when wrapped */
@@ -28,7 +36,7 @@
   max-width: 100%;
   border: 1px solid var(--border);
   border-radius: 3px;
-  background-color: var(--surface);
+  background-color: var(--bg);
   .chipButton {
     border: none;
     border-radius: 3px 0 0 3px;
@@ -46,7 +54,6 @@
 
 .group {
   border-style: dashed;
-  background-color: color-mix(in oklch, var(--theme) 8%, var(--bg));
 }
 
 .remove {
@@ -256,7 +263,7 @@
   padding: 0.2em 0.4em;
   border: 1px solid var(--border);
   border-radius: 3px;
-  background-color: var(--surface);
+  background-color: var(--bg);
   color: var(--text);
   font: inherit;
   text-align: start;

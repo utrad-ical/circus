@@ -23,7 +23,7 @@ test('search condition bar', async ({ page }) => {
   await page.waitForLoadState('networkidle');
 
   // Add a chip with the popovers
-  await page.getByRole('button', { name: 'Add condition' }).click();
+  await page.getByRole('button', { name: 'Add filter' }).click();
   await page.getByPlaceholder('Field').fill('modality');
   await page.keyboard.press('Enter');
   await page.getByRole('button', { name: '(Choose)' }).click();

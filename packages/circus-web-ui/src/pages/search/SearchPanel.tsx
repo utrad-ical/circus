@@ -6,6 +6,7 @@ import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useAtomValue } from 'jotai';
 import React, { type FC, useEffect } from 'react';
 import Button from '#components/Button.tsx';
+import Icon from '#components/Icon.tsx';
 import type { UiFields } from '#components/searchCondition/model.ts';
 import SearchConditionBar from '#components/searchCondition/SearchConditionBar.tsx';
 import { useLoginManager } from '#utils/loginManager.ts';
@@ -88,7 +89,8 @@ const SearchPanel: FC<{
   };
 
   return (
-    <div className={styles.panel}>
+    <search className={styles.panel}>
+      <Icon icon="material-search" className={styles.searchIcon} />
       <div>
         <SearchConditionBar
           fields={fields}
@@ -123,7 +125,7 @@ const SearchPanel: FC<{
           </div>
         )}
       </div>
-    </div>
+    </search>
   );
 };
 

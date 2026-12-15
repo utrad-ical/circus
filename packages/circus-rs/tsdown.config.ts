@@ -24,15 +24,26 @@ const rawPlugin: Rolldown.Plugin = {
 
 export default defineConfig([
   {
-    // The viewer; bundled into a single module
-    entry: { 'browser/index': 'src/browser/index.ts' },
+    // Viewer and its dedicated MPR worker
+    entry: {
+      'browser/index': 'src/browser/index.ts',
+      'browser/mpr-worker': 'src/browser/image-source/wasm/mpr-worker.ts'
+    },
     outDir: 'dist',
     clean: false,
     format: 'esm',
     platform: 'browser',
     fixedExtension: false,
     dts: true,
-    plugins: [rawPlugin]
+    plugins: [
+      rawPlugin,
+      {
+        name: 'mpr-worker-url',
+        renderChunk(code) {
+          return code.replaceAll('./mpr-worker.ts', './mpr-worker.js');
+        }
+      }
+    ]
   },
   {
     // RS server; the file structure is kept because ServiceLoader

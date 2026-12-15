@@ -1,7 +1,6 @@
 import { Vector3 } from 'three';
 import type { Vector3D } from '../../../common/geometry/index.ts';
 import MprImageSource from '../../image-source/MprImageSource.ts';
-import { isMprImageSourceWithDicomVolume } from '../../image-source/MprImageSourceWithDicomVolume.ts';
 import { detectOrthogonalSection } from '../../section-util.ts';
 import type ViewerEvent from '../../viewer/ViewerEvent.ts';
 import { floodFillOnSlice } from '../../volume-util.ts';
@@ -46,10 +45,7 @@ export default class BucketTool extends VoxelCloudToolBase {
     }
 
     const src = comp.imageSource;
-    if (
-      !(src instanceof MprImageSource) ||
-      !isMprImageSourceWithDicomVolume(src)
-    ) {
+    if (!(src instanceof MprImageSource)) {
       throw new Error('Unsupported image source');
     }
     if (!this.activeCloud.expanded) this.activeCloud.expandToMaximum(src);

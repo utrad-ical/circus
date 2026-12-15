@@ -67,6 +67,7 @@ export { default as RawVolumeMprImageSource } from './image-source/RawVolumeMprI
 export { default as HybridMprImageSource } from './image-source/HybridImageSource.ts';
 export { default as VolumeRenderingImageSource } from './image-source/VolumeRenderingImageSource.ts';
 export { default as TwoDimensionalImageSource } from './image-source/TwoDimensionalImageSource.ts';
+export { default as WasmMprImageSource } from './image-source/WasmMprImageSource.ts';
 export { default as WebGlRawVolumeMprImageSource } from './image-source/WebGlRawVolumeMprImageSource.ts';
 export { default as WebGlHybridMprImageSource } from './image-source/WebGlHybridMprImageSource.ts';
 

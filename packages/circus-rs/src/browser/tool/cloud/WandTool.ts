@@ -1,3 +1,4 @@
+import WasmMprImageSource from '../../image-source/WasmMprImageSource.ts';
 import MprImageSource from '../../image-source/MprImageSource.ts';
 import { isMprImageSourceWithDicomVolume } from '../../image-source/MprImageSourceWithDicomVolume.ts';
 import { detectOrthogonalSection } from '../../section-util.ts';
@@ -36,10 +37,7 @@ export default class WandTool extends VoxelCloudToolBase<WandToolOptions> {
     if (!comp) throw new Error('Composition not initialized'); // should not happen
 
     const src = comp.imageSource;
-    if (
-      !(src instanceof MprImageSource) ||
-      !isMprImageSourceWithDicomVolume(src)
-    ) {
+    if (!(src instanceof MprImageSource)) {
       throw new Error('Unsupported image source');
     }
 
@@ -57,18 +55,49 @@ export default class WandTool extends VoxelCloudToolBase<WandToolOptions> {
 
     const { mode, threshold, maxDistance, baseValue } = this.options;
 
-    const rawData = src.getLoadedDicomVolume();
-    if (rawData === undefined) throw new Error('The volume is not loaded.');
-    const cloudRawData = this.activeCloud.volume!;
-
-    if (!this.activeCloud.expanded) this.activeCloud.expandToMaximum(src);
-
     const target = mode === '2d' ? detectOrthogonalSection(section) : '3d';
 
     if (target === 'oblique') {
       throw new Error('You cannot use Wand tool 2D on oblique MPR image.');
     }
 
+    const cloud = this.activeCloud;
+    if (src instanceof WasmMprImageSource) {
+      // Commit the returned selection as one undoable change, even if the
+      // pointer was released before the result arrived.
+      const { x, y, z } = startPoint;
+      void src
+        .select({ target, start: [x, y, z], baseValue, threshold, maxDistance })
+        .then(lines => {
+          if (
+            viewer.getComposition() !== comp ||
+            !comp.annotations.includes(cloud)
+          )
+            return;
+          if (!cloud.expanded) cloud.expandToMaximum(src);
+          for (let i = 0; i < lines.length; i += 4) {
+            for (let col = lines[i]; col <= lines[i + 1]; col++)
+              cloud.volume!.writePixelAt(
+                this.fillValue,
+                col,
+                lines[i + 2],
+                lines[i + 3]
+              );
+          }
+          comp.dispatchAnnotationChange(cloud);
+          comp.annotationUpdated();
+        })
+        .catch(err => {
+          if (viewer.getComposition() === comp) alert(err.message);
+        });
+      return;
+    }
+
+    if (!isMprImageSourceWithDicomVolume(src))
+      throw new Error('Unsupported image source');
+    const rawData = src.getLoadedDicomVolume();
+    if (!rawData) throw new Error('The volume is not loaded.');
+    if (!cloud.expanded) cloud.expandToMaximum(src);
     const actualBaseValue =
       typeof baseValue === 'number'
         ? baseValue
@@ -81,10 +110,20 @@ export default class WandTool extends VoxelCloudToolBase<WandToolOptions> {
       actualBaseValue,
       threshold,
       maxDistance,
-      cloudRawData,
-      this.fillValue
+      (start, end) => {
+        for (let x = start.x; x <= end.x; x++)
+          cloud.volume!.writePixelAt(this.fillValue, x, start.y, start.z);
+      }
     );
 
     comp.annotationUpdated(viewer);
+  }
+
+  public override dragEndHandler(ev: ViewerEvent) {
+    if (ev.viewer.getComposition()?.imageSource instanceof WasmMprImageSource) {
+      ev.stopPropagation();
+      return;
+    }
+    super.dragEndHandler(ev);
   }
 }

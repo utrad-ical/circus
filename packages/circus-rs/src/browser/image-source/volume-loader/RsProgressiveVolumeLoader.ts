@@ -48,6 +48,7 @@ export default class RsProgressiveVolumeLoader implements DicomVolumeLoader {
   private connected: Promise<void>;
   private resolveConnected?: (value: void | PromiseLike<void>) => void;
 
+  private streaming = false;
   private loadedIndices: Set<number> = new Set();
 
   public readonly loadController: VolumeLoadController;
@@ -98,7 +99,7 @@ export default class RsProgressiveVolumeLoader implements DicomVolumeLoader {
     };
 
     const getVolume = (): DicomVolume | null => {
-      if (!this.meta) return null;
+      if (!this.meta || this.streaming) return null;
       if (!this.volume)
         this.volume = this.createVolume(
           this.meta,
@@ -173,19 +174,36 @@ export default class RsProgressiveVolumeLoader implements DicomVolumeLoader {
     if (buffer) {
       this.volume.assign(buffer as ArrayBuffer);
     } else {
-      await this._doSequentialLoading(this.meta!, this.volume);
+      await this._doSequentialLoading(
+        this.meta,
+        this.volume.insertSingleImage.bind(this.volume)
+      );
       this.cache.putVolume(cacheKey, this.volume.data);
     }
 
     return this.volume;
   }
 
-  private _doSequentialLoading(meta: DicomVolumeMetadata, volume: DicomVolume) {
+  /** Stream directly to an external owner instead of allocating a DicomVolume. */
+  public loadSlices(
+    insert: (index: number, buffer: ArrayBuffer) => Promise<void>
+  ): Promise<void> {
+    if (!this.meta || this.volume || this.streaming)
+      throw new Error('Volume loader unavailable.');
+    this.streaming = true;
+    return this._doSequentialLoading(this.meta, insert);
+  }
+
+  private _doSequentialLoading(
+    meta: DicomVolumeMetadata,
+    insert: (index: number, buffer: ArrayBuffer) => void | Promise<void>
+  ) {
     return new Promise<void>((resolve, reject) => {
       this.loadedIndices = new Set<number>();
-
-      const handler = (imageIndex: number, buffer: ArrayBuffer) => {
-        volume.insertSingleImage(imageIndex, buffer);
+      const onAbort = () =>
+        reject(new DOMException('Transfer aborted', 'AbortError'));
+      this.loadController.addEventListener('abort', onAbort, { once: true });
+      const received = (imageIndex: number) => {
         this.loadedIndices.add(imageIndex);
 
         const finished = this.loadedIndices.size;
@@ -198,10 +216,20 @@ export default class RsProgressiveVolumeLoader implements DicomVolumeLoader {
           total
         });
 
-        if (finished === total) resolve();
+        if (finished === total) {
+          this.loadController.removeEventListener('abort', onAbort);
+          resolve();
+        }
       };
 
+      const handler = (index: number, buffer: ArrayBuffer) => {
+        const pending = insert(index, buffer);
+        if (pending) return pending.then(() => received(index));
+        received(index);
+      };
       const errorHandler = (message: string) => {
+        this.loadController.removeEventListener('abort', onAbort);
+        this.transferConnection?.abort();
         this.loadController.emit('error', { target: this, message });
         reject(new Error(message));
       };
@@ -238,6 +266,7 @@ export default class RsProgressiveVolumeLoader implements DicomVolumeLoader {
   }
 
   public async loadVolume(): Promise<DicomVolume> {
+    if (this.streaming) throw new Error('The volume is stored in a worker.');
     if (!this.meta) throw new Error('Medatadata not loaded yet');
     if (this.loadingVolumePromise) return await this.loadingVolumePromise;
     this.loadingVolumePromise = this._doLoadVolume();

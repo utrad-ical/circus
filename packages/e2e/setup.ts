@@ -194,8 +194,8 @@ export default async () => {
 
     const webDir = path.join(dataDir, 'web');
     execFileSync(
-      'node',
-      [vite, 'build', '--outDir', webDir, '--logLevel', 'error'],
+      'pnpm',
+      ['run', 'build', '--outDir', webDir, '--logLevel', 'error'],
       { cwd: webUiDir, stdio: 'inherit' }
     );
 

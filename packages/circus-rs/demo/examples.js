@@ -29,6 +29,7 @@ const wsClient = new rs.WebSocketClient(
   config.server.replace(/^http/, 'ws') + '/ws/volume'
 );
 const volumeLoader = new rs.RsProgressiveVolumeLoader({
+  storage: 'worker',
   seriesUid: config.seriesUid,
   partialVolumeDescriptor: partialVolumeDescriptor,
   rsHttpClient,

@@ -28,6 +28,8 @@ interface RsProgressiveVolumeLoaderOptions {
   seriesUid: string;
   partialVolumeDescriptor?: PartialVolumeDescriptor;
   cache?: VolumeCache;
+  /** Opt in to transferring MPR slices without allocating a local volume. */
+  storage?: 'main' | 'worker';
   estimateWindowType?: EstimateWindowType;
   transferConnectionFactory: TransferConnectionFactory;
 }
@@ -48,6 +50,7 @@ export default class RsProgressiveVolumeLoader implements DicomVolumeLoader {
   private connected: Promise<void>;
   private resolveConnected?: (value: void | PromiseLike<void>) => void;
 
+  private readonly storage: 'main' | 'worker';
   private streaming = false;
   private loadedIndices: Set<number> = new Set();
 
@@ -58,6 +61,7 @@ export default class RsProgressiveVolumeLoader implements DicomVolumeLoader {
     seriesUid,
     partialVolumeDescriptor,
     cache,
+    storage = 'main',
     estimateWindowType = 'none',
     transferConnectionFactory
   }: RsProgressiveVolumeLoaderOptions) {
@@ -75,6 +79,7 @@ export default class RsProgressiveVolumeLoader implements DicomVolumeLoader {
     this.partialVolumeDescriptor = partialVolumeDescriptor;
     this.estimateWindowType = estimateWindowType;
     this.cache = cache || nullVolumeCache;
+    this.storage = storage;
     this.transferConnectionFactory = transferConnectionFactory;
     this.connected = new Promise<void>(
       resolve => (this.resolveConnected = resolve)
@@ -188,7 +193,13 @@ export default class RsProgressiveVolumeLoader implements DicomVolumeLoader {
   public loadSlices(
     insert: (index: number, buffer: ArrayBuffer) => Promise<void>
   ): Promise<void> | undefined {
-    if (this.volume) return undefined;
+    // Local consumers and volume caches need an intact DicomVolume.
+    if (
+      this.storage === 'main' ||
+      this.volume ||
+      this.cache !== nullVolumeCache
+    )
+      return undefined;
     if (!this.meta || this.streaming)
       throw new Error('Volume loader unavailable.');
     this.streaming = true;

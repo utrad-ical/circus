@@ -7,6 +7,7 @@ import imageRangeOfSection from '../util/imageRangeOfSection.ts';
 import type { DrawResult } from './ImageSource.ts';
 import MprImageSource from './MprImageSource.ts';
 import type DicomVolumeLoader from './volume-loader/DicomVolumeLoader.ts';
+import type { ProgressEventListener } from './volume-loader/DicomVolumeLoader.ts';
 import type DicomVolume from '../../common/DicomVolume.ts';
 import type MprImageSourceWithDicomVolume from './MprImageSourceWithDicomVolume.ts';
 import { acquireVolume } from './wasm/client.ts';
@@ -19,7 +20,8 @@ export interface RawVolumeMprImageSourceOptions {
 }
 
 function openVolume(loader: DicomVolumeLoader) {
-  if (!loader.loadController)
+  const controller = loader.loadController;
+  if (!controller)
     throw new TypeError(
       'The specified volumeLoader does not have loadController.'
     );
@@ -27,7 +29,7 @@ function openVolume(loader: DicomVolumeLoader) {
   const { send, release } = acquireVolume();
   let closed = false;
   let finished = false;
-  loader.loadController.addEventListener(
+  controller.addEventListener(
     'abort',
     () => {
       closed = true;
@@ -49,10 +51,32 @@ function openVolume(loader: DicomVolumeLoader) {
       };
       const stream = loader.loadSlices?.(insert);
       if (stream) return stream;
-      // Custom loaders and preloaded series already own a main-thread volume.
-      local = await loader.loadVolume();
+      // Keep progressive previews for loaders shared with local consumers.
+      // Queue indices so that only one copied slice is in flight at a time.
+      const current = controller.getVolume();
+      const queued = new Set<number>();
+      let pending = Promise.resolve();
+      const enqueue = (index: number) => {
+        if (!current || queued.has(index)) return;
+        queued.add(index);
+        pending = pending.then(() => {
+          if (!closed) return insert(index, current.getSingleImage(index));
+        });
+        // Propagate failures through loaded() after the local transfer settles.
+        pending.catch(() => {});
+      };
+      const progress: ProgressEventListener = e => enqueue(e.detail.imageIndex);
+      controller.addEventListener('progress', progress);
+      try {
+        controller.loadedImages().forEach(enqueue);
+        local = await loader.loadVolume();
+      } finally {
+        controller.removeEventListener('progress', progress);
+      }
+      await pending;
+      // Cache hits and non-progressive loaders may emit no progress events.
       for (let i = 0; !closed && i < local.getDimension()[2]; i++)
-        await insert(i, local.getSingleImage(i));
+        if (!queued.has(i)) await insert(i, local.getSingleImage(i));
     })
     .finally(() => {
       finished = true;

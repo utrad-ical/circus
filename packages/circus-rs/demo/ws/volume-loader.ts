@@ -109,6 +109,7 @@ function setupComposition({
 
   const partialVolumeDescriptor = toPartialVolumeDescriptor(partial);
   const volumeLoader = new RsProgressiveVolumeLoader({
+    storage: 'worker',
     seriesUid,
     partialVolumeDescriptor,
     rsHttpClient: apiClient,

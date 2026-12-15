@@ -78,7 +78,8 @@ export const createVolumeLoaderManager = ({
       const loader = new rs.RsProgressiveVolumeLoader({
         rsHttpClient,
         transferConnectionFactory,
-        ...options
+        ...options,
+        storage
       });
       loaders.set(id, loader);
     } else if (referenceCounter.get(id) === 0) {

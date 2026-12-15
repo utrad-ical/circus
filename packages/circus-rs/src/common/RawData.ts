@@ -556,6 +556,7 @@ export default class RawData {
 
     // Replace the internal voxel data of this insntance
     this.size = [newBox.size[0], newBox.size[1], newBox.size[2]];
+    if (!this.partialVolumeDescriptor) this.virtualZSize = this.size[2];
     this.data = newVol.data;
     this.setAccessor();
   }

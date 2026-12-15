@@ -1,11 +1,9 @@
-import { Vector3 } from 'three';
-import type { Vector3D } from '../../../common/geometry/index.ts';
 import MprImageSource from '../../image-source/MprImageSource.ts';
 import { detectOrthogonalSection } from '../../section-util.ts';
 import type ViewerEvent from '../../viewer/ViewerEvent.ts';
 import { floodFillOnSlice } from '../../volume-util.ts';
 import { convertViewerPointToVolumeIndex } from '../tool-util.ts';
-import VoxelCloudToolBase from './VoxelCloudToolBase.ts';
+import VoxelCloudToolBase, { isVoxelInBounds } from './VoxelCloudToolBase.ts';
 
 /**
  * Bucket tool performs the flood-fill operation along an orthogonal MPR plane.
@@ -24,18 +22,7 @@ export default class BucketTool extends VoxelCloudToolBase {
 
     if (!section) return;
 
-    this.activeCloud = this.getActiveCloud(comp);
     if (!this.activeCloud) return; // no cloud to paint on
-
-    // convert mouse cursor location to cloud's local coordinate
-    const volumeIndex = convertViewerPointToVolumeIndex(
-      viewer,
-      ev.viewerX!,
-      ev.viewerY!
-    );
-    const cloudIndex = this.activeCloud.getInternalIndexFromVolumeCoordinate(
-      volumeIndex.toArray() as Vector3D
-    );
 
     // determine the orientation of section.
     const orientation = detectOrthogonalSection(section);
@@ -48,23 +35,24 @@ export default class BucketTool extends VoxelCloudToolBase {
     if (!(src instanceof MprImageSource)) {
       throw new Error('Unsupported image source');
     }
-    if (!this.activeCloud.expanded) this.activeCloud.expandToMaximum(src);
-
-    const dim = this.activeCloud.volume!.getDimension();
-    if (cloudIndex.some((num, index) => num < 0 || dim[index] <= num)) {
+    const volumeIndex = convertViewerPointToVolumeIndex(
+      viewer,
+      ev.viewerX!,
+      ev.viewerY!
+    );
+    if (!isVoxelInBounds(volumeIndex, src.metadata!.voxelCount)) {
       alert('Click within the image.');
       return;
     }
 
-    // perform flood-fill on the active cloud
+    // The expanded cloud uses the source volume's coordinates.
+    if (!this.activeCloud.expanded) this.activeCloud.expandToMaximum(src);
     floodFillOnSlice(
       this.activeCloud.volume!,
-      new Vector3().fromArray(cloudIndex),
+      volumeIndex,
       orientation,
       this.erase
     );
-
-    // draw a 3D line segment over a volume
     comp.annotationUpdated();
   }
 }

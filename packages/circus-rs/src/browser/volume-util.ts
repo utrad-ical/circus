@@ -179,7 +179,7 @@ export function floodFillOnSlice(
     start = new Vector2(center.y, center.z);
   } else if (orientation === 'coronal') {
     view = {
-      width: dim[1],
+      width: dim[0],
       height: dim[2],
       get: pos => volume.getPixelAt(pos.x, center.y, pos.y) > 0,
       set: (val, pos) =>

@@ -1,5 +1,5 @@
 import type Composition from '../../Composition.ts';
-import VoxelCloud from '../../annotation/VoxelCloud.ts';
+import VoxelCloud, { maskFor } from '../../annotation/VoxelCloud.ts';
 import DraggableTool from '../DraggableTool.ts';
 import type Viewer from '../../viewer/Viewer.ts';
 import type MprImageSource from '../../image-source/MprImageSource.ts';
@@ -55,13 +55,10 @@ export default class VoxelCloudToolBase<
 
     const activeCloud = this.activeCloud;
     if (!activeCloud) return; // no cloud to paint on
-    const volume = activeCloud.volume!;
+    const volume = maskFor(activeCloud);
 
     const src = comp.imageSource as MprImageSource;
     const voxelCount = src.metadata!.voxelCount;
-
-    // Expand the target volume so that it covers the source image
-    activeCloud.expandToMaximum(src);
 
     const [sx, sy] = start;
     const [ex, ey] = end;
@@ -156,7 +153,9 @@ export default class VoxelCloudToolBase<
     ev.stopPropagation();
     const comp = ev.viewer.getComposition();
     if (!comp) return;
-    comp.dispatchAnnotationChange(this.activeCloud!);
+    if (!this.activeCloud) return;
+    maskFor(this.activeCloud).finish();
+    comp.dispatchAnnotationChange(this.activeCloud);
     comp.annotationUpdated();
   }
 }

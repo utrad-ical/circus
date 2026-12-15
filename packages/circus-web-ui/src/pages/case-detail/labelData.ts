@@ -8,7 +8,6 @@ import {
 } from '@utrad-ical/circus-rs';
 import { focusBy } from '@utrad-ical/circus-rs';
 import { gzipSync } from 'fflate';
-import { produce } from 'immer';
 import { api } from '#utils/api.ts';
 import { sha1 } from '#utils/util.ts';
 
@@ -36,14 +35,9 @@ export interface LabelAppearance {
 }
 
 type InternalVoxelLabelData = LabelAppearance & {
-  /**
-   * Contains hash. In an InternalVoxelLabel, this is used to keep track of
-   * a modification. When a paint/erase happens, voxels must be set to null.
-   */
-  voxels: string | null;
-  volumeArrayBuffer?: ArrayBuffer;
-  origin?: Vector3D;
-  size?: Vector3D;
+  // Only edit a clone. History and duplicates can share this snapshot.
+  mask: rs.VoxelCloud;
+  saved?: ExternalVoxelLabelData;
 };
 
 type ExternalVoxelLabelData = Extract<CaseLabel, { type: 'voxel' }>['data'];
@@ -133,29 +127,6 @@ export const labelTypes: {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-export const voxelShrinkToMinimum = (data: InternalVoxelLabelData) => {
-  if (!data.origin || !data.size || !data.volumeArrayBuffer) return null;
-  const volume = new rs.RawData(data.size, 'binary');
-  volume.assign(data.volumeArrayBuffer);
-  const cloud = new rs.VoxelCloud(); // temporary
-  cloud.origin = [...data.origin];
-  cloud.volume = volume;
-  const isNotEmpty = cloud.shrinkToMinimum();
-  return isNotEmpty ? { origin: cloud.origin, rawData: cloud.volume } : null;
-};
-
-const emptyVoxelLabelData = (
-  appearance: LabelAppearance
-): InternalVoxelLabelData => {
-  return {
-    origin: [0, 0, 0],
-    size: [16, 16, 16],
-    voxels: '',
-    volumeArrayBuffer: new ArrayBuffer((16 * 16 * 16) / 8),
-    ...appearance
-  };
-};
-
 export const createNewLabelData = <T extends LabelType>(
   type: T,
   appearance: LabelAppearance,
@@ -165,7 +136,7 @@ export const createNewLabelData = <T extends LabelType>(
     case 'voxel':
       return {
         type,
-        data: emptyVoxelLabelData(appearance)
+        data: { ...appearance, mask: new rs.VoxelCloud() }
       } as InternalLabelDataOf<T>;
     case 'cuboid':
     case 'ellipsoid': {
@@ -220,81 +191,61 @@ export const createNewLabelData = <T extends LabelType>(
   }
 };
 
-/**
- * Takes label data fetched from API and do preparation tasks.
- * 1. Adds `temporaryKey` for identify each label.
- * 2. Loads and assigns an array buffer for each voxel label.
- */
 export const externalLabelToInternal = async (
   label: CaseLabel
 ): Promise<InternalLabel> => {
-  const temporaryKey = generateUniqueId();
-  const internalLabel = {
-    ...label,
+  const common = {
     name: label.name ?? undefined,
     attributes: label.attributes ?? {},
-    temporaryKey,
+    temporaryKey: generateUniqueId(),
     hidden: false
-  } as InternalLabel;
+  };
+  if (label.type !== 'voxel') return { ...label, ...common } as InternalLabel;
 
-  if (label.type === 'voxel' && internalLabel.type === 'voxel') {
-    // The condition above is redundant but used to satisfy type check
-    if (label.data.voxels) {
-      const volumeArrayBuffer = await api<ArrayBuffer>(
-        `blob/${label.data.voxels}`,
-        {
-          responseType: 'arraybuffer'
-        }
-      );
-      return produce(internalLabel, label => {
-        label.data.volumeArrayBuffer = volumeArrayBuffer;
-      });
-    } else {
-      // Empty label
-      return produce(internalLabel, label => {
-        label.data = emptyVoxelLabelData(label.data);
-      });
-    }
-  } else {
-    return internalLabel;
+  const data = label.data;
+  const mask = new rs.VoxelCloud();
+  if (data.voxels !== null) {
+    const buffer = await api<ArrayBuffer>(`blob/${data.voxels}`, {
+      responseType: 'arraybuffer'
+    });
+    const volume = new rs.RawData(data.size, 'binary');
+    volume.assign(buffer);
+    mask.importVolume(volume, data.origin);
   }
+  return {
+    ...common,
+    type: 'voxel',
+    data: { mask, saved: data, color: data.color, alpha: data.alpha }
+  };
 };
+
+async function saveVoxels(
+  data: InternalVoxelLabelData
+): Promise<ExternalVoxelLabelData> {
+  const { mask, saved, alpha, color } = data;
+  if (saved) return { ...saved, alpha, color };
+  const packed = mask.exportVolume();
+  if (!packed) return { voxels: null, alpha, color };
+  const { volume, origin } = packed;
+  const hash = await sha1(volume.data);
+  await api('blob/' + hash, {
+    method: 'put',
+    handleErrors: true,
+    data: gzipSync(new Uint8Array(volume.data)),
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      'Content-Encoding': 'gzip'
+    }
+  });
+  return { voxels: hash, origin, size: volume.getDimension(), alpha, color };
+}
 
 export const internalLabelToExternal = async (
   label: InternalLabel
 ): Promise<CaseLabel> => {
-  const saveVoxels = async (): Promise<ExternalVoxelLabelData> => {
-    const data = label.data as InternalVoxelLabelData;
-    const shrinkResult = voxelShrinkToMinimum(data);
-    if (shrinkResult === null) {
-      return { voxels: null, alpha: data.alpha, color: data.color };
-    } else {
-      const hash = await sha1(shrinkResult.rawData.data);
-      if (hash !== data.voxels) {
-        // Voxel data has changed
-        await api('blob/' + hash, {
-          method: 'put',
-          handleErrors: true,
-          data: gzipSync(new Uint8Array(shrinkResult.rawData.data)),
-          headers: {
-            'Content-Type': 'application/octet-stream',
-            'Content-Encoding': 'gzip'
-          }
-        });
-      }
-      return {
-        voxels: hash,
-        origin: shrinkResult.origin,
-        size: shrinkResult.rawData.getDimension(),
-        alpha: data.alpha,
-        color: data.color
-      };
-    }
-  };
-
   const { temporaryKey, hidden, name, ...external } = label;
   if (external.type === 'voxel') {
-    return { ...external, name, data: await saveVoxels() };
+    return { ...external, name, data: await saveVoxels(external.data) };
   }
   if (external.type === 'ruler') {
     const { origin, xAxis, yAxis } = external.data.section;
@@ -328,15 +279,7 @@ export const buildAnnotation = (
 ): rs.Annotation => {
   switch (label.type) {
     case 'voxel': {
-      const volume = new rs.RawData(label.data.size!, 'binary');
-      volume.assign(
-        isActive
-          ? label.data.volumeArrayBuffer!.slice(0)
-          : label.data.volumeArrayBuffer!
-      );
-      const cloud = new rs.VoxelCloud();
-      cloud.origin = label.data.origin;
-      cloud.volume = volume;
+      const cloud = label.data.mask.clone();
       cloud.color = appearance.color;
       cloud.alpha = appearance.alpha;
       cloud.active = isActive;
@@ -398,11 +341,9 @@ const getCenterOfLabel = (
       const src = composition.imageSource as rs.MprImageSource;
       if (!src || !src.metadata) return;
 
-      const shrinkResult = voxelShrinkToMinimum(label.data);
-      if (shrinkResult === null) return;
-
-      const origin = shrinkResult.origin;
-      const size = shrinkResult.rawData.getDimension();
+      const bounds = label.data.mask.getBoundingBox();
+      if (!bounds) return;
+      const { origin, size } = bounds;
       const { voxelSize } = src.metadata;
 
       return [

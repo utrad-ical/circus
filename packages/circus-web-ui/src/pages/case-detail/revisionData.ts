@@ -83,7 +83,7 @@ export type SeriesEntryWithLabels = Omit<
 
 /**
  * Takes the revision data fetched from the API server and converts them
- * to the internal representation with temporary keys and array buffers.
+ * to the internal representation with temporary keys and voxel masks.
  */
 export const externalRevisionToInternal = async (
   revision: CaseRevision

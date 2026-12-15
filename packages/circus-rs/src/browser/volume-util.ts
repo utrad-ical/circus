@@ -149,7 +149,7 @@ export function processVoxelsOnLine(
  * @return The number of voxels affected (filled).
  */
 export function floodFillOnSlice(
-  volume: RawData,
+  volume: Pick<RawData, 'getPixelAt' | 'writePixelAt' | 'getDimension'>,
   center: Vector3,
   orientation: OrientationString,
   erase = false

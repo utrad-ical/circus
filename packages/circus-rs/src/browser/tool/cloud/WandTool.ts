@@ -1,3 +1,4 @@
+import { maskFor } from '../../annotation/VoxelCloud.ts';
 import RawVolumeMprImageSource from '../../image-source/RawVolumeMprImageSource.ts';
 import MprImageSource from '../../image-source/MprImageSource.ts';
 import { isMprImageSourceWithDicomVolume } from '../../image-source/MprImageSourceWithDicomVolume.ts';
@@ -6,7 +7,7 @@ import fuzzySelect from '../../util/fuzzySelect.ts';
 import type ViewerEvent from '../../viewer/ViewerEvent.ts';
 import type { ToolOptions } from '../Tool.ts';
 import { convertViewerPointToVolumeIndex } from '../tool-util.ts';
-import VoxelCloudToolBase from './VoxelCloudToolBase.ts';
+import VoxelCloudToolBase, { isVoxelInBounds } from './VoxelCloudToolBase.ts';
 
 export type WandToolMode = '2d' | '3d';
 export type ReferenceValueOption = 'clickPoint' | number;
@@ -53,6 +54,7 @@ export default class WandTool extends VoxelCloudToolBase<WandToolOptions> {
       this.pY!
     );
 
+    if (!isVoxelInBounds(startPoint, src.metadata!.voxelCount)) return;
     const { mode, threshold, maxDistance, baseValue } = this.options;
 
     const target = mode === '2d' ? detectOrthogonalSection(section) : '3d';
@@ -62,6 +64,7 @@ export default class WandTool extends VoxelCloudToolBase<WandToolOptions> {
     }
 
     const cloud = this.activeCloud;
+    const mask = maskFor(cloud);
     if (src instanceof RawVolumeMprImageSource) {
       // Commit the returned selection as one undoable change, even if the
       // pointer was released before the result arrived.
@@ -71,19 +74,20 @@ export default class WandTool extends VoxelCloudToolBase<WandToolOptions> {
         .then(lines => {
           if (
             viewer.getComposition() !== comp ||
+            maskFor(cloud) !== mask ||
             !comp.annotations.includes(cloud)
           )
             return;
-          if (!cloud.expanded) cloud.expandToMaximum(src);
           for (let i = 0; i < lines.length; i += 4) {
-            for (let col = lines[i]; col <= lines[i + 1]; col++)
-              cloud.volume!.writePixelAt(
-                this.fillValue,
-                col,
-                lines[i + 2],
-                lines[i + 3]
-              );
+            mask.writeSpan(
+              this.fillValue,
+              lines[i],
+              lines[i + 1],
+              lines[i + 2],
+              lines[i + 3]
+            );
           }
+          mask.finish();
           comp.dispatchAnnotationChange(cloud);
           comp.annotationUpdated();
         })
@@ -97,7 +101,6 @@ export default class WandTool extends VoxelCloudToolBase<WandToolOptions> {
       throw new Error('Unsupported image source');
     const rawData = src.getLoadedDicomVolume();
     if (!rawData) throw new Error('The volume is not loaded.');
-    if (!cloud.expanded) cloud.expandToMaximum(src);
     const actualBaseValue =
       typeof baseValue === 'number'
         ? baseValue
@@ -111,8 +114,7 @@ export default class WandTool extends VoxelCloudToolBase<WandToolOptions> {
       threshold,
       maxDistance,
       (start, end) => {
-        for (let x = start.x; x <= end.x; x++)
-          cloud.volume!.writePixelAt(this.fillValue, x, start.y, start.z);
+        mask.writeSpan(this.fillValue, start.x, end.x, start.y, start.z);
       }
     );
 

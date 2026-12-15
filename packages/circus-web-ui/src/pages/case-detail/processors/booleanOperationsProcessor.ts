@@ -1,7 +1,8 @@
+import { combineMasks, type PackedMask } from './combineMasks.ts';
 import generateUniqueId from '#utils/generateUniqueId.ts';
-import { RawData } from '@utrad-ical/circus-rs';
+import { RawData, type VoxelCloud } from '@utrad-ical/circus-rs';
 import createCurrentLabelsUpdator from '../createCurrentLabelsUpdator.ts';
-import type { InternalLabel, InternalLabelOf } from '../labelData.ts';
+import type { InternalLabelOf } from '../labelData.ts';
 import { createNewLabelData } from '../labelData.ts';
 import type { Processor, ProcessorProgress } from './processor-types.ts';
 
@@ -29,8 +30,7 @@ const booleanOperationsProcessor: Processor<BooleanOperationsOptions> = (
     hints: { labelColors, initialAlpha },
     reportProgress
   } = input;
-  if (label.type !== 'voxel' || !label.data.size || !label.data.origin)
-    throw new TypeError('Invalid label passed.');
+  if (label.type !== 'voxel') throw new TypeError('Invalid label passed.');
 
   const { operation, targetLabelIndex } = options;
   if (targetLabelIndex < 0) return;
@@ -39,11 +39,7 @@ const booleanOperationsProcessor: Processor<BooleanOperationsOptions> = (
     editingData.revision.series[editingData.activeSeriesIndex].labels[
       targetLabelIndex
     ];
-  if (
-    targetLabel.type !== 'voxel' ||
-    !targetLabel.data.size ||
-    !targetLabel.data.origin
-  )
+  if (targetLabel.type !== 'voxel')
     throw new TypeError('Invalid label passed.');
 
   reportProgress({ finished: false });
@@ -60,159 +56,50 @@ const booleanOperationsProcessor: Processor<BooleanOperationsOptions> = (
       ) % labelColors.length
     ];
 
-  if (window.Worker) {
-    const myWorker = new Worker(new URL('./bo-worker.ts', import.meta.url), {
-      type: 'module'
-    });
-    myWorker.postMessage({
-      label,
-      targetLabel,
-      operation,
-      temporaryKey: generateUniqueId(),
-      appearance: { color, alpha: initialAlpha }
-    });
-    myWorker.onmessage = (e: any) => {
-      updateCurrentLabels(labels => {
-        labels.splice(
-          Math.max(editingData.activeLabelIndex + 1, targetLabelIndex + 1),
-          0,
-          e.data as InternalLabel
-        );
-      });
-      reportProgress({ finished: true });
-    };
-  } else {
-    console.log('× window.Worker');
-    const size1 = label.data.size;
-    const origin1 = label.data.origin;
-    const size2 = targetLabel.data.size;
-    const origin2 = targetLabel.data.origin;
+  const pack = (mask: VoxelCloud): PackedMask => {
+    const packed = mask.exportVolume();
+    if (!packed) return null;
+    const { volume, origin } = packed;
+    return { origin, size: volume.getDimension(), data: volume.data };
+  };
+  const left = pack(label.data.mask);
+  const right = pack(targetLabel.data.mask);
 
-    let ULx: number,
-      ULy: number,
-      ULz: number,
-      LRx: number,
-      LRy: number,
-      LRz: number;
-    if (operation === 'add') {
-      ULx = Math.min(origin1[0], origin2[0]);
-      ULy = Math.min(origin1[1], origin2[1]);
-      ULz = Math.min(origin1[2], origin2[2]);
-      LRx = Math.max(origin1[0] + size1[0], origin2[0] + size2[0]);
-      LRy = Math.max(origin1[1] + size1[1], origin2[1] + size2[1]);
-      LRz = Math.max(origin1[2] + size1[2], origin2[2] + size2[2]);
-    } else if (operation === 'subtract') {
-      [ULx, ULy, ULz] = origin1;
-      LRx = ULx + size1[0];
-      LRy = ULy + size1[1];
-      LRz = ULz + size1[2];
-    } else {
-      ULx = Math.max(origin1[0], origin2[0]);
-      ULy = Math.max(origin1[1], origin2[1]);
-      ULz = Math.max(origin1[2], origin2[2]);
-      LRx = Math.min(origin1[0] + size1[0], origin2[0] + size2[0]);
-      LRy = Math.min(origin1[1] + size1[1], origin2[1] + size2[1]);
-      LRz = Math.min(origin1[2] + size1[2], origin2[2] + size2[2]);
-    }
-
-    const label1 = new RawData(size1, 'binary');
-    label1.assign(label.data.volumeArrayBuffer!);
-    const label2 = new RawData(size2, 'binary');
-    label2.assign(targetLabel.data.volumeArrayBuffer!);
+  const finish = (result: PackedMask) => {
+    const symbol = { add: '+', subtract: '-', intersect: '∩' }[operation];
     const newLabel: InternalLabelOf<'voxel'> = {
       temporaryKey: generateUniqueId(),
-      name: `(${label.name})${
-        operation === 'add' ? ' + ' : operation === 'subtract' ? ' - ' : ' ∩ '
-      }(${targetLabel.name})`,
+      name: `(${label.name})${symbol}(${targetLabel.name})`,
       ...createNewLabelData('voxel', { color, alpha: initialAlpha }),
       attributes: {},
       hidden: false
     };
-    newLabel.data.size = [LRx - ULx, LRy - ULy, LRz - ULz];
-    newLabel.data.origin = [ULx, ULy, ULz];
-    const volume = new RawData([LRx - ULx, LRy - ULy, LRz - ULz], 'binary');
-    const isInside = (
-      pos: { i: number; j: number; k: number },
-      origin: number[],
-      size: number[]
-    ) => {
-      const { i, j, k } = pos;
-      return (
-        origin[0] <= i &&
-        i < origin[0] + size[0] &&
-        origin[1] <= j &&
-        j < origin[1] + size[1] &&
-        origin[2] <= k &&
-        k < origin[2] + size[2]
-      );
-    };
-    for (let k = ULz; k < LRz; k++) {
-      for (let j = ULy; j < LRy; j++) {
-        for (let i = ULx; i < LRx; i++) {
-          if (operation === 'add') {
-            if (
-              (isInside({ i, j, k }, origin1, size1) &&
-                0 <
-                  label1.getPixelAt(
-                    i - origin1[0],
-                    j - origin1[1],
-                    k - origin1[2]
-                  )) ||
-              (isInside({ i, j, k }, origin2, size2) &&
-                0 <
-                  label2.getPixelAt(
-                    i - origin2[0],
-                    j - origin2[1],
-                    k - origin2[2]
-                  ))
-            )
-              volume.writePixelAt(1, i - ULx, j - ULy, k - ULz);
-          } else if (operation === 'subtract') {
-            if (
-              0 <
-                label1.getPixelAt(
-                  i - origin1[0],
-                  j - origin1[1],
-                  k - origin1[2]
-                ) &&
-              (isInside({ i, j, k }, origin2, size2)
-                ? label2.getPixelAt(
-                    i - origin2[0],
-                    j - origin2[1],
-                    k - origin2[2]
-                  ) === 0
-                : true)
-            )
-              volume.writePixelAt(1, i - ULx, j - ULy, k - ULz);
-          } else {
-            if (
-              0 <
-                label1.getPixelAt(
-                  i - origin1[0],
-                  j - origin1[1],
-                  k - origin1[2]
-                ) &&
-              0 <
-                label2.getPixelAt(
-                  i - origin2[0],
-                  j - origin2[1],
-                  k - origin2[2]
-                )
-            )
-              volume.writePixelAt(1, i - ULx, j - ULy, k - ULz);
-          }
-        }
-      }
+    if (result) {
+      const volume = new RawData(result.size, 'binary');
+      volume.assign(result.data);
+      newLabel.data.mask.importVolume(volume, result.origin);
     }
-    newLabel.data.volumeArrayBuffer = volume.data;
     updateCurrentLabels(labels => {
       labels.splice(
         Math.max(editingData.activeLabelIndex + 1, targetLabelIndex + 1),
         0,
-        newLabel as InternalLabel
+        newLabel
       );
     });
     reportProgress({ finished: true });
+  };
+
+  if (window.Worker) {
+    const worker = new Worker(new URL('./bo-worker.ts', import.meta.url), {
+      type: 'module'
+    });
+    worker.onmessage = (event: MessageEvent<PackedMask>) => finish(event.data);
+    worker.postMessage(
+      { left, right, operation },
+      [left, right].flatMap(mask => (mask ? [mask.data] : []))
+    );
+  } else {
+    finish(combineMasks({ left, right, operation }));
   }
 };
 

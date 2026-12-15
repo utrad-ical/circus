@@ -243,8 +243,7 @@ function addCloudAnnotation({
   const cloud = new rs.VoxelCloud();
   const volume = new rs.RawData(size, 'binary');
   volume.fillAll(1);
-  cloud.volume = volume;
-  cloud.origin = origin;
+  cloud.importVolume(volume, origin);
   cloud.color = color;
   cloud.alpha = alpha;
   cloud.debugPoint = debugPoint;

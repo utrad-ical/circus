@@ -462,11 +462,10 @@ const RevisionEditor: React.FC<{
 
       const newLabel = () => {
         const label = revision.series[seriesIndex].labels[labelIndex];
-        if (annotation instanceof rs.VoxelCloud && annotation.volume) {
+        if (annotation instanceof rs.VoxelCloud) {
           return produce(label, (l: InternalLabelDataOf<'voxel'>) => {
-            l.data.origin = annotation.origin;
-            l.data.size = annotation.volume!.getDimension();
-            l.data.volumeArrayBuffer = annotation.volume!.data;
+            l.data.mask = annotation.clone();
+            delete l.data.saved;
           });
         } else if (
           annotation instanceof rs.SolidFigure &&

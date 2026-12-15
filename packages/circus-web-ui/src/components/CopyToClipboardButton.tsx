@@ -1,6 +1,20 @@
 import Button, { type ButtonSize } from '#components/Button.tsx';
+import u from '#components/utilities.module.css';
+import { atom, useAtomValue, useSetAtom } from 'jotai';
 import React, { type FC, useEffect, useState } from 'react';
 import { showMessage } from '#utils/messages.ts';
+
+const copyCountAtom = atom(0);
+
+// Keep one live region mounted and replace its content on each success.
+export const CopyStatus = () => {
+  const count = useAtomValue(copyCountAtom);
+  return (
+    <span role="status" className={u.visuallyHidden}>
+      {count > 0 && <span key={count}>Copied to clipboard.</span>}
+    </span>
+  );
+};
 
 /**
  * Copies the text using a temporary textarea and `execCommand('copy')`.
@@ -45,14 +59,17 @@ const copyText = async (text: string): Promise<boolean> => {
 
 export const useCopyToClipboard = (text: string) => {
   const [copies, setCopies] = useState(0);
+  const announceCopy = useSetAtom(copyCountAtom);
   useEffect(() => {
     if (!copies) return;
     const timer = window.setTimeout(() => setCopies(0), 1500);
     return () => window.clearTimeout(timer);
   }, [copies]);
   const copy = async () => {
-    if (await copyText(text)) setCopies(n => n + 1);
-    else {
+    if (await copyText(text)) {
+      setCopies(n => n + 1);
+      announceCopy(n => n + 1);
+    } else {
       setCopies(0);
       showMessage('Failed to copy.', 'danger');
     }

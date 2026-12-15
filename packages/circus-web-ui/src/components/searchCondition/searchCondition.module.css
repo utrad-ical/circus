@@ -12,10 +12,14 @@
   gap: 0.35em;
 }
 
-button.add {
+button.action,
+.tools button {
   border: none;
   padding-inline: 0.45em;
   color: color-mix(in oklch, var(--theme) 75%, var(--text));
+}
+
+button.action {
   font-weight: 600;
 }
 
@@ -23,9 +27,19 @@ button.add {
 .tools {
   display: inline-flex;
   margin-inline-start: auto;
-  /* Joined like a button group; the borders overlap */
-  & > * + * {
-    margin-inline-start: -1px;
+  gap: 0.2em;
+  button {
+    border-radius: 4px;
+    &:enabled:hover,
+    &:focus-visible {
+      background-color: color-mix(in oklch, var(--theme) 12%, transparent);
+    }
+    &:disabled {
+      opacity: 0.45;
+    }
+    svg {
+      font-size: 1.45em;
+    }
   }
 }
 

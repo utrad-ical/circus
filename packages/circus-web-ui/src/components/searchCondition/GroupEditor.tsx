@@ -128,7 +128,7 @@ const GroupEditor: FC<{
         <Button
           size="small"
           variant="link"
-          className={styles.add}
+          className={styles.action}
           icon="material-filter_plus"
           onClick={() => setView({ type: 'pick' })}
         >

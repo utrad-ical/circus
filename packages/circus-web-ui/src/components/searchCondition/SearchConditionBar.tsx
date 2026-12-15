@@ -17,6 +17,7 @@ import React, {
 import Button, { type ButtonVariant } from '#components/Button.tsx';
 import Icon from '#components/Icon.tsx';
 import PopoverButton, { PopoverContext } from '#components/PopoverButton.tsx';
+import Tooltip from '#components/Tooltip.tsx';
 import FieldPicker from './FieldPicker.tsx';
 import GroupEditor, { type Group } from './GroupEditor.tsx';
 import {
@@ -285,7 +286,7 @@ const SearchConditionBar: FC<{
         <div className={styles.additions}>
           <Popover
             variant="link"
-            className={styles.add}
+            className={styles.action}
             title={
               <>
                 <Icon icon="material-filter_plus" />
@@ -304,7 +305,7 @@ const SearchConditionBar: FC<{
           </Popover>
           <Popover
             variant="link"
-            className={styles.add}
+            className={styles.action}
             title={
               <>
                 <Icon icon="material-data_object" />
@@ -326,23 +327,27 @@ const SearchConditionBar: FC<{
             )}
           </Popover>
         </div>
-        <span className={styles.tools}>
+        {chips.length > 1 && (
           <Button
             size="small"
+            variant="link"
+            className={styles.action}
             icon="material-close"
-            disabled={chips.length === 0}
             onClick={() => onChange(null)}
           >
-            Clear
+            Clear all
           </Button>
-          <Button
-            size="small"
-            icon="material-edit_square"
-            title="Edit the condition as text"
-            onClick={startText}
-          >
-            Edit
-          </Button>
+        )}
+        <span className={styles.tools}>
+          <Tooltip content="Edit conditions as text" delay={200}>
+            <Button
+              size="small"
+              variant="link"
+              icon="material-edit_square"
+              aria-label="Edit conditions as text"
+              onClick={startText}
+            />
+          </Tooltip>
           {actions}
         </span>
       </div>

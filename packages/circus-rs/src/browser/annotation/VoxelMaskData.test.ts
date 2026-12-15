@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import RawData from '../../common/RawData.ts';
+import type { Section, Vector3D } from '../../common/geometry/index.ts';
+import { scanBoundingBox } from '../volume-util.ts';
+import VoxelMaskData from './VoxelMaskData.ts';
+
+test('raw mask round trips across byte, row, and block boundaries', () => {
+  for (let width = 1; width <= 70; width++) {
+    const origin: Vector3D = [width - 34, 29, -2];
+    const volume = new RawData([width, 9, 6], 'binary');
+    let count = 0;
+    volume.fillAll((x, y, z) => {
+      const bit = Number((x * 13 + y * 11 + z * 7 + width) % 17 < 7);
+      count += bit;
+      return bit;
+    });
+    const mask = VoxelMaskData.fromRawData(volume, origin);
+    assert.equal(mask.getVoxelCount(), count);
+    const box = scanBoundingBox(volume)!;
+    volume.transformBoundingBox(box);
+    const result = mask.toRawData()!;
+    assert.deepEqual(
+      result.origin,
+      origin.map((n, i) => n + box.origin[i])
+    );
+    assert.deepEqual(result.volume.getDimension(), volume.getDimension());
+    assert.deepEqual(result.volume.data, volume.data);
+  }
+});
+
+test('bounds and packed bytes match the legacy crop for small and offset labels', () => {
+  const volume = new RawData([100, 80, 70], 'binary');
+  assert.equal(VoxelMaskData.fromRawData(volume, [0, 0, 0]).toRawData(), null);
+  for (const p of [
+    [31, 32, 33],
+    [32, 32, 33],
+    [34, 37, 60],
+    [97, 71, 65]
+  ] as Vector3D[]) {
+    volume.writePixelAt(1, ...p);
+    const mask = VoxelMaskData.fromRawData(volume, [11, 15, 19]);
+    const box = scanBoundingBox(volume)!;
+    const expected = new RawData(box.size, 'binary');
+    expected.copy(volume, box);
+    const result = mask.toRawData()!;
+    assert.deepEqual(
+      result.origin,
+      box.origin.map((v, i) => v + [11, 15, 19][i])
+    );
+    assert.deepEqual(result.volume.getDimension(), box.size);
+    assert.deepEqual(result.volume.data, expected.data);
+    assert.equal(mask.getPixelAt(p[0] + 11, p[1] + 15, p[2] + 19), 1);
+  }
+});
+
+test('snapshots isolate edits to full and partially filled blocks in either direction', () => {
+  const mask = new VoxelMaskData();
+  for (let z = 0; z < 32; z++)
+    for (let y = 0; y < 32; y++) mask.writeSpan(1, -3, 65, y, z);
+  const copy = mask.clone();
+  assert.equal(mask.getVoxelCount(), 69 * 32 * 32);
+  copy.writeSpan(0, -3, 32, 0, 0);
+  mask.writePixelAt(0, 65, 0, 0);
+  assert.equal(mask.getPixelAt(31, 0, 0), 1);
+  assert.equal(copy.getPixelAt(65, 0, 0), 1);
+  assert.equal(copy.getVoxelCount(), 69 * 32 * 32 - 36);
+  assert.equal(mask.getVoxelCount(), 69 * 32 * 32 - 1);
+  const next = copy.clone();
+  for (let z = 0; z < 32; z++)
+    for (let y = 0; y < 32; y++) next.writeSpan(0, -3, 65, y, z);
+  assert.equal(next.getVoxelCount(), 0);
+  assert.equal(next.getBoundingBox(), null);
+  assert.deepEqual(copy.getBoundingBox(), {
+    origin: [-3, 0, 0],
+    size: [69, 32, 32]
+  });
+});
+
+test('one small label crossing all three block boundaries packs as one volume', () => {
+  const mask = new VoxelMaskData();
+  for (let z = 31; z <= 32; z++)
+    for (let y = 31; y <= 32; y++) mask.writeSpan(1, 31, 32, y, z);
+  assert.equal(mask.getVoxelCount(), 8);
+  assert.deepEqual(mask.getBoundingBox(), {
+    origin: [31, 31, 31],
+    size: [2, 2, 2]
+  });
+  const snapshot = mask.clone();
+  const packed = mask.toRawData()!;
+  assert.deepEqual(packed.origin, [31, 31, 31]);
+  assert.deepEqual(packed.volume.getDimension(), [3, 3, 2]);
+  assert.deepEqual(
+    [...new Uint8Array(packed.volume.data)],
+    [0b11011000, 0b01101100, 0]
+  );
+  mask.writePixelAt(0, 32, 32, 32);
+  assert.equal(mask.getVoxelCount(), 7);
+  assert.equal(snapshot.getVoxelCount(), 8);
+  assert.equal(snapshot.getPixelAt(32, 32, 32), 1);
+});
+
+test('orthogonal and oblique mask sections match packed nearest-neighbor samples', () => {
+  const volume = new RawData([97, 71, 68], 'binary');
+  volume.fillAll((x, y, z) =>
+    Number((x + 3 * y + 5 * z) % 9 < 3 && (x < 24 || x >= 65))
+  );
+  const mask = VoxelMaskData.fromRawData(volume, [0, 0, 0]);
+  const sections: Section[] = [
+    { origin: [-8, 0, 31.5], xAxis: [112, 0, 0], yAxis: [0, 71, 0] },
+    { origin: [10.5, 75, 0], xAxis: [0, -80, 0], yAxis: [0, 0, 72] },
+    { origin: [100, 32, 0], xAxis: [-104, 0, 0], yAxis: [0, 0, 68] },
+    { origin: [-1, 35, -3], xAxis: [101, -34, 17], yAxis: [-5, 44, 65] }
+  ];
+  for (const section of sections) {
+    const expected = new Uint8Array(132 * 89);
+    const actual = new Uint8Array(expected.length);
+    volume.scanObliqueSection(section, [132, 89], expected);
+    mask.scanSection(section, 132, 89, actual);
+    assert.deepEqual(actual, expected);
+  }
+});

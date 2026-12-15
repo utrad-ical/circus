@@ -1,0 +1,353 @@
+import type { Box, Section, Vector3D } from '../../common/geometry/index.ts';
+import RawData from '../../common/RawData.ts';
+
+// One 32-bit word per X row, most significant bit first, as in binary RawData.
+const side = 32;
+const full = new Uint32Array(side * side).fill(0xffffffff);
+const base = (v: number) => Math.floor(v / side) * side;
+const row = (y: number, z: number) => (z & 31) * side + (y & 31);
+
+type Block = {
+  x: number;
+  y: number;
+  z: number;
+  words: Uint32Array;
+  box: Box | null;
+  count: number;
+};
+
+type Row = Map<number, Block>;
+type Layer = Map<number, Row>;
+
+function summarize(block: Block) {
+  const { x, y, z, words } = block;
+  let count = 0;
+  let xs = 0,
+    ys = 0,
+    zs = 0;
+  for (let i = 0; i < words.length; i++) {
+    let word = words[i];
+    if (!word) continue;
+    xs |= word;
+    ys |= 0x80000000 >>> (i & 31);
+    zs |= 0x80000000 >>> (i >>> 5);
+    // Count the set bits in parallel, first in pairs, then nibbles and bytes.
+    word -= (word >>> 1) & 0x55555555;
+    word = (word & 0x33333333) + ((word >>> 2) & 0x33333333);
+    count += (((word + (word >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
+  }
+  block.count = count;
+  if (!count) return;
+  if (count === side ** 3) block.words = full;
+  const span = (bits: number) =>
+    Math.clz32(bits & -bits) - Math.clz32(bits) + 1;
+  block.box = {
+    origin: [x + Math.clz32(xs), y + Math.clz32(ys), z + Math.clz32(zs)],
+    size: [span(xs), span(ys), span(zs)]
+  };
+}
+
+// RawData has no padding between rows or slices. A word can span five bytes.
+function readBits(bytes: Uint8Array, bit: number, length: number) {
+  const i = bit >>> 3;
+  const shift = bit & 7;
+  // Missing tail bytes contribute zero through the bitwise operators.
+  const word =
+    (bytes[i] << 24) |
+    (bytes[i + 1] << 16) |
+    (bytes[i + 2] << 8) |
+    bytes[i + 3];
+  const aligned = shift
+    ? (word << shift) | (bytes[i + 4] >>> (8 - shift))
+    : word;
+  return aligned & (-1 << (32 - length));
+}
+
+function putBits(bytes: Uint8Array, bit: number, bits: number) {
+  const i = bit >>> 3;
+  const shift = bit & 7;
+  const word = bits >>> shift;
+  // The final word can contain fewer than four bytes.
+  bytes[i] |= word >>> 24;
+  if (i + 1 < bytes.length) bytes[i + 1] |= word >>> 16;
+  if (i + 2 < bytes.length) bytes[i + 2] |= word >>> 8;
+  if (i + 3 < bytes.length) bytes[i + 3] |= word;
+  if (shift && i + 4 < bytes.length) bytes[i + 4] |= bits << (8 - shift);
+}
+
+/** Sparse, copy-on-write mask in source voxel coordinates. */
+export default class VoxelMaskData {
+  private layers = new Map<number, Layer>();
+  // Only maps and blocks created since the last snapshot can be changed in place.
+  private owned = new WeakSet<object>();
+  private dirty = new Set<Block>();
+  private bounds: Box | null = null;
+  private count = 0;
+
+  clone(): VoxelMaskData {
+    this.finish();
+    const other = new VoxelMaskData();
+    other.layers = this.layers;
+    other.bounds = this.bounds;
+    other.count = this.count;
+    this.owned = new WeakSet();
+    return other;
+  }
+
+  private blockAt(x: number, y: number, z: number) {
+    return this.layers.get(z)?.get(y)?.get(x);
+  }
+
+  getPixelAt(x: number, y: number, z: number): number {
+    const block = this.blockAt(base(x), base(y), base(z));
+    return block ? (block.words[row(y, z)] >>> (31 - (x & 31))) & 1 : 0;
+  }
+
+  // Copy only the maps along a changed path and the affected 4 KiB block.
+  private writableBlock(x: number, y: number, z: number, previous?: Block) {
+    if (previous && this.owned.has(previous) && previous.words !== full)
+      return previous;
+    if (!this.owned.has(this.layers)) {
+      this.layers = new Map(this.layers);
+      this.owned.add(this.layers);
+    }
+    let layer = this.layers.get(z);
+    if (!layer || !this.owned.has(layer)) {
+      layer = new Map(layer);
+      this.layers.set(z, layer);
+      this.owned.add(layer);
+    }
+    let blocks = layer.get(y);
+    if (!blocks || !this.owned.has(blocks)) {
+      blocks = new Map(blocks);
+      layer.set(y, blocks);
+      this.owned.add(blocks);
+    }
+    const words = previous
+      ? previous.words.slice()
+      : new Uint32Array(side * side);
+    const block: Block = {
+      x,
+      y,
+      z,
+      words,
+      box: null,
+      count: previous?.count ?? 0
+    };
+    blocks.set(x, block);
+    this.owned.add(block);
+    return block;
+  }
+
+  private writeBits(
+    x: number,
+    y: number,
+    z: number,
+    mask: number,
+    value: number
+  ) {
+    const bx = base(x),
+      by = base(y),
+      bz = base(z);
+    const previous = this.blockAt(bx, by, bz);
+    const index = row(y, z);
+    const word = previous?.words[index] ?? 0;
+    const next = (value ? word | mask : word & ~mask) >>> 0;
+    if (next === word) return;
+    const block = this.writableBlock(bx, by, bz, previous);
+    block.words[index] = next;
+    this.dirty.add(block);
+  }
+
+  writePixelAt(value: number, x: number, y: number, z: number) {
+    this.writeBits(x, y, z, 0x80000000 >>> (x & 31), value);
+  }
+
+  writeSpan(value: number, start: number, end: number, y: number, z: number) {
+    for (let x = start; x <= end;) {
+      const length = Math.min(end - x + 1, side - (x & 31));
+      this.writeBits(x, y, z, (-1 << (side - length)) >>> (x & 31), value);
+      x += length;
+    }
+  }
+
+  private *blocks() {
+    for (const layer of this.layers.values())
+      for (const blocks of layer.values()) yield* blocks.values();
+  }
+
+  finish() {
+    if (!this.dirty.size) return;
+    for (const block of this.dirty) {
+      this.count -= block.count;
+      summarize(block);
+      this.count += block.count;
+      if (!block.count) {
+        const layer = this.layers.get(block.z)!;
+        const blocks = layer.get(block.y)!;
+        blocks.delete(block.x);
+        if (!blocks.size) layer.delete(block.y);
+        if (!layer.size) this.layers.delete(block.z);
+      }
+    }
+    this.dirty.clear();
+    this.bounds = this.computeBounds();
+  }
+
+  getVoxelCount() {
+    this.finish();
+    return this.count;
+  }
+
+  private computeBounds(): Box | null {
+    if (!this.count) return null;
+    const min: Vector3D = [Infinity, Infinity, Infinity];
+    const max: Vector3D = [-Infinity, -Infinity, -Infinity];
+    for (const block of this.blocks()) {
+      const { origin, size } = block.box!;
+      for (let d = 0; d < 3; d++) {
+        min[d] = Math.min(min[d], origin[d]);
+        max[d] = Math.max(max[d], origin[d] + size[d]);
+      }
+    }
+    return {
+      origin: min,
+      size: [max[0] - min[0], max[1] - min[1], max[2] - min[2]]
+    };
+  }
+
+  getBoundingBox(): Box | null {
+    this.finish();
+    return (
+      this.bounds && {
+        origin: [...this.bounds.origin],
+        size: [...this.bounds.size]
+      }
+    );
+  }
+
+  // During a stroke, include dirty blocks without rescanning their contents.
+  drawingBounds(): Box | null {
+    if (!this.dirty.size) return this.bounds;
+    const [x, y, z] = this.bounds?.origin ?? [Infinity, Infinity, Infinity];
+    const [w, h, d] = this.bounds?.size ?? [0, 0, 0];
+    let x0 = x,
+      y0 = y,
+      z0 = z;
+    let x1 = this.bounds ? x + w : -Infinity;
+    let y1 = this.bounds ? y + h : -Infinity;
+    let z1 = this.bounds ? z + d : -Infinity;
+    for (const block of this.dirty) {
+      x0 = Math.min(x0, block.x);
+      y0 = Math.min(y0, block.y);
+      z0 = Math.min(z0, block.z);
+      x1 = Math.max(x1, block.x + side);
+      y1 = Math.max(y1, block.y + side);
+      z1 = Math.max(z1, block.z + side);
+    }
+    return { origin: [x0, y0, z0], size: [x1 - x0, y1 - y0, z1 - z0] };
+  }
+
+  // Keep the nearest-neighbor sampling convention of RawData.scanObliqueSection.
+  scanSection(
+    section: Section,
+    width: number,
+    height: number,
+    out: Uint8Array
+  ) {
+    const [ux, uy, uz] = section.xAxis.map(n => n / width);
+    const [vx, vy, vz] = section.yAxis.map(n => n / height);
+    let [ox, oy, oz] = section.origin;
+    let pos = 0;
+    for (let j = 0; j < height; j++) {
+      let x = ox,
+        y = oy,
+        z = oz;
+      for (let i = 0; i < width;) {
+        const bx = base(x),
+          by = base(y),
+          bz = base(z);
+        const words = this.blockAt(bx, by, bz)?.words;
+        do {
+          if (words)
+            out[pos] =
+              (words[row(Math.floor(y), Math.floor(z))] >>>
+                (31 - (Math.floor(x) & 31))) &
+              1;
+          pos++;
+          i++;
+          x += ux;
+          y += uy;
+          z += uz;
+        } while (
+          i < width &&
+          x >= bx &&
+          x < bx + side &&
+          y >= by &&
+          y < by + side &&
+          z >= bz &&
+          z < bz + side
+        );
+      }
+      ox += vx;
+      oy += vy;
+      oz += vz;
+    }
+  }
+
+  static fromRawData(volume: RawData, origin: Vector3D) {
+    if (volume.getPixelFormat() !== 'binary')
+      throw new TypeError('Expected a binary volume.');
+    const result = new VoxelMaskData();
+    const [ox, oy, oz] = origin;
+    const [nx, ny, nz] = volume.getDimension();
+    if (
+      !origin.every(Number.isSafeInteger) ||
+      ![ox + nx, oy + ny, oz + nz].every(Number.isSafeInteger)
+    )
+      throw new RangeError('Invalid voxel mask bounds.');
+    const bytes = new Uint8Array(volume.data);
+    let bit = 0;
+    for (let z = oz; z < oz + nz; z++) {
+      for (let y = oy; y < oy + ny; y++) {
+        for (let x = ox; x < ox + nx;) {
+          const shift = x & 31;
+          const length = Math.min(side - shift, ox + nx - x);
+          const bits = readBits(bytes, bit, length) >>> shift;
+          if (bits) result.writeBits(x, y, z, bits, 1);
+          x += length;
+          bit += length;
+        }
+      }
+    }
+    result.finish();
+    return result;
+  }
+
+  toRawData() {
+    const box = this.getBoundingBox();
+    if (!box) return null;
+    const { origin, size } = box;
+    // Preserve the historical minimum XY footprint of small binary labels.
+    if (size[0] * size[1] < 8) {
+      size[0] = Math.max(3, size[0]);
+      size[1] = Math.max(3, size[1]);
+    }
+    const volume = new RawData(size, 'binary');
+    const bytes = new Uint8Array(volume.data);
+    const [ox, oy, oz] = origin;
+    for (const { x, y, z, words } of this.blocks()) {
+      const skip = Math.max(0, ox - x);
+      for (let i = 0; i < words.length; i++) {
+        if (!words[i]) continue;
+        const bit =
+          x +
+          skip -
+          ox +
+          size[0] * (y + (i & 31) - oy + size[1] * (z + (i >>> 5) - oz));
+        putBits(bytes, bit, words[i] << skip);
+      }
+    }
+    return { volume, origin };
+  }
+}

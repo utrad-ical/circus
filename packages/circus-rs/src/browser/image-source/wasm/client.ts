@@ -10,7 +10,7 @@ class MprWorker {
   private pending = new Map<
     number,
     {
-      resolve: (value: ArrayBuffer | undefined) => void;
+      resolve: (value: Response) => void;
       reject: (error: Error) => void;
     }
   >();
@@ -24,7 +24,7 @@ class MprWorker {
       if (!task) return;
       this.pending.delete(data.id);
       if (data.error) task.reject(new Error(data.error));
-      else task.resolve(data.buffer);
+      else task.resolve(data);
     };
     this.worker.onerror = event =>
       this.stop(new Error(event.message || 'MPR worker failed to start.'));
@@ -44,10 +44,9 @@ class MprWorker {
     const volume = ++this.nextId;
     this.count++;
     const send = (command: Command) => {
-      if (this.failure)
-        return Promise.reject<ArrayBuffer | undefined>(this.failure);
+      if (this.failure) return Promise.reject<Response>(this.failure);
       const message: Request = { ...command, volume, id: ++this.nextId };
-      return new Promise<ArrayBuffer | undefined>((resolve, reject) => {
+      return new Promise<Response>((resolve, reject) => {
         this.worker.postMessage(
           message,
           command.type === 'slice' ? [command.buffer] : []

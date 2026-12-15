@@ -63,6 +63,8 @@ export default class WasmMprImageSource extends MprImageSource {
   private readonly volume: ReturnType<typeof openVolume>;
   private readonly loader: RsProgressiveVolumeLoader;
   private disposed = false;
+  protected readonly preferWebGl2: boolean = false;
+  protected fallback?: string;
 
   private readonly onRenderError?: (error: Error) => void;
 
@@ -94,7 +96,7 @@ export default class WasmMprImageSource extends MprImageSource {
   public async select(options: Selection) {
     await this.loaded();
     return new Uint32Array(
-      (await this.volume.send({ type: 'select', options }))!
+      (await this.volume.send({ type: 'select', options })).buffer!
     );
   }
 
@@ -135,7 +137,12 @@ export default class WasmMprImageSource extends MprImageSource {
       const final = this.volume.finished;
       let image: ImageData;
       try {
-        const pixels = await this.volume.send({ type: 'render', options });
+        const { buffer: pixels, fallbackReason } = await this.volume.send({
+          type: 'render',
+          options,
+          webgl2: this.preferWebGl2
+        });
+        this.fallback = fallbackReason;
         image = new ImageData(new Uint8ClampedArray(pixels!), ...resolution);
       } catch (err) {
         if (!this.disposed && !signal.aborted) {
@@ -157,5 +164,14 @@ export default class WasmMprImageSource extends MprImageSource {
       };
     };
     return render();
+  }
+}
+
+/** Use a single 3D texture once loading completes, retaining Wasm for fallback and Wand. */
+export class WebGl2MprImageSource extends WasmMprImageSource {
+  protected override readonly preferWebGl2 = true;
+
+  get fallbackReason() {
+    return this.fallback;
   }
 }

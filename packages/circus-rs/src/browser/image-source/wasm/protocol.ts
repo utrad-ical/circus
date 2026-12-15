@@ -14,9 +14,14 @@ export interface Selection {
 export type Command =
   | { type: 'open'; metadata: DicomVolumeMetadata }
   | { type: 'slice'; index: number; buffer: ArrayBuffer }
-  | { type: 'render'; options: RenderOptions }
+  | { type: 'render'; options: RenderOptions; webgl2: boolean }
   | { type: 'select'; options: Selection }
   | { type: 'close' };
 
 export type Request = Command & { id: number; volume: number };
-export type Response = { id: number; buffer?: ArrayBuffer; error?: string };
+export type Response = {
+  id: number;
+  buffer?: ArrayBuffer;
+  fallbackReason?: string;
+  error?: string;
+};

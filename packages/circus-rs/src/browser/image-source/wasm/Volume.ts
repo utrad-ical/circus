@@ -130,8 +130,13 @@ export default class Volume {
     const [w, h] = this.size;
     return this.pixels[x + w * (y + h * z)];
   }
+
+  get complete() {
+    return this.remaining === 0;
+  }
+
   private view?: Int16Array | Uint16Array | Int8Array | Uint8Array;
-  private get pixels() {
+  get pixels() {
     if (!this.view || this.view.buffer !== this.kernel.memory.buffer)
       this.view = new this.arrayType(
         this.kernel.memory.buffer,

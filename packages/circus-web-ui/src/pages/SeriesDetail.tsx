@@ -25,7 +25,7 @@ const SeriesDetail: React.FC<{}> = props => {
   const [seriesEntries, setSeriesEntries] = useState<SeriesEntryWithHints[]>(
     []
   );
-  const [volumeLoader] = useVolumeLoaders(seriesEntries) ?? [null];
+  const [volumeLoader] = useVolumeLoaders(seriesEntries, 'worker') ?? [null];
   const [volumeError, setVolumeError] = useState<string>();
 
   useEffect(() => {
@@ -64,11 +64,21 @@ const SeriesDetail: React.FC<{}> = props => {
               volumeLoader,
               maxCacheSize: 10
             })
-          : new rs.WebGlRawVolumeMprImageSource({ volumeLoader });
+          : new rs.WasmMprImageSource({
+              volumeLoader,
+              onRenderError: err => setVolumeError(err.message)
+            });
 
+      await src.ready();
+      if (abortController.signal.aborted) {
+        src.dispose();
+        return;
+      }
       composition = new rs.Composition(src);
       setComposition(composition);
-      await volumeLoader.loadVolume();
+      await (src instanceof rs.WasmMprImageSource
+        ? src.loaded()
+        : volumeLoader.loadVolume());
     })().catch(err => {
       // The message from the image server can be shown to the user
       if (!abortController.signal.aborted) setVolumeError(err.message);

@@ -6,8 +6,10 @@ import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useAtomValue } from 'jotai';
 import React, { type FC, useEffect } from 'react';
 import Button from '#components/Button.tsx';
+import Icon from '#components/Icon.tsx';
 import type { UiFields } from '#components/searchCondition/model.ts';
 import SearchConditionBar from '#components/searchCondition/SearchConditionBar.tsx';
+import Tooltip from '#components/Tooltip.tsx';
 import { useLoginManager } from '#utils/loginManager.ts';
 import {
   type ListSearch,
@@ -69,7 +71,7 @@ const SearchPanel: FC<{
   const handleChange = (node: SearchNode | null) =>
     goTo(printSearchQuery(node));
 
-  // On a preset page, Save is pressed; pressing it again removes the preset
+  // Clicking a saved bookmark removes the preset.
   const handleSavePresetClick = async () => {
     if (presetName) {
       if (!(await deletePreset(searchName, presetName))) return;
@@ -88,7 +90,8 @@ const SearchPanel: FC<{
   };
 
   return (
-    <div className={styles.panel}>
+    <search className={styles.panel}>
+      <Icon icon="material-search" className={styles.searchIcon} />
       <div>
         <SearchConditionBar
           fields={fields}
@@ -96,20 +99,27 @@ const SearchPanel: FC<{
           value={node}
           onChange={handleChange}
           actions={
-            <Button
-              size="small"
-              icon="material-bookmark"
-              pressed={!!presetName}
-              disabled={!presetName && (!query || !!error)}
-              title={
+            <Tooltip
+              content={
                 presetName
-                  ? `Remove the preset "${presetName}"`
-                  : 'Save this condition as a preset'
+                  ? `Remove preset "${presetName}"`
+                  : 'Save conditions as a preset'
               }
-              onClick={handleSavePresetClick}
+              delay={200}
             >
-              Save
-            </Button>
+              <Button
+                size="small"
+                variant="link"
+                icon={
+                  presetName ? 'material-bookmark-fill' : 'material-bookmark'
+                }
+                aria-label="Save preset"
+                className={styles.bookmark}
+                pressed={!!presetName}
+                disabled={!presetName && (!query || !!error)}
+                onClick={handleSavePresetClick}
+              />
+            </Tooltip>
           }
         />
         {pathPresetName && !preset && (
@@ -123,7 +133,7 @@ const SearchPanel: FC<{
           </div>
         )}
       </div>
-    </div>
+    </search>
   );
 };
 

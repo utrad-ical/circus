@@ -1,20 +1,22 @@
 import type { Series } from '@utrad-ical/circus-api-schema';
-import u from '#components/utilities.module.css';
+import { Link } from '@tanstack/react-router';
+import { ResultActions } from './ResultRow.tsx';
+import styles from './SearchResults.module.css';
 import { confirm, modal } from '#components/dialogs.tsx';
 import type {
   DataGridColumnDefinition,
-  DataGridRenderer
+  DataGridRenderer,
+  RowLinkProps
 } from '#components/DataGrid.tsx';
 import DataGrid from '#components/DataGrid.tsx';
 import CsVolumeDownloadModal from '#components/CsVolumeDownloadModal.tsx';
-import DropdownButton from '#components/DropdownButton.tsx';
 import Icon from '#components/Icon.tsx';
 import MenuItem from '#components/MenuItem.tsx';
 import MyListDropdown from '#components/MyListDropdown.tsx';
 import SearchResultsView from '#components/SearchResultsView.tsx';
 import { searchPages } from '#utils/searchPresets.ts';
 import * as mr from 'multi-integer-range';
-import React, { Fragment } from 'react';
+import React, { type FC } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   invalidateLists,
@@ -62,7 +64,7 @@ const Operation: DataGridRenderer<Series> = props => {
         <DataGrid
           className="series-search-result"
           itemPrimaryKey="seriesUid"
-          columns={columns.slice(0, 5)}
+          columns={summaryColumns}
           value={[series]}
           itemSelectable={false}
         />
@@ -80,7 +82,7 @@ const Operation: DataGridRenderer<Series> = props => {
           <DataGrid
             className="series-search-result"
             itemPrimaryKey="seriesUid"
-            columns={columns.slice(0, 5)}
+            columns={summaryColumns}
             value={[series]}
             itemSelectable={false}
           />
@@ -96,90 +98,101 @@ const Operation: DataGridRenderer<Series> = props => {
   };
 
   return (
-    <Fragment>
-      <DropdownButton
-        id="dropdown-new-item"
-        size="small"
-        variant="primary"
-        title={
-          <Fragment>
-            <Icon icon="material-add" /> New
-          </Fragment>
-        }
-      >
-        <MenuItem eventKey="1" href={`/new-case/${series.seriesUid}`}>
-          New Case
+    <ResultActions
+      ids={{ 'Series UID': series.seriesUid, 'Study UID': series.studyUid }}
+    >
+      <MenuItem href={`/new-case/${series.seriesUid}`}>
+        <strong className={styles.create}>
+          <Icon icon="circus-case" /> New Case
+        </strong>
+      </MenuItem>
+      <MenuItem href={`/new-job/${series.seriesUid}`}>
+        <strong className={styles.create}>
+          <Icon icon="circus-job" /> New Job
+        </strong>
+      </MenuItem>
+      <MenuItem divider />
+      <MenuItem onSelect={handleDownload} disabled={!canDownload}>
+        <Icon icon="material-download_2" size="sm" /> Download
+      </MenuItem>
+      {canDelete && (
+        <MenuItem onClick={() => handleDelete(series.seriesUid, series)}>
+          <Icon icon="material-delete" size="sm" /> Delete
         </MenuItem>
-        <MenuItem eventKey="2" href={`/new-job/${series.seriesUid}`}>
-          New Job
-        </MenuItem>
-      </DropdownButton>
-      &thinsp;
-      <DropdownButton
-        size="small"
-        title={<Icon icon="material-more_horiz" />}
-        align="end"
-        noCaret
-      >
-        <MenuItem eventKey="1" href={`/series/${series.seriesUid}`}>
-          View
-        </MenuItem>
-        <MenuItem
-          eventKey="2"
-          onSelect={handleDownload}
-          disabled={!canDownload}
-        >
-          Download
-        </MenuItem>
-        {canDelete && (
-          <MenuItem
-            eventKey="3"
-            onClick={() => {
-              handleDelete(series.seriesUid, series);
-            }}
-          >
-            Delete
-          </MenuItem>
-        )}
-      </DropdownButton>
-    </Fragment>
+      )}
+    </ResultActions>
+  );
+};
+
+const images: DataGridColumnDefinition<Series> = {
+  caption: 'Images',
+  key: 'images',
+  className: styles.images,
+  width: '6.5em',
+  renderer: ({ value }) => {
+    const range = mr.initialize(value.images);
+    const count = mr.length(range);
+    const min = mr.min(range);
+    const max = mr.max(range);
+    return min === 1 && max === count ? (
+      <>{count}</>
+    ) : (
+      <>
+        {count} ({min}-{max})
+      </>
+    );
+  }
+};
+
+const summaryColumns: DataGridColumnDefinition<Series>[] = [
+  { className: 'modality', renderer: Modality },
+  { caption: 'Patient', className: 'patient', renderer: PatientInfo },
+  { caption: 'Series Desc', key: 'seriesDescription' },
+  { caption: 'UID', key: 'seriesUid', renderer: UidDisplay },
+  images
+];
+
+const SeriesLink = (props: RowLinkProps<Series>) => {
+  const { value, className, children } = props;
+  return (
+    <Link
+      className={className}
+      to="/series/$uid"
+      params={{ uid: value.seriesUid }}
+    >
+      {children}
+    </Link>
   );
 };
 
 const columns: DataGridColumnDefinition<Series>[] = [
-  { caption: '', className: 'modality', renderer: Modality },
-  { caption: 'Patient', className: 'patient', renderer: PatientInfo },
-  { caption: 'Series Desc', key: 'seriesDescription' },
-  { caption: 'UID', key: 'seriesUid', renderer: UidDisplay },
+  { className: styles.modality, width: '4.4em', renderer: Modality },
   {
-    caption: 'Images',
-    key: 'images',
-    renderer: props => {
-      const { images } = props.value;
-      const range = mr.initialize(images);
-      const count = mr.length(range);
-      const min = mr.min(range);
-      const max = mr.max(range);
-      if (min === 1 && max === count) {
-        return <>{count}</>;
-      } else {
-        return (
-          <>
-            {count} ({min}-{max})
-          </>
-        );
-      }
-    }
+    caption: 'Patient',
+    className: styles.patient,
+    width: '37%',
+    renderer: PatientInfo
   },
+  {
+    caption: 'Series Desc',
+    className: styles.description,
+    width: 'minmax(0, 1fr)',
+    renderer: ({ value }) => (
+      <span className={styles.clamp} title={value.seriesDescription}>
+        {value.seriesDescription}
+      </span>
+    )
+  },
+  images,
   {
     caption: 'Series/Import date',
-    className: 'series-import',
+    className: styles.times,
+    width: '10em',
     renderer: Times('seriesDate', 'createdAt')
-  },
-  { caption: '', className: u.textRight, renderer: Operation }
+  }
 ];
 
-const DataView: React.FC<{
+const DataView: FC<{
   value: Series[];
   selected: string[];
   onSelectionChange: (id: string, isSelected: boolean) => void;
@@ -187,7 +200,10 @@ const DataView: React.FC<{
   const { value, selected, onSelectionChange } = props;
   return (
     <DataGrid
-      className="series-search-result"
+      className={styles.series}
+      label="Series"
+      rowLink={SeriesLink}
+      actions={Operation}
       itemPrimaryKey="seriesUid"
       columns={columns}
       value={value}
@@ -200,7 +216,7 @@ const DataView: React.FC<{
 
 const { sortOptions } = searchPages.series;
 
-const SeriesSearchResults: React.FC<{
+const SeriesSearchResults: FC<{
   list: ListState<Series>;
   refreshable?: boolean;
 }> = props => {

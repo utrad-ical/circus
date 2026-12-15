@@ -14,9 +14,10 @@ import React, {
   useEffect,
   useState
 } from 'react';
-import Button from '#components/Button.tsx';
+import Button, { type ButtonVariant } from '#components/Button.tsx';
 import Icon from '#components/Icon.tsx';
 import PopoverButton, { PopoverContext } from '#components/PopoverButton.tsx';
+import Tooltip from '#components/Tooltip.tsx';
 import FieldPicker from './FieldPicker.tsx';
 import GroupEditor, { type Group } from './GroupEditor.tsx';
 import {
@@ -37,15 +38,17 @@ import TermLabel, { Not } from './TermLabel.tsx';
 /** Renders the content only while open, so that it starts afresh each time */
 const Popover: FC<{
   title: ReactNode;
+  variant?: ButtonVariant;
   className?: string;
   children: (hide: () => void) => ReactNode;
 }> = props => {
-  const { title, className, children } = props;
+  const { title, variant, className, children } = props;
   const [count, setCount] = useState(0);
   const [open, setOpen] = useState(false);
   return (
     <PopoverButton
       title={title}
+      variant={variant}
       size="small"
       noCaret
       className={className}
@@ -280,61 +283,71 @@ const SearchConditionBar: FC<{
             </button>
           </span>
         ))}
-        <Popover
-          title={
-            <>
-              <Icon icon="material-add" />
-              Add condition
-            </>
-          }
-        >
-          {hide => (
-            <AddCondition
-              fields={fields}
-              schemaFields={schemaFields}
-              onAdd={item => setChips([...chips, { kind: 'term', ...item }])}
-              hide={hide}
-            />
-          )}
-        </Popover>
-        <Popover
-          title={
-            <>
-              <Icon icon="material-data_object" />
-              Add group
-            </>
-          }
-        >
-          {hide => (
-            <GroupEditor
-              initial={emptyGroup}
-              fields={fields}
-              schemaFields={schemaFields}
-              onApply={group => {
-                setChips([...chips, { kind: 'group', ...group }]);
-                hide();
-              }}
-              onCancel={hide}
-            />
-          )}
-        </Popover>
-        <span className={styles.tools}>
+        <div className={styles.additions}>
+          <Popover
+            variant="link"
+            className={styles.action}
+            title={
+              <>
+                <Icon icon="material-filter_plus" />
+                Add filter
+              </>
+            }
+          >
+            {hide => (
+              <AddCondition
+                fields={fields}
+                schemaFields={schemaFields}
+                onAdd={item => setChips([...chips, { kind: 'term', ...item }])}
+                hide={hide}
+              />
+            )}
+          </Popover>
+          <Popover
+            variant="link"
+            className={styles.action}
+            title={
+              <>
+                <Icon icon="material-data_object" />
+                Add group
+              </>
+            }
+          >
+            {hide => (
+              <GroupEditor
+                initial={emptyGroup}
+                fields={fields}
+                schemaFields={schemaFields}
+                onApply={group => {
+                  setChips([...chips, { kind: 'group', ...group }]);
+                  hide();
+                }}
+                onCancel={hide}
+              />
+            )}
+          </Popover>
+        </div>
+        {chips.length > 1 && (
           <Button
             size="small"
+            variant="link"
+            className={styles.action}
             icon="material-close"
-            disabled={chips.length === 0}
             onClick={() => onChange(null)}
           >
-            Clear
+            Clear all
           </Button>
-          <Button
-            size="small"
-            icon="material-edit_square"
-            title="Edit the condition as text"
-            onClick={startText}
-          >
-            Edit
-          </Button>
+        )}
+        <span className={styles.tools}>
+          <Tooltip content="Edit conditions as text" delay={200}>
+            <Button
+              size="small"
+              variant="link"
+              icon="material-edit_square"
+              aria-label="Edit conditions as text"
+              onClick={startText}
+            />
+          </Tooltip>
           {actions}
         </span>
       </div>

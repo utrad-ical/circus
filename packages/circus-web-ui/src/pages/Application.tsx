@@ -1,5 +1,6 @@
 import Alert from '#components/Alert.tsx';
 import Button from '#components/Button.tsx';
+import { CopyStatus } from '#components/CopyToClipboardButton.tsx';
 import React, { Fragment } from 'react';
 import { Link } from '@tanstack/react-router';
 import MessageBox from './MessageBox.tsx';
@@ -27,6 +28,7 @@ const Application: React.FC<{ children?: React.ReactNode }> = props => {
       <MainNav />
       <ErrorBoundary>
         <div className="full-container">
+          <CopyStatus />
           <MessageBox />
           {notLoggedIn && (
             <Alert variant="danger" className={styles.notLoggedIn}>

@@ -1,5 +1,5 @@
 import type { ReactNode, ComponentType } from 'react';
-import React, { Fragment } from 'react';
+import React, { type FC } from 'react';
 import Select from '#components/Select.tsx';
 import Pagination from '#components/Pagination.tsx';
 import AutoReloadSwitch from './AutoReloadSwitch.tsx';
@@ -15,8 +15,8 @@ export const defaultLimit = 20;
 export const isValidLimit = (limit: number) =>
   limitOptions.includes(String(limit));
 
-const ItemsPerPageOptionRenderer: React.FC<{ caption: number }> = props => (
-  <Fragment>{props.caption} items</Fragment>
+const ItemsPerPageOptionRenderer: FC<{ caption: number }> = props => (
+  <>{props.caption} items</>
 );
 
 const noSelection: string[] = [];
@@ -90,10 +90,9 @@ const ResultsView = <Item,>(props: {
       })}
     >
       <div className={styles.header}>
-        <div>{children}</div>
-        <div>
-          {totalItems + ' Result' + (totalItems !== 1 ? 's' : '')}
-          &emsp;
+        <div className={styles.bulk}>{children}</div>
+        <div className={styles.controls}>
+          <span>{totalItems + ' Result' + (totalItems !== 1 ? 's' : '')}</span>
           <Select
             size="small"
             options={limitOptions}
@@ -104,18 +103,16 @@ const ResultsView = <Item,>(props: {
             numericalValue
           />
           {onRefresh && (
-            <Fragment>
-              &emsp;
+            <span>
               <AutoReloadSwitch
                 size="small"
                 onRefresh={onRefresh}
                 disabled={busy}
               />
-            </Fragment>
+            </span>
           )}
           {sortOptions && (
-            <Fragment>
-              &emsp;
+            <span>
               <Icon icon="material-swap_vert" />
               &ensp;
               <Select
@@ -125,7 +122,7 @@ const ResultsView = <Item,>(props: {
                 onChange={handleSortChange}
                 disabled={busy}
               />
-            </Fragment>
+            </span>
           )}
         </div>
       </div>

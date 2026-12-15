@@ -10,6 +10,7 @@ import materialArrowRightAlt from '@material-symbols/svg-600/outlined/arrow_righ
 import materialAutorenew from '@material-symbols/svg-600/outlined/autorenew.svg?icon';
 import materialBlock from '@material-symbols/svg-600/outlined/block.svg?icon';
 import materialBookmark from '@material-symbols/svg-600/outlined/bookmark.svg?icon';
+import materialBookmarkFill from '@material-symbols/svg-600/outlined/bookmark-fill.svg?icon';
 import materialBookmarks from '@material-symbols/svg-600/outlined/bookmarks.svg?icon';
 import materialCancel from '@material-symbols/svg-600/outlined/cancel.svg?icon';
 import materialCheck from '@material-symbols/svg-600/outlined/check.svg?icon';
@@ -29,6 +30,7 @@ import materialDns from '@material-symbols/svg-600/outlined/dns.svg?icon';
 import materialDownload2 from '@material-symbols/svg-600/outlined/download_2.svg?icon';
 import materialEditSquare from '@material-symbols/svg-600/outlined/edit_square.svg?icon';
 import materialFileExport from '@material-symbols/svg-600/outlined/file_export.svg?icon';
+import materialFilterPlus from '@material-symbols/svg-600/outlined/filter_plus.svg?icon';
 import materialFolderOpen from '@material-symbols/svg-600/outlined/folder_open.svg?icon';
 import materialGridView from '@material-symbols/svg-600/outlined/grid_view.svg?icon';
 import materialGroups from '@material-symbols/svg-600/outlined/groups.svg?icon';
@@ -154,6 +156,7 @@ const icons: { [name: string]: SvgIconData } = {
   'material-autorenew': materialAutorenew,
   'material-block': materialBlock,
   'material-bookmark': materialBookmark,
+  'material-bookmark-fill': materialBookmarkFill,
   'material-bookmarks': materialBookmarks,
   'material-cancel': materialCancel,
   'material-check': materialCheck,
@@ -172,6 +175,7 @@ const icons: { [name: string]: SvgIconData } = {
   'material-download_2': materialDownload2,
   'material-edit_square': materialEditSquare,
   'material-file_export': materialFileExport,
+  'material-filter_plus': materialFilterPlus,
   'material-folder_open': materialFolderOpen,
   'material-grid_view': materialGridView,
   'material-groups': materialGroups,

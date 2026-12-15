@@ -24,6 +24,7 @@ export const PopoverContext = createContext<{ hide: () => void }>({
 
 export type PopoverButtonProps = {
   title: ReactNode;
+  'aria-label'?: string;
   children: ReactNode;
   align?: 'start' | 'end';
   variant?: ButtonVariant;
@@ -119,6 +120,7 @@ const PopoverButton: FC<
   return (
     <>
       <Button
+        aria-label={props['aria-label']}
         ref={triggerRef}
         id={id}
         variant={variant}

@@ -1,6 +1,20 @@
 import Button, { type ButtonSize } from '#components/Button.tsx';
-import React from 'react';
+import u from '#components/utilities.module.css';
+import { atom, useAtomValue, useSetAtom } from 'jotai';
+import React, { type FC, useEffect, useState } from 'react';
 import { showMessage } from '#utils/messages.ts';
+
+const copyCountAtom = atom(0);
+
+// Keep one live region mounted and replace its content on each success.
+export const CopyStatus = () => {
+  const count = useAtomValue(copyCountAtom);
+  return (
+    <span role="status" className={u.visuallyHidden}>
+      {count > 0 && <span key={count}>Copied to clipboard.</span>}
+    </span>
+  );
+};
 
 /**
  * Copies the text using a temporary textarea and `execCommand('copy')`.
@@ -17,14 +31,16 @@ const copyWithExecCommand = (text: string): boolean => {
   textarea.style.left = '0';
   textarea.style.opacity = '0';
   const previousFocus = document.activeElement as HTMLElement | null;
-  document.body.appendChild(textarea);
+  // Moving focus outside a popover would dismiss it before the next copy.
+  const container = previousFocus?.closest('[popover]') ?? document.body;
+  container.appendChild(textarea);
   try {
     textarea.select();
     return document.execCommand('copy');
   } catch {
     return false;
   } finally {
-    document.body.removeChild(textarea);
+    textarea.remove();
     previousFocus?.focus?.();
   }
 };
@@ -41,25 +57,44 @@ const copyText = async (text: string): Promise<boolean> => {
   return copyWithExecCommand(text);
 };
 
-const CopyToClipboardButton: React.FC<{
+export const useCopyToClipboard = (text: string) => {
+  const [copies, setCopies] = useState(0);
+  const announceCopy = useSetAtom(copyCountAtom);
+  useEffect(() => {
+    if (!copies) return;
+    const timer = window.setTimeout(() => setCopies(0), 1500);
+    return () => window.clearTimeout(timer);
+  }, [copies]);
+  const copy = async () => {
+    if (await copyText(text)) {
+      setCopies(n => n + 1);
+      announceCopy(n => n + 1);
+    } else {
+      setCopies(0);
+      showMessage('Failed to copy.', 'danger');
+    }
+  };
+  return {
+    copy,
+    copied: copies > 0,
+    icon: copies ? 'material-check' : 'material-content_copy'
+  };
+};
+
+const CopyToClipboardButton: FC<{
   string: string;
   size?: ButtonSize;
 }> = props => {
   const { string, size } = props;
-
-  const handleClick = async () => {
-    const ok = await copyText(string);
-    if (ok) showMessage('Copied to clipboard.', 'info', { short: true });
-    else showMessage('Could not copy to clipboard.', 'danger', { short: true });
-  };
+  const { copy, copied, icon } = useCopyToClipboard(string);
 
   return (
     <Button
-      title="Copy to clipboard"
-      icon="material-content_copy"
+      title={copied ? 'Copied' : 'Copy to clipboard'}
+      icon={icon}
       size={size}
       variant="link"
-      onClick={handleClick}
+      onClick={copy}
     />
   );
 };

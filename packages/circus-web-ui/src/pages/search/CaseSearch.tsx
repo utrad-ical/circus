@@ -1,5 +1,6 @@
 import type { CaseSearchItem } from '@utrad-ical/circus-api-schema';
 import React from 'react';
+import styles from './SearchResults.module.css';
 import { useUrlList } from '#utils/searchList.ts';
 import { searchPages } from '#utils/searchPresets.ts';
 import useSearchCondition from '#pages/search/useSearchCondition.ts';
@@ -7,7 +8,7 @@ import CaseSearchResults from '#pages/search/CaseSearchResults.tsx';
 import CaseSearchCondition from '#pages/search/CaseSearchCondition.tsx';
 import Icon from '#components/Icon.tsx';
 
-const CaseSearch: React.FC<{}> = props => {
+const CaseSearch = () => {
   const { filter, preset } = useSearchCondition('case');
   const { endPoint, defaultSort } = searchPages.case;
   const list = useUrlList<CaseSearchItem>({
@@ -19,7 +20,7 @@ const CaseSearch: React.FC<{}> = props => {
     preset
   });
   return (
-    <div>
+    <div className={styles.page}>
       <h1>
         <Icon icon="circus-case" /> Case Search
       </h1>

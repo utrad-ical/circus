@@ -1,8 +1,27 @@
 .panel {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.4em;
   margin-bottom: 0.5em;
   padding: 0.5em;
-  border: 1px solid var(--border);
-  background-color: var(--bg);
+  border: 1px solid color-mix(in oklch, var(--theme) 36%, var(--surface));
+  border-radius: 4px;
+  background-color: color-mix(
+    in oklch,
+    var(--theme) 10%,
+    light-dark(var(--bg), var(--surface))
+  );
+}
+
+.searchIcon {
+  margin: 0.3em 0.15em;
+  color: color-mix(in oklch, var(--theme) 75%, var(--text));
+}
+
+.bookmark[aria-pressed='true'] svg {
+  fill: #ffcc26;
+  stroke: light-dark(#926a00, #ffdc6d);
+  stroke-width: 40;
 }
 
 .error {

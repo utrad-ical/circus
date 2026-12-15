@@ -29,9 +29,7 @@ const pluginIdColumn = {
   renderer: ({ value: { pluginId } }: { value: { pluginId: string } }) => (
     <span title={pluginId}>
       {pluginId.slice(0, 12)}
-      <span onClick={event => event.stopPropagation()}>
-        <CopyToClipboardButton size="xsmall" string={pluginId} />
-      </span>
+      <CopyToClipboardButton size="xsmall" string={pluginId} />
     </span>
   )
 };
@@ -73,18 +71,24 @@ const RefreshDisplays = (props: { plugin: Plugin }) => {
       size="small"
       disabled={refresh.isPending}
       icon="material-autorenew"
-      onClick={event => {
-        event.stopPropagation();
-        refresh.mutate();
-      }}
+      onClick={() => refresh.mutate()}
     >
       Refresh displays
     </Button>
   );
 };
 
+const PluginActions = (props: { value: Plugin }) => {
+  const { value } = props;
+  return (
+    <>
+      <CopyToClipboardButton size="xsmall" string={value.pluginId} />
+      <RefreshDisplays plugin={value} />
+    </>
+  );
+};
+
 const listColumns: DataGridColumnDefinition<Plugin>[] = [
-  pluginIdColumn,
   {
     key: 'pluginName',
     caption: 'Plug-in Name',
@@ -98,7 +102,14 @@ const listColumns: DataGridColumnDefinition<Plugin>[] = [
   },
   { key: 'version', caption: 'Version' },
   { key: 'description', caption: 'Description' },
-  { renderer: ({ value }) => <RefreshDisplays plugin={value} /> }
+  {
+    key: 'pluginId',
+    caption: 'Plug-in ID',
+    width: 'max-content',
+    renderer: ({ value }) => (
+      <span title={value.pluginId}>{value.pluginId.slice(0, 12)}</span>
+    )
+  }
 ];
 
 // The ID and the type cannot be changed
@@ -172,6 +183,7 @@ const PluginAdmin: FC = () => {
       resource={{ endPoint: 'admin/plugins', primaryKey: 'pluginId' }}
       editorProperties={editorProperties}
       listColumns={listColumns}
+      listActions={PluginActions}
       makeEmptyItem={() => ({})}
       targetName={item => `${item.pluginName} v${item.version}`}
       enableNewItem={false}

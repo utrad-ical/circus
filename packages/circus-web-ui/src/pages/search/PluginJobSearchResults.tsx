@@ -1,35 +1,25 @@
+import { useAccessiblePlugin } from '#utils/accessible.ts';
 import { useJobControls } from '../JobControls.tsx';
-import { useSetAtom } from 'jotai';
-import {
-  type ListState,
-  nextPreviousListAtom,
-  useSelection
-} from '#utils/searchList.ts';
+import { type ListState, useSelection } from '#utils/searchList.ts';
 import type { PluginJobSearchItem } from '@utrad-ical/circus-api-schema';
-import u from '#components/utilities.module.css';
-import Button from '#components/Button.tsx';
 import type {
   DataGridColumnDefinition,
-  DataGridRenderer
+  DataGridRenderer,
+  RowLinkProps
 } from '#components/DataGrid.tsx';
 import DataGrid from '#components/DataGrid.tsx';
-import DropdownButton from '#components/DropdownButton.tsx';
-import Icon from '#components/Icon.tsx';
 import MenuItem from '#components/MenuItem.tsx';
 import MyListDropdown from '#components/MyListDropdown.tsx';
-import SearchResultsView, {
-  ResultIdsContext
-} from '#components/SearchResultsView.tsx';
+import SearchResultsView from '#components/SearchResultsView.tsx';
 import { searchPages } from '#utils/searchPresets.ts';
-import React, { Fragment, useContext } from 'react';
-import { useNavigate } from '@tanstack/react-router';
-import styles from './PluginJobSearchResults.module.css';
+import React, { type FC } from 'react';
+import { Link } from '@tanstack/react-router';
+import { ResultActions, ResultName, useRememberResults } from './ResultRow.tsx';
+import styles from './SearchResults.module.css';
 import {
   Executer,
   FeedbackRenderer,
-  JobId,
   PatientInfo,
-  PluginRenderer,
   Status,
   Times
 } from './SearchResultRenderer.tsx';
@@ -37,65 +27,91 @@ import {
 const Operation: DataGridRenderer<PluginJobSearchItem> = props => {
   const { value: job } = props;
   const actions = useJobControls(job);
-  const ids = useContext(ResultIdsContext);
-  const setNextPreviousList = useSetAtom(nextPreviousListAtom);
-  const navigate = useNavigate();
-
-  const handleViewClick = () => {
-    setNextPreviousList(ids);
-    navigate({ to: '/plugin-job/$jobId', params: { jobId: job.jobId } });
-  };
-
   return (
-    <Fragment>
-      <Button
-        icon="circus-series"
-        size="small"
-        variant="primary"
-        onClick={handleViewClick}
+    <ResultActions ids={{ 'Job ID': job.jobId }}>
+      <MenuItem
+        disabled={actions.isPending || !actions.canCancel}
+        onClick={() => actions.cancel()}
       >
-        View
-      </Button>
-      &thinsp;
-      <DropdownButton
-        size="small"
-        title={<Icon icon="material-more_horiz" />}
-        align="end"
-        noCaret
-        disabled={
-          actions.isPending || (!actions.canCancel && !actions.canInvalidate)
-        }
-        onSelect={key =>
-          key === 'cancel' ? actions.cancel() : actions.invalidate()
-        }
+        Cancel
+      </MenuItem>
+      <MenuItem
+        disabled={actions.isPending || !actions.canInvalidate}
+        onClick={() => actions.invalidate()}
       >
-        <MenuItem eventKey="cancel" disabled={!actions.canCancel}>
-          Cancel
-        </MenuItem>
-        <MenuItem eventKey="invalidate" disabled={!actions.canInvalidate}>
-          Invalidate
-        </MenuItem>
-      </DropdownButton>
-    </Fragment>
+        Invalidate
+      </MenuItem>
+    </ResultActions>
+  );
+};
+
+const PluginName: DataGridRenderer<PluginJobSearchItem> = ({ value }) => {
+  const plugin = useAccessiblePlugin(value.pluginId);
+  return (
+    <ResultName
+      name={plugin?.pluginName ?? value.pluginId}
+      description={plugin?.description}
+      icon={plugin?.icon}
+      version={plugin?.version}
+    />
+  );
+};
+
+const JobLink = (props: RowLinkProps<PluginJobSearchItem>) => {
+  const { value, className, children } = props;
+  const remember = useRememberResults();
+  return (
+    <Link
+      className={className}
+      to="/plugin-job/$jobId"
+      params={{ jobId: value.jobId }}
+      onClick={remember}
+    >
+      {children}
+    </Link>
   );
 };
 
 const columns: DataGridColumnDefinition<PluginJobSearchItem>[] = [
-  { caption: 'Plugin', className: 'plugin', renderer: PluginRenderer() },
-  { caption: 'Patient', className: 'patient', renderer: PatientInfo },
-  { caption: 'Job ID', className: 'job-id', renderer: JobId },
-  { caption: 'Executed by', className: 'executed-by', renderer: Executer },
+  {
+    caption: 'Plug-in',
+    className: styles.plugin,
+    renderer: PluginName,
+    width: '21%'
+  },
+  {
+    caption: 'Patient',
+    className: styles.patient,
+    width: 'minmax(0, 1fr)',
+    renderer: PatientInfo
+  },
+  {
+    caption: 'Executed by',
+    className: styles.executor,
+    width: 'clamp(108px, 20% - 80px, 210px)',
+    renderer: Executer
+  },
   {
     caption: 'Register/Finish',
-    className: 'execution-time',
+    className: styles.times,
+    width: '10em',
     renderer: Times('createdAt', 'finishedAt')
   },
-  { caption: 'Status', className: styles.status, renderer: Status },
-  { caption: 'FB', className: 'feedback', renderer: FeedbackRenderer },
-  { caption: '', className: u.textRight, renderer: Operation }
+  {
+    caption: 'Status',
+    className: styles.status,
+    width: '7em',
+    renderer: Status
+  },
+  {
+    caption: 'FB',
+    className: styles.feedback,
+    width: '4em',
+    renderer: FeedbackRenderer
+  }
 ];
 
-const DataView: React.FC<{
+const DataView: FC<{
   value: PluginJobSearchItem[];
   selected: string[];
   onSelectionChange: (id: string, isSelected: boolean) => void;
@@ -103,7 +119,10 @@ const DataView: React.FC<{
   const { value, selected, onSelectionChange } = props;
   return (
     <DataGrid
-      className="plugin-job-search-result"
+      className={styles.jobs}
+      label="Plug-in jobs"
+      rowLink={JobLink}
+      actions={Operation}
       columns={columns}
       itemPrimaryKey="jobId"
       value={value}
@@ -116,7 +135,7 @@ const DataView: React.FC<{
 
 const { sortOptions } = searchPages.pluginJob;
 
-const PluginSearchResults: React.FC<{
+const PluginSearchResults: FC<{
   list: ListState<PluginJobSearchItem>;
   refreshable?: boolean;
 }> = props => {

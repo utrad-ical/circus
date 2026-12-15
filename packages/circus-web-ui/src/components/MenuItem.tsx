@@ -21,6 +21,7 @@ export type MenuItemProps = {
   eventKey?: string | number;
   disabled?: boolean;
   onSelect?: (eventKey: string | number, event: MouseEvent) => void;
+  keepOpen?: boolean;
   divider?: boolean;
   header?: boolean;
   onClick?: (event: MouseEvent) => void;
@@ -35,6 +36,7 @@ const MenuItem: FC<MenuItemProps> = props => {
     eventKey,
     disabled,
     onSelect,
+    keepOpen,
     divider,
     header,
     onClick,
@@ -60,7 +62,7 @@ const MenuItem: FC<MenuItemProps> = props => {
     }
     onClick?.(ev);
     onSelect?.(eventKey ?? '', ev);
-    select(eventKey, ev, type === 'checkbox');
+    select(eventKey, ev, keepOpen || type === 'checkbox');
   };
 
   const itemProps = {

@@ -1,112 +1,220 @@
-import type DicomVolume from '../../common/DicomVolume.ts';
-import type DicomVolumeLoader from './volume-loader/DicomVolumeLoader.ts';
+import * as mr from 'multi-integer-range';
+import { Vector3 } from 'three';
+import type Viewer from '../viewer/Viewer.ts';
 import type ViewState from '../ViewState.ts';
 import { convertSectionToIndex } from '../section-util.ts';
-import type { Section } from '../../common/geometry/index.ts';
-import setImmediate from '../util/setImmediate.ts';
-import type Viewer from '../viewer/Viewer.ts';
-import drawToImageData from './drawToImageData.ts';
-import MprImageSource from './MprImageSource.ts';
-import { Vector3 } from 'three';
-import type MprImageSourceWithDicomVolume from './MprImageSourceWithDicomVolume.ts';
+import imageRangeOfSection from '../util/imageRangeOfSection.ts';
 import type { DrawResult } from './ImageSource.ts';
+import MprImageSource from './MprImageSource.ts';
+import type DicomVolumeLoader from './volume-loader/DicomVolumeLoader.ts';
+import type { ProgressEventListener } from './volume-loader/DicomVolumeLoader.ts';
+import type DicomVolume from '../../common/DicomVolume.ts';
+import type MprImageSourceWithDicomVolume from './MprImageSourceWithDicomVolume.ts';
+import { acquireVolume } from './wasm/client.ts';
+import type { Selection } from './wasm/protocol.ts';
 
 export interface RawVolumeMprImageSourceOptions {
   volumeLoader: DicomVolumeLoader;
-  // Specify the interval of updating draft image in ms.
-  // If zero is specified, do not return a draft image.
-  // Default value is 300 [ms]
   draftInterval?: number;
+  onRenderError?: (error: Error) => void;
 }
 
+function openVolume(loader: DicomVolumeLoader) {
+  const controller = loader.loadController;
+  if (!controller)
+    throw new TypeError(
+      'The specified volumeLoader does not have loadController.'
+    );
+  let local: DicomVolume | undefined;
+  const { send, release } = acquireVolume();
+  let closed = false;
+  let finished = false;
+  controller.addEventListener(
+    'abort',
+    () => {
+      closed = true;
+      volumes.delete(loader);
+      release();
+    },
+    { once: true }
+  );
+
+  const ready = loader.loadMeta().then(async metadata => {
+    if (!closed) await send({ type: 'open', metadata });
+    return metadata;
+  });
+  const loaded = ready
+    .then(async () => {
+      if (closed) return;
+      const insert = async (index: number, buffer: ArrayBuffer) => {
+        await send({ type: 'slice', index, buffer });
+      };
+      const stream = loader.loadSlices?.(insert);
+      if (stream) return stream;
+      // Keep progressive previews for loaders shared with local consumers.
+      // Queue indices so that only one copied slice is in flight at a time.
+      const current = controller.getVolume();
+      const queued = new Set<number>();
+      let pending = Promise.resolve();
+      const enqueue = (index: number) => {
+        if (!current || queued.has(index)) return;
+        queued.add(index);
+        pending = pending.then(() => {
+          if (!closed) return insert(index, current.getSingleImage(index));
+        });
+        // Propagate failures through loaded() after the local transfer settles.
+        pending.catch(() => {});
+      };
+      const progress: ProgressEventListener = e => enqueue(e.detail.imageIndex);
+      controller.addEventListener('progress', progress);
+      try {
+        controller.loadedImages().forEach(enqueue);
+        local = await loader.loadVolume();
+      } finally {
+        controller.removeEventListener('progress', progress);
+      }
+      await pending;
+      // Cache hits and non-progressive loaders may emit no progress events.
+      for (let i = 0; !closed && i < local.getDimension()[2]; i++)
+        if (!queued.has(i)) await insert(i, local.getSingleImage(i));
+    })
+    .finally(() => {
+      finished = true;
+    });
+  // Callers observe transfer failures through loaded(), including on reuse.
+  loaded.catch(() => {});
+  return {
+    send,
+    ready,
+    loaded,
+    get local() {
+      return local;
+    },
+    get finished() {
+      return finished;
+    }
+  };
+}
+
+const volumes = new WeakMap<DicomVolumeLoader, ReturnType<typeof openVolume>>();
+
 /**
- * RawVolumeMprImageSource holds an entire 3D volume in memory and
- * renders MPR image form the volume.
+ * Views sharing a loader share a worker-side volume. The owner calls
+ * loadController.abort() when evicting the loader, even after it has loaded.
  */
 export default class RawVolumeMprImageSource
   extends MprImageSource
   implements MprImageSourceWithDicomVolume
 {
-  private volume: DicomVolume | undefined;
-  private fullyLoaded: boolean = false;
+  private readonly volume: ReturnType<typeof openVolume>;
+  private readonly loader: DicomVolumeLoader;
+  private disposed = false;
+  protected readonly preferWebGl2: boolean = false;
+  protected fallback?: string;
 
-  private draftInterval: number = 0;
+  private readonly draftInterval: number;
+  private readonly onRenderError?: (error: Error) => void;
 
-  constructor({ volumeLoader, draftInterval }: RawVolumeMprImageSourceOptions) {
+  constructor({
+    volumeLoader,
+    draftInterval = 300,
+    onRenderError
+  }: RawVolumeMprImageSourceOptions) {
     super();
+    this.draftInterval = draftInterval;
+    this.onRenderError = onRenderError;
+    this.loader = volumeLoader;
+    this.volume = volumes.get(volumeLoader) ?? openVolume(volumeLoader);
+    volumes.set(volumeLoader, this.volume);
+    this.loadSequence = this.volume.ready.then(async meta => {
+      this.metadata = meta;
+      if (draftInterval === 0) await this.volume.loaded;
+    });
+  }
 
-    if (!volumeLoader.loadController) {
-      throw new TypeError(
-        'The specified volumeLoader does not have loadController.'
-      );
+  /** Streaming loaders keep their voxels in the worker only. */
+  public getLoadedDicomVolume() {
+    return this.volume.local;
+  }
+
+  public loaded() {
+    return this.volume.loaded;
+  }
+
+  public override dispose() {
+    this.disposed = true;
+  }
+
+  public async select(options: Selection) {
+    await this.loaded();
+    return new Uint32Array(
+      (await this.volume.send({ type: 'select', options })).buffer!
+    );
+  }
+
+  public async draw(
+    viewer: Viewer,
+    state: ViewState,
+    signal: AbortSignal
+  ): Promise<DrawResult> {
+    if (state.type !== 'mpr') throw new TypeError('Unsupported view state.');
+    const meta = this.metadata!;
+    if (!this.volume.finished) {
+      const [min, max] = imageRangeOfSection(state.section, meta);
+      if (min <= max) {
+        const images = mr.normalize([[min, max]]);
+        const priority = meta.voxelCount[2] / mr.length(images);
+        const { setPriority } = this.loader.loadController!;
+        setPriority(images, priority);
+        const nearby = mr.normalize([
+          [Math.max(0, min - 5), Math.min(meta.voxelCount[2] - 1, max + 5)]
+        ]);
+        setPriority(mr.subtract(nearby, images), Math.max(0, priority - 1));
+      }
     }
 
-    draftInterval = draftInterval || 300;
-
-    this.loadSequence = (async () => {
-      this.draftInterval = draftInterval;
-      this.metadata = await volumeLoader.loadMeta();
-      // A failure is reported via the load controller
-      volumeLoader
-        .loadVolume()
-        .then(() => (this.fullyLoaded = true))
-        .catch(() => {});
-      this.volume = volumeLoader.loadController!.getVolume()!;
-      if (!draftInterval) await volumeLoader.loadVolume();
-    })();
-  }
-
-  public getLoadedDicomVolume() {
-    return (this.fullyLoaded && this.volume) || undefined;
-  }
-
-  public draw(
-    viewer: Viewer,
-    viewState: ViewState,
-    abortSignal: AbortSignal
-  ): Promise<DrawResult> {
-    const outSize = viewer.getResolution();
-    const mprOutput = new Uint8Array(outSize[0] * outSize[1]);
-    const metadata = this.metadata!;
-    const volume = this.volume!;
-
-    // convert from mm-coordinate to index-coordinate
-    if (viewState.type !== 'mpr') throw new Error('Unsupported view state');
-    const mmSection = viewState.section;
-    const viewWindow = viewState.window;
-
-    const indexSection: Section = convertSectionToIndex(
-      mmSection,
-      new Vector3().fromArray(metadata.voxelSize)
+    const section = convertSectionToIndex(
+      state.section,
+      new Vector3(...meta.voxelSize)
     );
-
-    volume.scanObliqueSection(
-      indexSection,
-      outSize,
-      mprOutput,
-      viewState.interpolationMode === 'trilinear',
-      viewWindow.width,
-      viewWindow.level
-    );
-    const imageData = drawToImageData(outSize, mprOutput);
-
-    const next = async () => {
-      await new Promise<void>(resolve =>
-        setTimeout(() => resolve(), this.draftInterval)
-      );
-      return await this.draw(viewer, viewState, abortSignal);
+    const resolution = viewer.getResolution();
+    if (!resolution[0] || !resolution[1]) return new ImageData(1, 1);
+    const options = {
+      section,
+      resolution,
+      window: state.window,
+      linear: state.interpolationMode === 'trilinear'
     };
-
-    const drawResult: DrawResult = this.fullyLoaded
-      ? imageData
-      : { draft: imageData, next };
-
-    // If we use Promise.resolve directly, the then-calleback is called
-    // before any stacked UI events are handled.
-    // Use the polyfilled setImmediate to delay it.
-    // Cf. http://stackoverflow.com/q/27647742/1209240
-    return new Promise(resolve => {
-      setImmediate(() => resolve(drawResult));
-    });
+    const render = async (): Promise<DrawResult> => {
+      const final = this.volume.finished;
+      let image: ImageData;
+      try {
+        const { buffer: pixels, fallbackReason } = await this.volume.send({
+          type: 'render',
+          options,
+          webgl2: this.preferWebGl2
+        });
+        this.fallback = fallbackReason;
+        image = new ImageData(new Uint8ClampedArray(pixels!), ...resolution);
+      } catch (err) {
+        if (!this.disposed && !signal.aborted) {
+          if (!this.onRenderError) throw err;
+          this.onRenderError(
+            err instanceof Error ? err : new Error(String(err))
+          );
+        }
+        return new ImageData(...resolution);
+      }
+      if (final || this.disposed || signal.aborted) return image;
+      return {
+        draft: image,
+        next: async () => {
+          await new Promise(resolve => setTimeout(resolve, this.draftInterval));
+          if (this.disposed || signal.aborted) return image;
+          return render();
+        }
+      };
+    };
+    return render();
   }
 }

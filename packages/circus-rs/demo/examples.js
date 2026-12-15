@@ -29,17 +29,13 @@ const wsClient = new rs.WebSocketClient(
   config.server.replace(/^http/, 'ws') + '/ws/volume'
 );
 const volumeLoader = new rs.RsProgressiveVolumeLoader({
+  storage: 'worker',
   seriesUid: config.seriesUid,
   partialVolumeDescriptor: partialVolumeDescriptor,
   rsHttpClient,
   transferConnectionFactory: rs.createTransferConnectionFactory(wsClient)
 });
-const imageSource = new config.sourceClass({
-  volumeLoader,
-  rsHttpClient,
-  seriesUid: config.seriesUid,
-  partialVolumeDescriptor: partialVolumeDescriptor
-});
+const imageSource = new config.sourceClass({ volumeLoader });
 
 // Prepare composition.
 const comp = new rs.Composition(imageSource);

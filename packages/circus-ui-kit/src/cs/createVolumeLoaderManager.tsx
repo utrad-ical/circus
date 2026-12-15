@@ -12,7 +12,10 @@ export interface VolumeLoaderManager {
   /**
    * Creates volume loader when necessary and increases internal reference counter.
    */
-  acquireVolumeLoader: (options: SeriesEntryWithHints) => string; // id , 使用中カウンタを増やす
+  acquireVolumeLoader: (
+    options: SeriesEntryWithHints,
+    storage?: 'main' | 'worker'
+  ) => string; // id , 使用中カウンタを増やす
 
   /**
    * Gets acquired loader
@@ -53,25 +56,30 @@ export const createVolumeLoaderManager = ({
   const transferConnectionFactory =
     rs.createTransferConnectionFactory(wsClient);
 
-  const loaders = new Map<string, rs.DicomVolumeLoader>();
+  const loaders = new Map<string, rs.RsProgressiveVolumeLoader>();
   const referenceCounter = new Map<string, number>();
   const cleanupTimeout = new Map<string, NodeJS.Timeout>();
 
-  const acquireVolumeLoader = (options: SeriesEntryWithHints) => {
+  const acquireVolumeLoader = (
+    options: SeriesEntryWithHints,
+    storage: 'main' | 'worker' = 'main'
+  ) => {
     if (
       options.partialVolumeDescriptor &&
       !isValidPartialVolumeDescriptor(options.partialVolumeDescriptor)
     )
       throw new Error('Invalid partial volume descriptor');
 
-    const id = serializeUtilizeOptions(options);
+    // A streaming loader cannot also supply a local volume to a custom display.
+    const id = storage + ':' + serializeUtilizeOptions(options);
 
     if (!loaders.has(id)) {
       // console.log(`Create new loader #${id}`);
       const loader = new rs.RsProgressiveVolumeLoader({
         rsHttpClient,
         transferConnectionFactory,
-        ...options
+        ...options,
+        storage
       });
       loaders.set(id, loader);
     } else if (referenceCounter.get(id) === 0) {
@@ -98,6 +106,7 @@ export const createVolumeLoaderManager = ({
     // console.log(`Pause loader #${id}`);
 
     const timeout = setTimeout(() => {
+      cleanupTimeout.delete(id);
       const count = referenceCounter.get(id) || 0;
       if (count === 0) {
         // console.log(`Delete loader #${id}`);
@@ -119,7 +128,14 @@ export const createVolumeLoaderManager = ({
     if (count === 1) cleanup(id);
   };
 
-  const disconnect = () => wsClient?.disconnect();
+  const disconnect = () => {
+    for (const timer of cleanupTimeout.values()) clearTimeout(timer);
+    cleanupTimeout.clear();
+    for (const loader of loaders.values()) loader.loadController.abort();
+    loaders.clear();
+    referenceCounter.clear();
+    wsClient.disconnect();
+  };
 
   return {
     acquireVolumeLoader,

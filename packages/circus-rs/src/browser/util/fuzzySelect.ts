@@ -1,17 +1,20 @@
 import { Vector3, Box3 } from 'three';
-import type { AnisotropicRawData, RawData } from '../index.ts';
+import type AnisotropicRawData from '../../common/AnisotropicRawData.ts';
 import floodFill3d from './floodFill3d.ts';
 
-type FuzzySelectTarget = '3d' | 'axial' | 'sagittal' | 'coronal';
+type VolumeReader = Pick<
+  AnisotropicRawData,
+  'getDimension' | 'getVoxelSize' | 'getPixelAt'
+>;
+export type FuzzySelectTarget = '3d' | 'axial' | 'sagittal' | 'coronal';
 export default function fuzzySelect(
   target: FuzzySelectTarget,
-  rawData: AnisotropicRawData,
+  rawData: VolumeReader,
   startPoint: Vector3,
   baseValue: number,
   threshold: number,
   maxDistance: number,
-  cloudRawData: RawData,
-  value: number
+  fillLine: (start: Vector3, end: Vector3) => void
 ) {
   const offsetBox = detectOffsetBox(rawData, startPoint, maxDistance, target);
   if (!offsetBox.containsPoint(startPoint)) return;
@@ -24,12 +27,6 @@ export default function fuzzySelect(
     return minValue <= value && value <= maxValue;
   };
 
-  const fillLine = (p1: Vector3, p2: Vector3) => {
-    for (let x = p1.x; x <= p2.x; x++) {
-      cloudRawData.writePixelAt(value, x, p1.y, p1.z);
-    }
-  };
-
   floodFill3d(startPoint, offsetBox, binarizer, fillLine);
 }
 
@@ -38,7 +35,7 @@ export default function fuzzySelect(
  * including the voxel that is on "max" of the box.
  */
 function detectOffsetBox(
-  rawData: AnisotropicRawData,
+  rawData: VolumeReader,
   startPoint: Vector3,
   maxDistance: number,
   target: FuzzySelectTarget

@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "ignorePatterns": [
+    "packages/circus-rs/assembly/mpr.ts",
     "packages/circus-rs/demo/examples.js",
     "packages/create-circus-cad-plugin/templates/**"
   ],

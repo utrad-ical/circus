@@ -90,7 +90,9 @@ export const AnnotationViewer: React.FC<{
   };
   const tools = toolsRef.current;
 
-  const [volumeLoader] = useVolumeLoaders([series[volumeId]]) ?? [null];
+  const [volumeLoader] = useVolumeLoaders([series[volumeId]], 'worker') ?? [
+    null
+  ];
 
   useEffect(() => {
     if (!volumeLoader) return;

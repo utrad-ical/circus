@@ -62,13 +62,10 @@ export { default as ImageSource } from './image-source/ImageSource.ts';
 export { default as MprImageSource } from './image-source/MprImageSource.ts';
 export type { default as MprImageSourceWithDicomVolume } from './image-source/MprImageSourceWithDicomVolume.ts';
 export { isMprImageSourceWithDicomVolume } from './image-source/MprImageSourceWithDicomVolume.ts';
-export { default as DynamicMprImageSource } from './image-source/DynamicMprImageSource.ts';
 export { default as RawVolumeMprImageSource } from './image-source/RawVolumeMprImageSource.ts';
-export { default as HybridMprImageSource } from './image-source/HybridImageSource.ts';
 export { default as VolumeRenderingImageSource } from './image-source/VolumeRenderingImageSource.ts';
 export { default as TwoDimensionalImageSource } from './image-source/TwoDimensionalImageSource.ts';
 export { default as WebGlRawVolumeMprImageSource } from './image-source/WebGlRawVolumeMprImageSource.ts';
-export { default as WebGlHybridMprImageSource } from './image-source/WebGlHybridMprImageSource.ts';
 
 export type {
   default as DicomVolumeLoader,

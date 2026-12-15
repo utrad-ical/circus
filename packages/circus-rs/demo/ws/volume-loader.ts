@@ -3,7 +3,7 @@ import {
   createOrthogonalMprSection,
   createToolbar,
   type MprViewState,
-  RawVolumeMprImageSource,
+  type MprImageSource,
   ReferenceLine,
   RsHttpClient,
   Viewer,
@@ -109,17 +109,15 @@ function setupComposition({
 
   const partialVolumeDescriptor = toPartialVolumeDescriptor(partial);
   const volumeLoader = new RsProgressiveVolumeLoader({
+    storage: 'worker',
     seriesUid,
     partialVolumeDescriptor,
     rsHttpClient: apiClient,
     transferConnectionFactory
   });
 
-  // const imageSource = new RawVolumeMprImageSource({ volumeLoader });
   const imageSource = new WebGlRawVolumeMprImageSource({ volumeLoader });
   // volumeLoader.setPriority('13-26', 100);
-
-  // const imageSource = new DynamicMprImageSource({ rsHttpClient: apiClient, seriesUid, partialVolumeDescriptor });
 
   const comp = new Composition(imageSource);
 
@@ -128,7 +126,7 @@ function setupComposition({
 
 const createOrientationSetter =
   (comp: Composition) => async (v: Viewer, orientation: any) => {
-    const imageSource = comp.imageSource as RawVolumeMprImageSource;
+    const imageSource = comp.imageSource as MprImageSource;
     await imageSource.ready();
 
     const section = createOrthogonalMprSection(

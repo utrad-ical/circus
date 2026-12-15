@@ -306,7 +306,8 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
       return Promise.reject(new Error('Composition not initialized'));
     }
     if (!this.imageReady) waiter = this.composition.imageSource.ready();
-    if (this.currentRender) waiter = waiter.then(() => this.currentRender);
+    const current = this.currentRender;
+    if (current) waiter = waiter.then(() => current);
     const src = this.composition!.imageSource;
 
     const p: Promise<boolean> = waiter.then(() => {
@@ -360,6 +361,11 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
       }
       // I am the most recent render() call.
       // It's safe to call draw() now.
+      // Stop draft refreshes from the previous view before requesting another frame.
+      if (this.currentRender) {
+        this.abortController.abort();
+        this.abortController = new AbortController();
+      }
       this.currentRender = p;
       this.nextRender = null;
       return src
@@ -421,6 +427,12 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
 
   private detachCurrentComposition(): void {
     if (!this.composition) return;
+    // An outstanding worker reply must never paint over another series.
+    this.currentRender = null;
+    this.abortController.abort();
+    this.cachedSourceImage = undefined;
+    this.viewState = undefined;
+    this.requestingViewState = undefined;
     this.composition.removeEventListener('viewerChange', this.boundRender);
     this.composition.unregisterViewer(this);
     this.composition = undefined;
@@ -442,9 +454,10 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
     if (this.composition) {
       this.cancelNextRender();
       this.detachCurrentComposition();
-      this.abortController.abort();
     }
 
+    if (this.abortController.signal.aborted)
+      this.abortController = new AbortController();
     this.composition = composition;
     this.composition.registerViewer(this);
     this.imageReady = false;

@@ -26,7 +26,7 @@ export type TransferConnectionFactory = (
 type TransferredImageHandler = (
   imageIndex: number,
   buffer: ArrayBuffer
-) => void;
+) => void | Promise<void>;
 
 /** Called when the server aborted the transfer, with a message for the user */
 type TransferErrorHandler = (message: string) => void;
@@ -69,11 +69,20 @@ export const createTransferConnectionFactory = (
         const { transferId, imageIndex } = data;
         if (handlerCollection.has(transferId)) {
           const handler = handlerCollection.get(transferId)!;
-          handler(imageIndex, buffer!);
-          // Lets the server send the next image (flow control)
-          wsClient.send(
-            createMessageBuffer(imageReceivedMessageData(transferId))
-          );
+          const received = handler(imageIndex, buffer!);
+          // Include worker-side insertion in the transfer window. Otherwise a
+          // busy renderer could queue a second volume's worth of slices.
+          const acknowledge = () => {
+            if (handlerCollection.has(transferId))
+              wsClient.send(
+                createMessageBuffer(imageReceivedMessageData(transferId))
+              );
+          };
+          if (received)
+            void received.then(acknowledge, err =>
+              errorHandlerCollection.get(transferId)?.(err.message)
+            );
+          else acknowledge();
         } else {
           // To prevent many stop messages from being sent,
           // stop messages are not sent even in the case of unmanaged reception.
@@ -111,7 +120,7 @@ export const createTransferConnectionFactory = (
     };
 
     const abort = () => {
-      if (wsClient.connected()) {
+      if (handlerCollection.has(id) && wsClient.connected()) {
         const data = stopTransferMessageData(id);
         const message = createMessageBuffer(data);
         wsClient.send(message);

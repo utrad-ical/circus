@@ -84,7 +84,7 @@ const useCompositions = (
     }))
   );
 
-  const volumeLoaders = useVolumeLoaders(series);
+  const volumeLoaders = useVolumeLoaders(series, 'worker');
 
   useEffect(() => {
     if (!volumeLoaders) return;
@@ -94,6 +94,16 @@ const useCompositions = (
       const volumeLoader = volumeLoaders[volId];
 
       if (!volumeLoader) return;
+
+      const reportError = (err: unknown) => {
+        if (abortController.signal.aborted) return;
+        const message = err instanceof Error ? err.message : String(err);
+        setResults(results =>
+          produce(results, draft => {
+            draft[volId].error = message;
+          })
+        );
+      };
 
       try {
         const metadata = await volumeLoader.loadMeta();
@@ -107,10 +117,18 @@ const useCompositions = (
                 maxCacheSize: 10
               });
             default:
-              return new rs.WebGlRawVolumeMprImageSource({ volumeLoader });
+              return new rs.WebGlRawVolumeMprImageSource({
+                volumeLoader,
+                onRenderError: reportError
+              });
           }
         })();
 
+        await src.ready();
+        if (abortController.signal.aborted) {
+          src.dispose();
+          return;
+        }
         const composition = new Composition(src);
         abortController.signal.addEventListener('abort', () =>
           composition.dispose()
@@ -137,7 +155,9 @@ const useCompositions = (
           { signal: abortController.signal }
         );
 
-        await volumeLoader.loadVolume();
+        await (src instanceof rs.WebGlRawVolumeMprImageSource
+          ? src.loaded()
+          : volumeLoader.loadVolume());
         if (abortController.signal.aborted) return;
 
         setResults(results =>
@@ -146,14 +166,7 @@ const useCompositions = (
           })
         );
       } catch (err) {
-        if (abortController.signal.aborted) return;
-        // The message from the image server can be shown to the user
-        const message = err instanceof Error ? err.message : String(err);
-        setResults(results =>
-          produce(results, draft => {
-            draft[volId].error = message;
-          })
-        );
+        reportError(err);
       }
     });
 

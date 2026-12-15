@@ -8,8 +8,6 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!config) {
     alert('Not configured');
     return;
-  } else {
-    config.sourceClass = rs.HybridMprImageSource;
   }
 
   // Initialize composition
@@ -23,17 +21,13 @@ document.addEventListener('DOMContentLoaded', () => {
     config.server.replace(/^http/, 'ws') + '/ws/volume'
   );
   const volumeLoader = new rs.RsProgressiveVolumeLoader({
+    storage: 'worker',
     seriesUid: config.seriesUid,
     partialVolumeDescriptor: partialVolumeDescriptor,
     rsHttpClient,
     transferConnectionFactory: rs.createTransferConnectionFactory(wsClient)
   });
-  const imageSource = new config.sourceClass({
-    volumeLoader,
-    rsHttpClient,
-    seriesUid: config.seriesUid,
-    partialVolumeDescriptor: partialVolumeDescriptor
-  });
+  const imageSource = new rs.WebGlRawVolumeMprImageSource({ volumeLoader });
 
   // Prepare composition.
   const comp = new rs.Composition(imageSource);

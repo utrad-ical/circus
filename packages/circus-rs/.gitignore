@@ -3,3 +3,4 @@ node_modules
 /dist
 *.tgz
 .*
+/src/browser/image-source/wasm/mpr.base64

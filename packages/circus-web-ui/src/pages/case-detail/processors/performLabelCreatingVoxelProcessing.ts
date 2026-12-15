@@ -1,5 +1,4 @@
 import generateUniqueId from '#utils/generateUniqueId.ts';
-import * as rs from '@utrad-ical/circus-rs';
 import type {
   LabelingResults3D,
   MorphologicalImageProcessingResults
@@ -42,8 +41,7 @@ const performLabelCreatingVoxelProcessing = <
       hints: { labelColors, initialAlpha = 1 },
       reportProgress
     } = input;
-    if (label.type !== 'voxel' || !label.data.size)
-      throw new TypeError('Invalid label passed.');
+    if (label.type !== 'voxel') throw new TypeError('Invalid label passed.');
 
     const createNewLabel = (
       color: string,
@@ -59,12 +57,12 @@ const performLabelCreatingVoxelProcessing = <
       updateEditingData
     );
 
-    const [width, height, nSlices] = label.data.size;
-    const img = new RawData([width, height, nSlices], 'binary');
-    img.assign(label.data.volumeArrayBuffer!);
-    img.convert('uint8', (v: number) => {
-      return v === 1 ? 1 : 0;
-    });
+    const packed = label.data.mask.exportVolume();
+    // Keep the existing empty input for processors that expect a nonempty grid.
+    const img = packed?.volume ?? new RawData([16, 16, 16], 'binary');
+    const origin = packed?.origin ?? [0, 0, 0];
+    const [width, height, nSlices] = img.getDimension();
+    img.convert('uint8', v => v);
 
     const addNewLabels: PostProcessor<T> = results => {
       const { processingResults, names } = results;
@@ -87,8 +85,7 @@ const performLabelCreatingVoxelProcessing = <
             LRz - ULz + 1
           ];
 
-          newLabel[num].data.size = [sizex, sizey, sizez];
-          const volume = new rs.RawData([sizex, sizey, sizez], 'binary');
+          const volume = new RawData([sizex, sizey, sizez], 'binary');
 
           for (let k = ULz; k <= LRz; k++) {
             for (let j = ULy; j <= LRy; j++) {
@@ -100,12 +97,11 @@ const performLabelCreatingVoxelProcessing = <
               }
             }
           }
-          newLabel[num].data.volumeArrayBuffer = volume.data;
-          newLabel[num].data.origin = [
-            ULx + label.data.origin![0],
-            ULy + label.data.origin![1],
-            ULz + label.data.origin![2]
-          ];
+          newLabel[num].data.mask.importVolume(volume, [
+            ULx + origin[0],
+            ULy + origin[1],
+            ULz + origin[2]
+          ]);
         }
       } else {
         const UL = processingResults.min;
@@ -118,8 +114,7 @@ const performLabelCreatingVoxelProcessing = <
         const [sizex, sizey, sizez] = LR.map(
           (lr: number, i: number) => lr - UL[i] + 1
         );
-        newLabel[0].data.size = [sizex, sizey, sizez];
-        const volume = new rs.RawData([sizex, sizey, sizez], 'binary');
+        const volume = new RawData([sizex, sizey, sizez], 'binary');
         for (let k = 0; k < sizez; k++) {
           for (let j = 0; j < sizey; j++) {
             for (let i = 0; i < sizex; i++) {
@@ -130,12 +125,11 @@ const performLabelCreatingVoxelProcessing = <
             }
           }
         }
-        newLabel[0].data.volumeArrayBuffer = volume.data;
-        newLabel[0].data.origin = [
-          UL[0] + label.data.origin![0],
-          UL[1] + label.data.origin![1],
-          UL[2] + label.data.origin![2]
-        ];
+        newLabel[0].data.mask.importVolume(volume, [
+          UL[0] + origin[0],
+          UL[1] + origin[1],
+          UL[2] + origin[2]
+        ]);
       }
       updateCurrentLabels(labels => {
         labels.splice(editingData.activeLabelIndex + 1, 0, ...newLabel);

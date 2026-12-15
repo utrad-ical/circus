@@ -1,7 +1,8 @@
 import { gunzipSync } from 'fflate';
 import { get } from 'lodash-es';
 import React, { useEffect, useState } from 'react';
-import type { AnnotationDef } from './AnnotationViewer.tsx';
+import { RawData, VoxelCloud } from '@utrad-ical/circus-rs';
+import { normalizeColor } from './utils/color.ts';
 import { AnnotationViewer } from './AnnotationViewer.tsx';
 import { useCsResults } from '@utrad-ical/circus-ui-kit';
 import type { Display } from '@utrad-ical/circus-ui-kit';
@@ -56,7 +57,7 @@ export const VolumeOverlay: Display<VolumeOverlayOptions, void> = props => {
   const { results } = job;
 
   const [error, setError] = useErrorMessage();
-  const [annotationDefs, setAnnotationDefs] = useState<AnnotationDef[]>([]);
+  const [annotations, setAnnotations] = useState<VoxelCloud[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -70,7 +71,7 @@ export const VolumeOverlay: Display<VolumeOverlayOptions, void> = props => {
           volumeId === (v.volumeId ?? 0)
       );
       if (!volumes.length) throw new Error('There is no volume to show.');
-      const buffers = await Promise.all(
+      const clouds = await Promise.all(
         volumes.map(async v => {
           const name = v.rawFile ?? `${v.name}.raw.gz`;
           const res = await loadAttachment(name);
@@ -81,20 +82,22 @@ export const VolumeOverlay: Display<VolumeOverlayOptions, void> = props => {
             );
           }
 
-          return /\.gz$/.test(name)
-            ? (gunzipSync(new Uint8Array(await res.arrayBuffer()))
-                .buffer as ArrayBuffer)
-            : await res.arrayBuffer();
+          const buffer = await res.arrayBuffer();
+          const volume = new RawData(v.size, 'binary');
+          volume.assign(
+            /\.gz$/.test(name)
+              ? (gunzipSync(new Uint8Array(buffer)).buffer as ArrayBuffer)
+              : buffer
+          );
+          const cloud = new VoxelCloud();
+          cloud.importVolume(volume, v.origin);
+          const color = normalizeColor(colorMap[v.name] ?? defaultColor);
+          cloud.color = color.color;
+          cloud.alpha = color.alpha;
+          return cloud;
         })
       );
-      const annotationDefs = volumes.map((v, i): AnnotationDef => ({
-        type: 'voxels',
-        color: colorMap[v.name] ?? defaultColor,
-        origin: v.origin,
-        size: v.size,
-        volume: buffers[i]
-      }));
-      if (!cancelled) setAnnotationDefs(annotationDefs);
+      if (!cancelled) setAnnotations(clouds);
     };
     load().catch(err => {
       if (!cancelled) setError(err.message);
@@ -109,7 +112,7 @@ export const VolumeOverlay: Display<VolumeOverlayOptions, void> = props => {
   return (
     <AnnotationViewer
       volumeId={volumeId}
-      annotations={annotationDefs}
+      annotations={annotations}
       width={512}
       height={512}
     />

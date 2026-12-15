@@ -1,14 +1,7 @@
-import type {
-  Annotation,
-  MprViewState,
-  Tool,
-  Vector3D
-} from '@utrad-ical/circus-rs';
+import type { Annotation, MprViewState, Tool } from '@utrad-ical/circus-rs';
 import {
   Composition,
-  RawData,
   toolFactory,
-  VoxelCloud,
   WebGlRawVolumeMprImageSource
 } from '@utrad-ical/circus-rs';
 import classnames from 'classnames';
@@ -17,44 +10,10 @@ import React, { useContext, useEffect, useRef, useState } from 'react';
 import type { StateChangerFunc } from '@utrad-ical/circus-ui-kit';
 import { ImageViewer } from '@utrad-ical/circus-ui-kit';
 import { CsResultsContext } from '@utrad-ical/circus-ui-kit';
-import type { ColorDefinition } from './utils/color.ts';
-import { normalizeColor } from './utils/color.ts';
 import { useVolumeLoaders } from '@utrad-ical/circus-ui-kit';
 import styles from './AnnotationViewer.module.css';
 
 type ToolName = 'pager' | 'zoom' | 'pan';
-
-interface EllipseAnnotation {
-  type: 'ellipse';
-  color: ColorDefinition;
-}
-
-interface VoxelsAnnotation {
-  type: 'voxels';
-  origin: Vector3D;
-  size: Vector3D;
-  volume: ArrayBuffer;
-  color: ColorDefinition;
-}
-
-export type AnnotationDef = EllipseAnnotation | VoxelsAnnotation;
-
-const buildAnnotation = (def: AnnotationDef): Annotation => {
-  switch (def.type) {
-    case 'voxels': {
-      const cloud = new VoxelCloud();
-      cloud.origin = def.origin;
-      const rawData = new RawData(def.size, 'binary');
-      rawData.assign(def.volume);
-      cloud.volume = rawData;
-      const nColor = normalizeColor(def.color);
-      cloud.color = nColor.color;
-      cloud.alpha = nColor.alpha;
-      return cloud;
-    }
-  }
-  throw new TypeError('Invalid type');
-};
 
 /**
  * AnnotationViewer wraps Viewer and provides more convenient
@@ -67,7 +26,7 @@ export const AnnotationViewer: React.FC<{
   toolName?: ToolName;
   width?: number;
   height?: number;
-  annotations?: AnnotationDef[];
+  annotations?: Annotation[];
 }> = props => {
   const {
     volumeId = 0,
@@ -106,9 +65,7 @@ export const AnnotationViewer: React.FC<{
   useEffect(() => {
     if (!composition) return;
     composition.removeAllAnnotations();
-    annotations.forEach(annotationDef => {
-      composition.addAnnotation(buildAnnotation(annotationDef));
-    });
+    annotations.forEach(annotation => composition.addAnnotation(annotation));
     composition.annotationUpdated();
   }, [composition, annotations]);
 

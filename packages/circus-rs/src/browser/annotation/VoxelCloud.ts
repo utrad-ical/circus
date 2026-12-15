@@ -4,7 +4,7 @@ import {
   box2GrowSubpixel,
   intersectionOfBoxAndPlane
 } from '../../common/geometry/index.ts';
-import RawData from '../../common/RawData.ts';
+import type RawData from '../../common/RawData.ts';
 import type MprImageSource from '../image-source/MprImageSource.ts';
 import {
   convertScreenCoordinateToVolumeCoordinate,
@@ -13,9 +13,24 @@ import {
 } from '../section-util.ts';
 import type Viewer from '../viewer/Viewer.ts';
 import type ViewState from '../ViewState.ts';
-import { scanBoundingBox } from '../volume-util.ts';
+import VoxelMaskData from './VoxelMaskData.ts';
 import type { DrawHints } from './Annotation.ts';
 import type Annotation from './Annotation.ts';
+
+// Shared with the editing tools, private to the RS package.
+const masks = new WeakMap<VoxelCloud, VoxelMaskData>();
+export function maskFor(cloud: VoxelCloud): VoxelMaskData {
+  return masks.get(cloud)!;
+}
+
+function checkIndex(x: number, y: number, z: number) {
+  if (
+    !Number.isSafeInteger(x) ||
+    !Number.isSafeInteger(y) ||
+    !Number.isSafeInteger(z)
+  )
+    throw new RangeError('Expected integer voxel coordinates.');
+}
 
 /**
  * VoxelCloud is a type of Annotation that can be registered to a Composition.
@@ -40,17 +55,53 @@ export default class VoxelCloud implements Annotation {
    */
   public alpha?: number;
 
-  /**
-   * Actual volume data. The pixelFormat must be set to Binary.
-   */
-  public volume?: RawData;
+  constructor() {
+    masks.set(this, new VoxelMaskData());
+  }
 
-  /**
-   * The position of the origin of this volume data
-   * in the voxel coordinate of ImageSource.
-   * Should be in voxel coordinate (not in mm)!
-   */
-  public origin?: [number, number, number];
+  /** Read and write in source voxel coordinates, including for cropped labels. */
+  getVoxel(x: number, y: number, z: number): boolean {
+    checkIndex(x, y, z);
+    return !!maskFor(this).getPixelAt(x, y, z);
+  }
+
+  setVoxel(x: number, y: number, z: number, value: boolean): void {
+    checkIndex(x, y, z);
+    maskFor(this).writePixelAt(Number(value), x, y, z);
+  }
+
+  clear(): void {
+    masks.set(this, new VoxelMaskData());
+  }
+
+  isEmpty(): boolean {
+    return this.getVoxelCount() === 0;
+  }
+
+  getBoundingBox() {
+    return maskFor(this).getBoundingBox();
+  }
+
+  getVoxelCount(): number {
+    return maskFor(this).getVoxelCount();
+  }
+
+  /** Replace the mask with a binary volume at the given source voxel offset. */
+  importVolume(volume: RawData, origin: Vector3D): void {
+    masks.set(this, VoxelMaskData.fromRawData(volume, origin));
+  }
+
+  /** Return an independent packed binary volume, or null for an empty mask. */
+  exportVolume() {
+    return maskFor(this).toRawData();
+  }
+
+  /** Shares unchanged blocks until either copy is edited. */
+  clone(): VoxelCloud {
+    const copy = Object.assign(new VoxelCloud(), this);
+    masks.set(copy, maskFor(this).clone());
+    return copy;
+  }
 
   /**
    * Determines whether this VoxelCloud is the target of the
@@ -64,14 +115,6 @@ export default class VoxelCloud implements Annotation {
    * If set to true, draws some additional marks useful for debugging.
    */
   public debugPoint: boolean = false;
-
-  private _voxelSize?: Vector3;
-
-  private _expanded: boolean = false;
-
-  get expanded(): boolean {
-    return this._expanded;
-  }
 
   /**
    * Prepares a shadow canvas, which is large enough to contain
@@ -96,89 +139,17 @@ export default class VoxelCloud implements Annotation {
     return canvas;
   }
 
-  private toMillimeter(vector: Vector3): Vector3 {
-    return new Vector3().multiplyVectors(vector, this._voxelSize!);
-  }
-
-  /**
-   * Removes zero-area along the bounding box.
-   * @returns True if the volume has at least one nonzero voxel
-   * and the minimization succeeded
-   */
-  public shrinkToMinimum(): boolean {
-    if (!this.volume || !this.origin) throw new Error();
-    // console.time('shrink to minimum bounding box');
-    const boundingBox = scanBoundingBox(this.volume);
-    if (boundingBox === null) {
-      return false; // No nonzero voxel
-    }
-    this.origin[0] += boundingBox.origin[0];
-    this.origin[1] += boundingBox.origin[1];
-    this.origin[2] += boundingBox.origin[2];
-    this.volume.transformBoundingBox(boundingBox);
-    this._expanded = false;
-    return true;
-    // console.timeEnd('shrink to minimum bounding box');
-  }
-
-  /**
-   * Expands this volume so that it covers the entire volume of
-   * the parent volume image source.
-   */
-  public expandToMaximum(source: MprImageSource): void {
-    if (!this.volume || !source.metadata) throw new Error();
-    const voxelCount = source.metadata.voxelCount;
-    if (!voxelCount) throw new Error('Voxel count not set');
-    const voxelDimension = this.volume.getDimension();
-    if (!voxelDimension) throw new Error('Voxel dimension not set');
-    const bb: Box3 = new Box3(
-      new Vector3(0, 0, 0),
-      new Vector3().fromArray(voxelCount)
-    );
-    if (
-      bb.equals(
-        new Box3(
-          new Vector3(0, 0, 0),
-          new Vector3().fromArray(this.volume.getDimension())
-        )
-      )
-    ) {
-      return; // Already expanded
-    }
-
-    // console.time('expand to maximum');
-    this.volume.transformBoundingBox(
-      {
-        origin: bb.min.toArray() as [number, number, number],
-        size: bb.getSize(new Vector3()).toArray() as [number, number, number]
-      },
-      this.origin
-    );
-    this.origin = [0, 0, 0];
-
-    this._expanded = true;
-
-    // console.timeEnd('expand to maximum');
-  }
-
   public draw(viewer: Viewer, viewState: ViewState, hints: DrawHints): void {
-    if (
-      !viewState ||
-      !(this.volume instanceof RawData) ||
-      !this.origin ||
-      !this.color ||
-      !this.alpha
-    )
-      return;
-    if (this.volume.getPixelFormat() !== 'binary') {
-      throw new Error('The assigned volume must use binary data format.');
-    }
+    if (!viewState || !this.color || !this.alpha) return;
+    const mask = maskFor(this);
+    const bounds = mask.drawingBounds();
+    if (!bounds) return;
     if (viewState.type !== 'mpr') throw new Error('Unsupported view state.');
 
     const composition = viewer.getComposition();
     if (!composition) return;
     const imageSource = composition.imageSource as MprImageSource;
-    this._voxelSize = new Vector3().fromArray(imageSource.metadata!.voxelSize);
+    const voxelSize = new Vector3().fromArray(imageSource.metadata!.voxelSize);
 
     const context = viewer.canvas.getContext('2d');
     if (!context) throw new Error('Failed to get canvas context');
@@ -189,10 +160,8 @@ export default class VoxelCloud implements Annotation {
     /*
      * STEP 1. Check if this cloud intersects the current section.
      */
-    const mmOrigin = this.toMillimeter(new Vector3().fromArray(this.origin));
-    const mmDim = this.toMillimeter(
-      new Vector3().fromArray(this.volume.getDimension())
-    );
+    const mmOrigin = new Vector3().fromArray(bounds.origin).multiply(voxelSize);
+    const mmDim = new Vector3().fromArray(bounds.size).multiply(voxelSize);
     const intersections = intersectionOfBoxAndPlane(
       new Box3(mmOrigin, new Vector3().addVectors(mmOrigin, mmDim)),
       section
@@ -254,13 +223,13 @@ export default class VoxelCloud implements Annotation {
     );
 
     const cloudSection: Section = {
-      origin: boundingOrigin.clone().sub(mmOrigin).toArray(),
+      origin: boundingOrigin.toArray(),
       xAxis: boundingXAxisEnd.clone().sub(boundingOrigin).toArray(),
       yAxis: boundingYAxisEnd.clone().sub(boundingOrigin).toArray()
     };
     const indexCloudSection: Section = convertSectionToIndex(
       cloudSection,
-      this._voxelSize
+      voxelSize
     );
 
     /*
@@ -275,9 +244,10 @@ export default class VoxelCloud implements Annotation {
 
     // raw section pattern ...
     const sectionImage = new Uint8Array(outRectSize.x * outRectSize.y);
-    this.volume.scanObliqueSection(
+    mask.scanSection(
       indexCloudSection,
-      outRectSize.toArray() as [number, number],
+      outRectSize.x,
+      outRectSize.y,
       sectionImage
     );
 
@@ -318,15 +288,6 @@ export default class VoxelCloud implements Annotation {
       outRectSize.x,
       outRectSize.y // dest
     );
-  }
-
-  public getInternalIndexFromVolumeCoordinate(volumeCoord: Vector3D): Vector3D {
-    const origin = this.origin ? this.origin : [0, 0, 0];
-    return [
-      volumeCoord[0] - origin[0],
-      volumeCoord[1] - origin[1],
-      volumeCoord[2] - origin[2]
-    ];
   }
 }
 /**

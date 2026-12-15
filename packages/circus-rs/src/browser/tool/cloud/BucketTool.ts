@@ -1,3 +1,4 @@
+import { maskFor } from '../../annotation/VoxelCloud.ts';
 import MprImageSource from '../../image-source/MprImageSource.ts';
 import { detectOrthogonalSection } from '../../section-util.ts';
 import type ViewerEvent from '../../viewer/ViewerEvent.ts';
@@ -45,10 +46,13 @@ export default class BucketTool extends VoxelCloudToolBase {
       return;
     }
 
-    // The expanded cloud uses the source volume's coordinates.
-    if (!this.activeCloud.expanded) this.activeCloud.expandToMaximum(src);
+    const mask = maskFor(this.activeCloud);
     floodFillOnSlice(
-      this.activeCloud.volume!,
+      {
+        getDimension: () => src.metadata!.voxelCount,
+        getPixelAt: (x, y, z) => mask.getPixelAt(x, y, z),
+        writePixelAt: (value, x, y, z) => mask.writePixelAt(value, x, y, z)
+      },
       volumeIndex,
       orientation,
       this.erase

@@ -33,6 +33,21 @@ for (const pixelFormat of ['int16', 'uint16', 'int8', 'uint8'] as const) {
           [0, 7, 0]
         ],
         [
+          [0, 0, 1.25],
+          [11, 0, 0],
+          [0, 7, 0]
+        ],
+        [
+          [1.5, 7, 5],
+          [0, -7, 0],
+          [0, 0, -5]
+        ],
+        [
+          [1, 1, 1],
+          [6, 1, 1],
+          [1, 3, 1]
+        ],
+        [
           [0, 2.25, 5],
           [11, 0, 0],
           [0, 0, -5]
@@ -62,7 +77,8 @@ for (const pixelFormat of ['int16', 'uint16', 'int8', 'uint8'] as const) {
         for (const linear of [false, true]) {
           for (const [cols, rows] of [
             [11, 7],
-            [20, 16]
+            [20, 16],
+            [97, 13]
           ]) {
             const rgba = new Uint8Array(
               volume.render({

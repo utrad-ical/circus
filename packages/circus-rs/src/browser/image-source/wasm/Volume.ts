@@ -146,8 +146,8 @@ export default class Volume {
     const { origin, xAxis, yAxis } = section;
     const bytes = cols * rows * 4;
     // The kernel uses one spare output pixel for SIMD, then per-column
-    // offsets (i32) and interpolation weights (f64), padded to a pair.
-    const end = this.out + bytes + 4 + (cols + 1) * 12;
+    // offsets (i32), weights and up to four intermediate rows (f64).
+    const end = this.out + bytes + 4 + (cols + 1) * (4 + 5 * 8);
     if (
       resolution.length !== 2 ||
       !resolution.every(n => Number.isSafeInteger(n) && n > 0) ||

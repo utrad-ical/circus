@@ -1,4 +1,4 @@
-import React, { type MouseEvent, type ReactNode, useContext } from 'react';
+import React, { type ReactNode, useContext } from 'react';
 import { useSetAtom } from 'jotai';
 import { nextPreviousListAtom } from '#utils/searchList.ts';
 import { ResultIdsContext } from '#components/SearchResultsView.tsx';
@@ -9,29 +9,6 @@ import MenuItem from '#components/MenuItem.tsx';
 import Icon from '#components/Icon.tsx';
 import { useCopyToClipboard } from '#components/CopyToClipboardButton.tsx';
 import styles from './SearchResults.module.css';
-
-// Use the row's real link so keyboard and pointer navigation have the same effect.
-export function followRowLink(
-  _index: number,
-  _item: unknown,
-  event: MouseEvent<HTMLTableRowElement>
-) {
-  const target = event.target;
-  if (
-    !(target instanceof Element) ||
-    event.defaultPrevented ||
-    target.closest(
-      'a, button, input, [popover], td:first-child, td:last-child'
-    ) ||
-    !window.getSelection()?.isCollapsed
-  )
-    return;
-  const link = event.currentTarget.querySelector<HTMLAnchorElement>('a[href]');
-  if (!link) return;
-  if (event.metaKey || event.ctrlKey || event.shiftKey) {
-    window.open(link.href, '_blank', 'noopener');
-  } else link.click();
-}
 
 export const useRememberResults = () => {
   const ids = useContext(ResultIdsContext);

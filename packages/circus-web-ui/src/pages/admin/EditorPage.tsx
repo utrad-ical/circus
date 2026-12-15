@@ -8,7 +8,10 @@ import Panel, {
 import Button from '#components/Button.tsx';
 import type { PropertyEditorProperties } from '#components/PropertyEditor.tsx';
 import PropertyEditor from '#components/PropertyEditor.tsx';
-import type { DataGridColumnDefinition } from '#components/DataGrid.tsx';
+import type {
+  DataGridColumnDefinition,
+  DataGridRenderer
+} from '#components/DataGrid.tsx';
 import DataGrid from '#components/DataGrid.tsx';
 import Icon from '#components/Icon.tsx';
 import ResultsView, { defaultLimit } from '#components/ResultsView.tsx';
@@ -32,6 +35,7 @@ type Subtitle = { icon?: string; title: string };
 
 const EditorPage = <Item extends object>(props: {
   listColumns: DataGridColumnDefinition<Item>[];
+  listActions?: DataGridRenderer<Item>;
   resource: { endPoint: string; primaryKey: keyof Item & string };
   title: string;
   subtitles?: Subtitle[];
@@ -57,6 +61,7 @@ const EditorPage = <Item extends object>(props: {
 
   const {
     listColumns,
+    listActions,
     resource,
     title,
     subtitles,
@@ -93,12 +98,15 @@ const EditorPage = <Item extends object>(props: {
       <DataGrid
         value={props.value}
         columns={listColumns}
+        label={title}
+        actions={listActions}
+        className={styles.list}
         itemPrimaryKey={resource.primaryKey}
         onItemClick={handleEditStart}
         active={props.active}
       />
     );
-  }, [listColumns, handleEditStart, resource.primaryKey]);
+  }, [listColumns, listActions, title, handleEditStart, resource.primaryKey]);
 
   const commitItem = async (item: Record<string, unknown>) => {
     const url =

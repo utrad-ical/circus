@@ -3,3 +3,10 @@
   font-size: 110%;
   margin: 10px 0;
 }
+
+.list {
+  button > span > span {
+    max-width: 100%;
+    white-space: normal;
+  }
+}

@@ -1,47 +1,34 @@
-import React, { type MouseEvent, useEffect, useRef } from 'react';
+import React, { type CSSProperties, type FC, type ReactNode } from 'react';
 import classnames from 'classnames';
 import styles from './DataGrid.module.css';
-import table from './table.module.css';
 
-const normalizeColumn = <T extends {}>(
-  c: string | DataGridColumnDefinition<T>
-) => {
-  const ret =
-    typeof c === 'string'
-      ? ({ key: c, caption: c } as DataGridColumnDefinition<T>)
-      : { ...c };
-  const key = ret.key as string;
-  if (!('className' in ret)) ret.className = key ? kebabCase(key) : undefined;
-  return ret as DataGridColumnDefinition<T>;
-};
-
-const kebabCase = (str: string) => {
-  return str.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase();
-};
-
-export type DataGridRenderer<T> = React.FC<{
+export type DataGridRenderer<T> = FC<{
   value: T;
   index: number;
 }>;
 
-/**
- * Defined how to render a column of a DataGrid.
- * You have to set `key`, or `renderer`, or both.
- */
+export type RowLinkProps<T> = {
+  value: T;
+  className: string;
+  children: ReactNode;
+};
+
 export interface DataGridColumnDefinition<T extends {} = any> {
   key?: string;
   caption?: string;
   className?: string;
   renderer?: DataGridRenderer<T>;
+  /** A CSS grid track. The default sizes the column to its contents. */
+  width?: string;
 }
 
 export interface DataGridProps<T extends {}> {
   value: T[];
-  onItemClick?: (
-    index: number,
-    item: T,
-    event: MouseEvent<HTMLTableRowElement>
-  ) => void;
+  label?: string;
+  onItemClick?: (index: number, item: T) => void;
+  rowLink?: FC<RowLinkProps<T>>;
+  /** Keep interactive controls outside the row link or edit button. */
+  actions?: DataGridRenderer<T>;
   active?: T;
   columns: DataGridColumnDefinition<T>[];
   itemPrimaryKey?: keyof T;
@@ -51,12 +38,14 @@ export interface DataGridProps<T extends {}> {
   className?: string;
 }
 
-const DataGrid: <T extends {}>(
-  props: DataGridProps<T>
-) => React.ReactElement<any, any> = props => {
+const DataGrid = <T extends {}>(props: DataGridProps<T>) => {
   const {
     value,
+    label,
+    columns,
     onItemClick,
+    rowLink: RowLink,
+    actions: Actions,
     active,
     className,
     itemPrimaryKey,
@@ -64,112 +53,122 @@ const DataGrid: <T extends {}>(
     selectedItems,
     onSelectionChange
   } = props;
-  const columns = props.columns.map(normalizeColumn);
   if (itemSelectable && !itemPrimaryKey)
     throw new Error('itemPrimaryKey not set');
 
-  const handleSelectAllChange = (ev: React.ChangeEvent<HTMLInputElement>) => {
-    const checked = ev.target.checked;
-    value
-      .map(item => item[itemPrimaryKey!] as any as string)
-      .forEach(id => onSelectionChange?.(id, checked));
-  };
-
-  const allCheckStatus =
-    !itemSelectable || !selectedItems
-      ? undefined
-      : (() => {
-          const allIds = value.map(
-            item => item[itemPrimaryKey!] as any as string
-          );
-          const selected = allIds.filter(id => selectedItems.indexOf(id) >= 0);
-          if (selected.length === 0) return false;
-          if (selected.length === allIds.length) return true;
-          return 'indeterminate';
-        })();
-
-  const allCheckRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    // `indeterminate` cannot be set via HTML attributes
-    if (!allCheckRef.current) return;
-    allCheckRef.current.indeterminate = allCheckStatus === 'indeterminate';
-  }, [allCheckStatus]);
+  const ids = value.map((item, i) =>
+    itemPrimaryKey ? String(item[itemPrimaryKey]) : String(i)
+  );
+  const selected = new Set(selectedItems);
+  const count = ids.filter(id => selected.has(id)).length;
+  const Cell = onItemClick ? 'span' : 'div';
+  const tracks = [
+    ...(itemSelectable ? ['32px'] : []),
+    ...columns.map(c => c.width ?? 'auto'),
+    ...(Actions ? ['max-content'] : [])
+  ];
+  const style = { '--grid-columns': tracks.join(' ') } as CSSProperties;
 
   return (
-    <table
-      className={classnames(
-        'data-grid',
-        table.table,
-        table.hover,
-        table.condensed,
-        table.middle,
-        styles.dataGrid,
-        onItemClick && styles.clickable,
-        className
-      )}
-    >
-      <thead>
-        <tr>
-          {itemSelectable && (
-            <th>
-              <input
-                aria-label="Select all on this page"
-                ref={allCheckRef}
-                type="checkbox"
-                checked={allCheckStatus === true}
-                onChange={handleSelectAllChange}
-              />
-            </th>
-          )}
-          {columns.map(c => (
-            <th key={c.className} className={c.className}>
-              {c.caption}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {value.map((item, i) => {
-          const key = itemPrimaryKey
-            ? (item[itemPrimaryKey] as any as string)
-            : String(i);
-          return (
-            <tr
-              key={key}
-              className={classnames(active === item && table.active)}
-              onClick={event => onItemClick?.(i, item, event)}
-            >
-              {itemSelectable && itemPrimaryKey && (
-                <td>
-                  <input
-                    type="checkbox"
-                    aria-label={`Select row ${i + 1}`}
-                    checked={selectedItems!.indexOf(key) >= 0}
-                    onChange={ev => {
-                      ev.stopPropagation();
-                      onSelectionChange!(key, ev.target.checked);
-                    }}
-                  />
-                </td>
-              )}
-              {columns.map(c => {
-                const Renderer = c.renderer;
-                return (
-                  <td key={c.className} className={c.className}>
-                    {Renderer ? (
-                      <Renderer value={item} index={i} />
-                    ) : (
-                      (item as any)[c.key!]
-                    )}
-                  </td>
-                );
-              })}
-            </tr>
-          );
+    <div className={styles.container}>
+      <div
+        className={classnames('data-grid', styles.dataGrid, className, {
+          [styles.selectable]: itemSelectable,
+          [styles.withActions]: Actions,
+          [styles.linked]: RowLink
         })}
-      </tbody>
-    </table>
+        style={style}
+      >
+        <div className={styles.header}>
+          {itemSelectable && (
+            <label className={styles.check}>
+              <input
+                type="checkbox"
+                aria-label="Select all on this page"
+                ref={el => {
+                  if (el) el.indeterminate = count > 0 && count < ids.length;
+                }}
+                checked={count > 0 && count === ids.length}
+                disabled={!ids.length}
+                onChange={event => {
+                  const checked = event.target.checked;
+                  for (const id of ids)
+                    if (selected.has(id) !== checked)
+                      onSelectionChange?.(id, checked);
+                }}
+              />
+              <span>Select all</span>
+            </label>
+          )}
+          {columns.map((c, i) => (
+            <span key={i} className={c.className} aria-hidden="true">
+              {c.caption}
+            </span>
+          ))}
+        </div>
+        <ul aria-label={label} className={styles.list}>
+          {value.map((item, index) => {
+            const id = ids[index];
+            const cells = columns.map(
+              ({ renderer: Renderer, key, className, caption }, i) => (
+                <Cell key={i} className={classnames(styles.cell, className)}>
+                  {caption && (
+                    <span className={styles.caption}>{caption}: </span>
+                  )}
+                  {Renderer ? (
+                    <Renderer value={item} index={index} />
+                  ) : (
+                    (item[key as keyof T] as ReactNode)
+                  )}
+                </Cell>
+              )
+            );
+            return (
+              <li
+                key={id}
+                className={classnames(
+                  styles.row,
+                  active === item && styles.active
+                )}
+              >
+                {itemSelectable && (
+                  <label className={styles.check}>
+                    <input
+                      type="checkbox"
+                      aria-label={`Select row ${index + 1}`}
+                      checked={selected.has(id)}
+                      onChange={ev =>
+                        onSelectionChange?.(id, ev.target.checked)
+                      }
+                    />
+                  </label>
+                )}
+                {RowLink ? (
+                  <RowLink value={item} className={styles.body}>
+                    {cells}
+                  </RowLink>
+                ) : onItemClick ? (
+                  <button
+                    type="button"
+                    className={styles.body}
+                    onClick={() => onItemClick(index, item)}
+                  >
+                    {cells}
+                  </button>
+                ) : (
+                  <div className={styles.body}>{cells}</div>
+                )}
+                {Actions && (
+                  <div className={styles.actions}>
+                    <Actions value={item} index={index} />
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </div>
   );
 };
-
 export default DataGrid;

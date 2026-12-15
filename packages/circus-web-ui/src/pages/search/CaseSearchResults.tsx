@@ -2,17 +2,16 @@ import type {
   CaseSearchItem,
   CaseTagsPatch
 } from '@utrad-ical/circus-api-schema';
-import {
-  followRowLink,
-  ResultActions,
-  ResultName,
-  useRememberResults
-} from './ResultRow.tsx';
+import { ResultActions, ResultName, useRememberResults } from './ResultRow.tsx';
 import styles from './SearchResults.module.css';
 import Button from '#components/Button.tsx';
 import { confirm } from '#components/dialogs.tsx';
 import CaseExportModal from '#components/CaseExportModal.tsx';
-import type { DataGridColumnDefinition } from '#components/DataGrid.tsx';
+import type {
+  DataGridColumnDefinition,
+  DataGridRenderer,
+  RowLinkProps
+} from '#components/DataGrid.tsx';
 import DataGrid from '#components/DataGrid.tsx';
 import Dialog from '#components/Dialog.tsx';
 import DropdownButton from '#components/DropdownButton.tsx';
@@ -36,40 +35,40 @@ import { useAccessibleProject } from '#utils/accessible.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
 import { PatientInfo, Tags, Times } from './SearchResultRenderer.tsx';
 
-const CaseLink = (props: { value: CaseSearchItem }) => {
-  const { value } = props;
-  const remember = useRememberResults();
+const ProjectName: DataGridRenderer<CaseSearchItem> = ({ value }) => {
   const project = useAccessibleProject(value.projectId);
   return (
+    <ResultName
+      name={project?.projectName ?? value.projectId}
+      description={project?.description}
+      icon={project?.icon}
+    />
+  );
+};
+
+const CaseLink = (props: RowLinkProps<CaseSearchItem>) => {
+  const { value, className, children } = props;
+  const remember = useRememberResults();
+  return (
     <Link
-      className={styles.link}
+      className={className}
       to="/case/$caseId"
       params={{ caseId: value.caseId }}
       onClick={remember}
     >
-      <ResultName
-        name={project?.projectName ?? value.projectId}
-        description={project?.description}
-        icon={project?.icon}
-      />
+      {children}
     </Link>
   );
 };
 
-const CaseTags = (props: { value: CaseSearchItem }) => {
-  const { value } = props;
+const CaseActions: DataGridRenderer<CaseSearchItem> = ({ value }) => {
   const [expanded, setExpanded] = useState(false);
   const remaining = value.tags.length - 2;
   return (
-    <div className={styles.tagList}>
-      <Tags
-        value={{
-          projectId: value.projectId,
-          tags: expanded ? value.tags : value.tags.slice(0, 2)
-        }}
-      />
+    <>
       {remaining > 0 && (
         <Button
+          className={styles.toggleTags}
           size="xsmall"
           aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}
@@ -77,18 +76,35 @@ const CaseTags = (props: { value: CaseSearchItem }) => {
           {expanded ? 'Less' : '+' + remaining}
         </Button>
       )}
-    </div>
+      <ResultActions ids={{ 'Case ID': value.caseId }} />
+    </>
   );
 };
 
 const columns: DataGridColumnDefinition<CaseSearchItem>[] = [
-  { caption: 'Project', className: styles.project, renderer: CaseLink },
-  { caption: 'Patient', className: styles.patient, renderer: PatientInfo },
-  { caption: 'Create/Update', className: styles.times, renderer: Times() },
-  { caption: 'Tags', className: styles.tags, renderer: CaseTags },
   {
-    className: styles.actions,
-    renderer: ({ value }) => <ResultActions ids={{ 'Case ID': value.caseId }} />
+    caption: 'Project',
+    className: styles.project,
+    renderer: ProjectName,
+    width: '25%'
+  },
+  {
+    caption: 'Patient',
+    className: styles.patient,
+    renderer: PatientInfo,
+    width: '37%'
+  },
+  {
+    caption: 'Create/Update',
+    className: styles.times,
+    renderer: Times(),
+    width: '10em'
+  },
+  {
+    caption: 'Tags',
+    className: styles.tags,
+    renderer: Tags,
+    width: 'minmax(0, 1fr)'
   }
 ];
 
@@ -102,7 +118,9 @@ const DataView: FC<{
   return (
     <DataGrid
       className={styles.cases}
-      onItemClick={followRowLink}
+      label="Cases"
+      rowLink={CaseLink}
+      actions={CaseActions}
       itemPrimaryKey="caseId"
       columns={columns}
       value={value}

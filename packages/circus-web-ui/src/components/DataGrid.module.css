@@ -1,7 +1,201 @@
-.dataGrid > tbody > tr:last-of-type > td {
-  border-bottom: 2px solid var(--border);
+@media (width < 768px) {
+  :global(.page-container):has(.container) {
+    width: 100%;
+  }
 }
 
-.clickable > tbody > tr {
+.container {
+  container-type: inline-size;
+}
+
+/* Only auto-sized popovers need a preferred width. */
+[popover] .container {
+  contain-intrinsic-inline-size: 720px;
+}
+
+.dataGrid {
+  margin-bottom: 22px;
+  display: grid;
+  grid-template-columns: var(--grid-columns);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.header,
+.list,
+.row,
+.body {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  min-width: 0;
+}
+
+.header {
+  align-items: end;
+  font-weight: bold;
+  border-bottom: 2px solid var(--border);
+  > span {
+    padding: 5px;
+  }
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  &:not(:empty) {
+    border-bottom: 2px solid var(--border);
+  }
+}
+
+.row {
+  & + .row {
+    border-top: 1px solid var(--border);
+  }
+  &:hover {
+    background: var(--surface);
+  }
+  &.active {
+    background: color-mix(in oklch, var(--theme) 15%, var(--bg));
+  }
+}
+
+.body {
+  align-items: center;
+  color: inherit;
+  text-decoration: none;
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+button.body {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
   cursor: pointer;
+  text-align: left;
+  overflow-wrap: inherit;
+}
+.selectable .body {
+  grid-column-start: 2;
+}
+.withActions .body {
+  grid-column-end: -2;
+}
+.cell {
+  padding: 5px;
+}
+.linked .cell {
+  min-width: 0;
+}
+button.body + .actions {
+  justify-content: start;
+}
+
+.actions,
+.check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px;
+}
+.check {
+  cursor: pointer;
+}
+.check span {
+  display: none;
+}
+.caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Search pages supply their own compact layout for the link contents. */
+@container (width < 700px) {
+  .dataGrid:not(.linked) {
+    grid-template-columns: minmax(0, 1fr);
+    .header {
+      display: none;
+    }
+    .body {
+      grid-column: 1;
+      grid-template-columns: minmax(0, 1fr);
+      padding-block: 4px;
+    }
+    .cell {
+      padding: 2px 5px;
+    }
+    .caption {
+      position: static;
+      margin-inline-end: 0.35em;
+      width: auto;
+      height: auto;
+      clip-path: none;
+      color: var(--muted);
+      font-size: 90%;
+    }
+    .actions {
+      grid-column: 1;
+      justify-content: end;
+      flex-wrap: wrap;
+    }
+  }
+}
+
+@media (width < 960px) {
+  .linked {
+    grid-template-columns: 28px minmax(0, 1fr) max-content;
+    .header > span {
+      display: none;
+    }
+    .header .check {
+      grid-column: 1/-1;
+      justify-content: start;
+      gap: 8px;
+    }
+    .check span {
+      display: block;
+      color: var(--muted);
+      font-size: 0.85em;
+    }
+    .body {
+      grid-template-columns: var(--compact-columns);
+      grid-template-areas: var(--compact-areas);
+      gap: 3px 8px;
+      padding: 6px 4px;
+    }
+    .cell {
+      padding: 0;
+    }
+    .actions {
+      padding-inline-end: 0;
+    }
+  }
+}
+@media (width < 720px) {
+  .linked {
+    .body {
+      gap: 4px 6px;
+      padding-block: 9px;
+    }
+    .actions,
+    .row .check {
+      align-self: start;
+    }
+    .row .check {
+      padding-top: 14px;
+    }
+    .actions {
+      flex-direction: column-reverse;
+      padding-top: 9px;
+    }
+  }
 }

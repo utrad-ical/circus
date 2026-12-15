@@ -1,11 +1,12 @@
 import type { Series } from '@utrad-ical/circus-api-schema';
 import { Link } from '@tanstack/react-router';
-import { followRowLink, ResultActions } from './ResultRow.tsx';
+import { ResultActions } from './ResultRow.tsx';
 import styles from './SearchResults.module.css';
 import { confirm, modal } from '#components/dialogs.tsx';
 import type {
   DataGridColumnDefinition,
-  DataGridRenderer
+  DataGridRenderer,
+  RowLinkProps
 } from '#components/DataGrid.tsx';
 import DataGrid from '#components/DataGrid.tsx';
 import CsVolumeDownloadModal from '#components/CsVolumeDownloadModal.tsx';
@@ -127,6 +128,7 @@ const images: DataGridColumnDefinition<Series> = {
   caption: 'Images',
   key: 'images',
   className: styles.images,
+  width: '6.5em',
   renderer: ({ value }) => {
     const range = mr.initialize(value.images);
     const count = mr.length(range);
@@ -150,24 +152,31 @@ const summaryColumns: DataGridColumnDefinition<Series>[] = [
   images
 ];
 
+const SeriesLink = (props: RowLinkProps<Series>) => {
+  const { value, className, children } = props;
+  return (
+    <Link
+      className={className}
+      to="/series/$uid"
+      params={{ uid: value.seriesUid }}
+    >
+      {children}
+    </Link>
+  );
+};
+
 const columns: DataGridColumnDefinition<Series>[] = [
+  { className: styles.modality, width: '4.4em', renderer: Modality },
   {
-    className: styles.modality,
-    renderer: ({ value }) => (
-      <Link
-        className={styles.link}
-        to="/series/$uid"
-        params={{ uid: value.seriesUid }}
-        aria-label={'View series ' + value.modality}
-      >
-        <Modality value={value} />
-      </Link>
-    )
+    caption: 'Patient',
+    className: styles.patient,
+    width: '37%',
+    renderer: PatientInfo
   },
-  { caption: 'Patient', className: styles.patient, renderer: PatientInfo },
   {
     caption: 'Series Desc',
     className: styles.description,
+    width: 'minmax(0, 1fr)',
     renderer: ({ value }) => (
       <span className={styles.clamp} title={value.seriesDescription}>
         {value.seriesDescription}
@@ -178,9 +187,9 @@ const columns: DataGridColumnDefinition<Series>[] = [
   {
     caption: 'Series/Import date',
     className: styles.times,
+    width: '10em',
     renderer: Times('seriesDate', 'createdAt')
-  },
-  { className: styles.actions, renderer: Operation }
+  }
 ];
 
 const DataView: FC<{
@@ -192,7 +201,9 @@ const DataView: FC<{
   return (
     <DataGrid
       className={styles.series}
-      onItemClick={followRowLink}
+      label="Series"
+      rowLink={SeriesLink}
+      actions={Operation}
       itemPrimaryKey="seriesUid"
       columns={columns}
       value={value}

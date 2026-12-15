@@ -45,6 +45,26 @@ test('search condition bar', async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
+test('series summary fits the delete confirmation', async ({ page }) => {
+  await page.goto('/browse/series');
+  const row = page.locator('.data-grid > ul > li').first();
+  await row.getByRole('button', { name: 'Actions' }).click();
+  await row.getByRole('menuitem', { name: 'Delete' }).click();
+  const dialog = page.getByRole('dialog');
+  const summary = dialog.getByRole('list');
+  await expect(summary).toBeVisible();
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const fits = await summary.evaluate(el => {
+      const bounds = el.closest('dialog')!.getBoundingClientRect();
+      const rect = el.getBoundingClientRect();
+      return rect.left >= bounds.left && rect.right <= bounds.right;
+    });
+    expect(fits).toBe(true);
+  }
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+});
+
 for (const [resource, idLabel] of [
   ['series', 'Series UID'],
   ['case', 'Case ID'],
@@ -56,7 +76,7 @@ for (const [resource, idLabel] of [
     await page.setViewportSize({ width: 390, height: 844 });
     const path = '/browse/' + resource;
     await page.goto(path);
-    const row = page.locator('tbody tr').first();
+    const row = page.locator('.data-grid > ul > li').first();
     const link = row.getByRole('link').first();
     await expect(link).toBeVisible();
     const href = await link.getAttribute('href');
@@ -88,7 +108,8 @@ for (const [resource, idLabel] of [
     }
     await page.keyboard.press('Escape');
     await expect(page).toHaveURL(path);
-    await row.locator('td').nth(2).click();
+    await expect(link.locator('button, input, a')).toHaveCount(0);
+    await link.click();
     await expect(page).toHaveURL(href!);
   });
 }

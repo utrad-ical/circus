@@ -8,96 +8,28 @@
   overflow-wrap: anywhere;
 }
 
-.page :is(.series, .cases, .jobs) {
-  table-layout: fixed;
-  th:first-child {
-    width: 32px;
-  }
-  th.actions {
-    width: 52px;
-  }
-  th.times {
-    width: 10em;
-  }
-  th.modality {
-    width: 4.4em;
-  }
-  th.images {
-    width: 6.5em;
-  }
-  th.status {
-    width: 7em;
-  }
-  th.feedback {
-    width: 4em;
-  }
-  th.executor {
-    width: clamp(108px, 20% - 80px, 210px);
-  }
-  th.project {
-    width: 25%;
-  }
-  th.plugin {
-    width: 21%;
-  }
-  th.patient {
-    width: 37%;
-  }
-  &.jobs th.patient {
-    width: auto;
-  }
-
-  th,
-  td {
-    overflow-wrap: anywhere;
-    &:first-child {
-      text-align: center;
-    }
-  }
-  td.times {
-    white-space: nowrap;
+.times {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.page a {
+  .times,
+  .executor {
     font-size: 90%;
-    font-variant-numeric: tabular-nums;
-    > span + br + span {
-      color: var(--muted);
-    }
   }
-  td.status {
-    font-weight: bold;
-  }
-  .feedback,
-  .status {
-    text-align: center;
-  }
-  .actions {
-    text-align: right;
-  }
-  .actions [popover] {
-    text-align: left;
-  }
-  td.executor {
-    font-size: 90%;
-    > span {
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
-  }
-  .images {
-    font-variant-numeric: tabular-nums;
+  .times > span + br + span {
+    color: var(--muted);
   }
 }
-
-.link {
-  display: block;
-  width: fit-content;
-  max-width: 100%;
-  color: inherit;
-  &:hover,
-  &:focus-visible {
-    color: var(--theme);
-  }
+.status {
+  font-weight: bold;
+}
+.feedback,
+.status {
+  text-align: center;
+}
+.images {
+  font-variant-numeric: tabular-nums;
 }
 
 .name {
@@ -121,6 +53,7 @@
   font-size: 0.9em;
 }
 
+.executor > span[title],
 .clamp {
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -128,30 +61,32 @@
   overflow: hidden;
 }
 
-.tagList {
+.tags > span:last-child {
   display: flex;
-  align-items: center;
-  gap: 4px;
+  flex-wrap: wrap;
+  row-gap: 3px;
   > span {
-    display: flex;
-    flex-wrap: wrap;
-    row-gap: 3px;
-    min-width: 0;
-    > span {
-      max-width: calc(100% - 4px);
-      min-width: min(70px, 100% - 4px);
-    }
+    max-width: calc(100% - 4px);
+    min-width: min(70px, 100% - 4px);
   }
 }
 
-.actions [role='menu']:has(.create) {
+.cases
+  li:has(.toggleTags[aria-expanded='false'])
+  .tags
+  > span:last-child
+  > span:nth-child(n + 3) {
+  display: none;
+}
+
+.series [role='menu']:has(.create) {
   padding-block-start: 0;
   li:has(.create) + [role='separator'] {
     margin-block-start: 0;
   }
 }
 
-.actions [role='menuitem']:has(.create) {
+.series [role='menuitem']:has(.create) {
   background: color-mix(in oklch, var(--theme) 12%, var(--bg));
   &:hover,
   &:focus-visible {
@@ -200,182 +135,98 @@
   }
 }
 
-/* Keep the checkbox and menu at the edges as the cells move to several lines. */
 @media (width < 960px) {
-  .page :is(.series, .cases, .jobs) {
-    display: block;
-    thead,
-    tbody {
-      display: block;
+  .series {
+    --compact-columns: 56px minmax(0, 1fr) minmax(0, 1fr) 135px;
+    --compact-areas: 'name patient description times'
+      'name patient images times';
+  }
+  .cases {
+    --compact-columns: minmax(0, 1fr) minmax(0, 1.2fr) 135px;
+    --compact-areas: 'name patient times' 'tags patient times';
+  }
+  .jobs {
+    --compact-columns: minmax(0, 1fr) minmax(0, 1.2fr) 135px 102px;
+    --compact-areas: 'name patient times status'
+      'executor patient times feedback';
+  }
+
+  .patient {
+    grid-area: patient;
+  }
+  .modality,
+  .project,
+  .plugin {
+    grid-area: name;
+  }
+  .description {
+    grid-area: description;
+  }
+  .series .images {
+    grid-area: images;
+    font-size: 90%;
+    &::after {
+      content: ' images';
     }
-    thead tr {
-      display: flex;
-      align-items: center;
+  }
+  .times {
+    grid-area: times;
+  }
+  .tags {
+    grid-area: tags;
+  }
+  .executor {
+    grid-area: executor;
+    &::before {
+      content: 'By ';
+      color: var(--muted);
+      float: left;
+      margin-inline-end: 0.25em;
     }
-    th:first-child {
-      width: auto;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      border: 0;
-      &::after {
-        content: 'Select all';
-        color: var(--muted);
-        font-size: 0.85em;
-      }
-    }
-    th:not(:first-child) {
-      position: absolute;
-      clip-path: inset(50%);
-      height: 1px;
-      overflow: hidden;
-      max-width: 1px;
-      padding: 0;
-    }
-    tbody tr {
-      display: grid;
-      align-items: center;
-      border-top: 1px solid var(--border);
-      padding-block: 6px;
-      gap: 3px 8px;
-      &:last-child {
-        border-bottom: 2px solid var(--border);
-      }
-      > td {
-        min-width: 0;
-        border: none;
-        padding: 0;
-      }
-      td:first-child {
-        grid-area: check;
-      }
-      .actions {
-        grid-area: actions;
-      }
-      .patient {
-        grid-area: patient;
-      }
-      .modality,
-      .project,
-      .plugin {
-        grid-area: name;
-      }
-      .description {
-        grid-area: description;
-      }
-      .images {
-        grid-area: images;
-        font-size: 90%;
-      }
-      .images::after {
-        content: ' images';
-      }
-      .times {
-        grid-area: times;
-      }
-      .tags {
-        grid-area: tags;
-      }
-      .executor {
-        grid-area: executor;
-      }
-      .status {
-        grid-area: status;
-      }
-      .feedback {
-        grid-area: feedback;
-        &::before {
-          content: 'FB ';
-          color: var(--muted);
-        }
-      }
-      .executor::before {
-        content: 'By ';
-        color: var(--muted);
-        float: left;
-        margin-inline-end: 0.25em;
-      }
-    }
-    &.series tbody tr {
-      grid-template-columns: 24px 56px minmax(0, 1fr) minmax(0, 1fr) 135px 42px;
-      grid-template-areas:
-        'check name patient description times actions'
-        'check name patient images times actions';
-    }
-    &.cases tbody tr {
-      grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1.2fr) 135px 42px;
-      grid-template-areas:
-        'check name patient times actions'
-        'check tags patient times actions';
-    }
-    &.jobs tbody tr {
-      grid-template-columns: 24px minmax(0, 1fr) minmax(
-          0,
-          1.2fr
-        ) 135px 102px 42px;
-      grid-template-areas:
-        'check name patient times status actions'
-        'check executor patient times feedback actions';
+  }
+  .status {
+    grid-area: status;
+  }
+  .feedback {
+    grid-area: feedback;
+    &::before {
+      content: 'FB ';
+      color: var(--muted);
     }
   }
 }
 
 @media (width < 720px) {
-  .page :is(.series, .cases, .jobs) {
-    tbody tr {
-      gap: 4px 6px;
-      padding-block: 9px;
-      .actions,
-      td:first-child {
-        align-self: start;
-      }
-      td:first-child {
-        padding-top: 5px;
-      }
-      .times {
-        font-size: 80%;
-        color: var(--muted);
-        white-space: normal;
-      }
-      .times br {
-        display: none;
-      }
-      .times span {
-        display: inline-block;
-        white-space: nowrap;
-        &:not(:empty) {
-          margin-inline-end: 0.8em;
-        }
-      }
-      .status,
-      .feedback {
-        font-size: 85%;
-        text-align: right;
-      }
+  .series {
+    --compact-columns: 54px minmax(0, 1fr);
+    --compact-areas: 'name description' 'patient patient' 'images images'
+      'times times';
+  }
+  .cases {
+    --compact-columns: minmax(0, 1fr);
+    --compact-areas: 'name' 'patient' 'tags' 'times';
+  }
+  .jobs {
+    --compact-columns: minmax(0, 1fr) auto;
+    --compact-areas: 'name status' 'patient patient' 'executor feedback'
+      'times times';
+  }
+  .page a .times {
+    font-size: 80%;
+    color: var(--muted);
+    white-space: normal;
+    br {
+      display: none;
     }
-    &.series tbody tr {
-      grid-template-columns: 20px 54px minmax(0, 1fr) 42px;
-      grid-template-areas:
-        'check name description actions'
-        '. patient patient patient'
-        '. images images images'
-        '. times times times';
+    > span:not(:first-child):not(:empty) {
+      display: inline-block;
+      white-space: nowrap;
+      margin-inline-end: 0.8em;
     }
-    &.cases tbody tr {
-      grid-template-columns: 20px minmax(0, 1fr) 42px;
-      grid-template-areas:
-        'check name actions'
-        '. patient patient'
-        '. tags tags'
-        '. times times';
-    }
-    &.jobs tbody tr {
-      grid-template-columns: 20px minmax(0, 1fr) minmax(0, max-content) 42px;
-      grid-template-areas:
-        'check name status actions'
-        '. patient patient patient'
-        '. executor feedback feedback'
-        '. times times times';
-    }
+  }
+  .status,
+  .feedback {
+    font-size: 85%;
+    text-align: right;
   }
 }

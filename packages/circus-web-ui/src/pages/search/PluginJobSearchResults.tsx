@@ -4,7 +4,8 @@ import { type ListState, useSelection } from '#utils/searchList.ts';
 import type { PluginJobSearchItem } from '@utrad-ical/circus-api-schema';
 import type {
   DataGridColumnDefinition,
-  DataGridRenderer
+  DataGridRenderer,
+  RowLinkProps
 } from '#components/DataGrid.tsx';
 import DataGrid from '#components/DataGrid.tsx';
 import MenuItem from '#components/MenuItem.tsx';
@@ -13,12 +14,7 @@ import SearchResultsView from '#components/SearchResultsView.tsx';
 import { searchPages } from '#utils/searchPresets.ts';
 import React, { type FC } from 'react';
 import { Link } from '@tanstack/react-router';
-import {
-  followRowLink,
-  ResultActions,
-  ResultName,
-  useRememberResults
-} from './ResultRow.tsx';
+import { ResultActions, ResultName, useRememberResults } from './ResultRow.tsx';
 import styles from './SearchResults.module.css';
 import {
   Executer,
@@ -49,39 +45,70 @@ const Operation: DataGridRenderer<PluginJobSearchItem> = props => {
   );
 };
 
-const JobLink = (props: { value: PluginJobSearchItem }) => {
-  const { value } = props;
-  const remember = useRememberResults();
+const PluginName: DataGridRenderer<PluginJobSearchItem> = ({ value }) => {
   const plugin = useAccessiblePlugin(value.pluginId);
   return (
+    <ResultName
+      name={plugin?.pluginName ?? value.pluginId}
+      description={plugin?.description}
+      icon={plugin?.icon}
+      version={plugin?.version}
+    />
+  );
+};
+
+const JobLink = (props: RowLinkProps<PluginJobSearchItem>) => {
+  const { value, className, children } = props;
+  const remember = useRememberResults();
+  return (
     <Link
-      className={styles.link}
+      className={className}
       to="/plugin-job/$jobId"
       params={{ jobId: value.jobId }}
       onClick={remember}
     >
-      <ResultName
-        name={plugin?.pluginName ?? value.pluginId}
-        description={plugin?.description}
-        icon={plugin?.icon}
-        version={plugin?.version}
-      />
+      {children}
     </Link>
   );
 };
 
 const columns: DataGridColumnDefinition<PluginJobSearchItem>[] = [
-  { caption: 'Plug-in', className: styles.plugin, renderer: JobLink },
-  { caption: 'Patient', className: styles.patient, renderer: PatientInfo },
-  { caption: 'Executed by', className: styles.executor, renderer: Executer },
+  {
+    caption: 'Plug-in',
+    className: styles.plugin,
+    renderer: PluginName,
+    width: '21%'
+  },
+  {
+    caption: 'Patient',
+    className: styles.patient,
+    width: 'minmax(0, 1fr)',
+    renderer: PatientInfo
+  },
+  {
+    caption: 'Executed by',
+    className: styles.executor,
+    width: 'clamp(108px, 20% - 80px, 210px)',
+    renderer: Executer
+  },
   {
     caption: 'Register/Finish',
     className: styles.times,
+    width: '10em',
     renderer: Times('createdAt', 'finishedAt')
   },
-  { caption: 'Status', className: styles.status, renderer: Status },
-  { caption: 'FB', className: styles.feedback, renderer: FeedbackRenderer },
-  { className: styles.actions, renderer: Operation }
+  {
+    caption: 'Status',
+    className: styles.status,
+    width: '7em',
+    renderer: Status
+  },
+  {
+    caption: 'FB',
+    className: styles.feedback,
+    width: '4em',
+    renderer: FeedbackRenderer
+  }
 ];
 
 const DataView: FC<{
@@ -93,7 +120,9 @@ const DataView: FC<{
   return (
     <DataGrid
       className={styles.jobs}
-      onItemClick={followRowLink}
+      label="Plug-in jobs"
+      rowLink={JobLink}
+      actions={Operation}
       columns={columns}
       itemPrimaryKey="jobId"
       value={value}

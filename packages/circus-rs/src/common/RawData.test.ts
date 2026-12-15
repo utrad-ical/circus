@@ -362,6 +362,7 @@ test('#transformBoundingBox', () => {
     assert.deepEqual(vol.getDimension(), [32, 32, 32]);
     assert.equal(vol.getPixelAt(15, 15, 15), 0);
     assert.equal(vol.getPixelAt(16 + 1, 16 + 3, 16 + 5), 9);
+    assert.equal(vol.getPixelNearestNeighbor(17, 19, 21), 9);
   }
 });
 

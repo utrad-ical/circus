@@ -5,10 +5,17 @@ import type Viewer from '../../viewer/Viewer.ts';
 import type MprImageSource from '../../image-source/MprImageSource.ts';
 import { processVoxelsOnLine } from '../../volume-util.ts';
 import type ViewerEvent from '../../viewer/ViewerEvent.ts';
-import { Box3, Vector3 } from 'three';
+import { Vector3 } from 'three';
 import type { ToolOptions } from '../Tool.ts';
 import { convertViewerPointToVolumeIndex } from '../tool-util.ts';
-import type { Vector2D } from '../../../common/geometry/index.ts';
+import type { Vector2D, Vector3D } from '../../../common/geometry/index.ts';
+
+export function isVoxelInBounds(point: Vector3, size: Vector3D): boolean {
+  const { x, y, z } = point;
+  return (
+    x >= 0 && x < size[0] && y >= 0 && y < size[1] && z >= 0 && z < size[2]
+  );
+}
 
 /**
  * VoxelCloudToolBase is a base tool that affects VoxelCloud annotations.
@@ -51,8 +58,7 @@ export default class VoxelCloudToolBase<
     const volume = activeCloud.volume!;
 
     const src = comp.imageSource as MprImageSource;
-    const voxelCount = new Vector3().fromArray(src.metadata!.voxelCount);
-    const volumeBox = new Box3(new Vector3(0, 0, 0), voxelCount);
+    const voxelCount = src.metadata!.voxelCount;
 
     // Expand the target volume so that it covers the source image
     activeCloud.expandToMaximum(src);
@@ -85,7 +91,7 @@ export default class VoxelCloudToolBase<
       processVoxelsOnLine(a, a.clone().add(u), b => {
         // Stroke
         processVoxelsOnLine(b, b.clone().add(v), voxel => {
-          if (volumeBox.containsPoint(voxel)) {
+          if (isVoxelInBounds(voxel, voxelCount)) {
             volume.writePixelAt(value, voxel.x, voxel.y, voxel.z);
           }
         });

@@ -117,7 +117,7 @@ const useCompositions = (
                 maxCacheSize: 10
               });
             default:
-              return new rs.WasmMprImageSource({
+              return new rs.WebGlRawVolumeMprImageSource({
                 volumeLoader,
                 onRenderError: reportError
               });
@@ -155,7 +155,7 @@ const useCompositions = (
           { signal: abortController.signal }
         );
 
-        await (src instanceof rs.WasmMprImageSource
+        await (src instanceof rs.WebGlRawVolumeMprImageSource
           ? src.loaded()
           : volumeLoader.loadVolume());
         if (abortController.signal.aborted) return;

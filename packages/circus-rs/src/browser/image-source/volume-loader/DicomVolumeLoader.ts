@@ -17,6 +17,10 @@ export default interface DicomVolumeLoader {
   readonly loadController?: VolumeLoadController;
   loadMeta(): Promise<DicomVolumeMetadata>;
   loadVolume(): Promise<DicomVolume>;
+  /** Transfer each slice to a consumer, or return undefined to use loadVolume(). */
+  loadSlices?(
+    insert: (index: number, buffer: ArrayBuffer) => Promise<void>
+  ): Promise<void> | undefined;
 }
 
 export interface ProgressInfo {

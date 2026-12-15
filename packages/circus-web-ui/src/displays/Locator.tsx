@@ -160,7 +160,7 @@ export const Locator: Display<LocatorOptions, LocatorFeedback> = props => {
 
   const stateChanger = useMemo(() => createStateChanger<rs.MprViewState>(), []);
 
-  const volumeLoaders = useVolumeLoaders(job.series);
+  const volumeLoaders = useVolumeLoaders(job.series, 'worker');
 
   useEffect(() => {
     if ((!editable && currentFeedback.length === 0) || !volumeLoaders) return;

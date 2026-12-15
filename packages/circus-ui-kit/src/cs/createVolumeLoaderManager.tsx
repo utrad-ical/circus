@@ -20,7 +20,7 @@ export interface VolumeLoaderManager {
   /**
    * Gets acquired loader
    */
-  getVolumeLoader: (id: string) => rs.RsProgressiveVolumeLoader;
+  getVolumeLoader: (id: string) => rs.DicomVolumeLoader;
 
   /**
    * Decreases internal reference counter and disposes after cacheTime [ms] if no longer necessary.
@@ -70,7 +70,7 @@ export const createVolumeLoaderManager = ({
     )
       throw new Error('Invalid partial volume descriptor');
 
-    // A loader can only stream to one owner (DB worker or local CAD display).
+    // A streaming loader cannot also supply a local volume to a custom display.
     const id = storage + ':' + serializeUtilizeOptions(options);
 
     if (!loaders.has(id)) {

@@ -34,12 +34,7 @@ const volumeLoader = new rs.RsProgressiveVolumeLoader({
   rsHttpClient,
   transferConnectionFactory: rs.createTransferConnectionFactory(wsClient)
 });
-const imageSource = new config.sourceClass({
-  volumeLoader,
-  rsHttpClient,
-  seriesUid: config.seriesUid,
-  partialVolumeDescriptor: partialVolumeDescriptor
-});
+const imageSource = new config.sourceClass({ volumeLoader });
 
 // Prepare composition.
 const comp = new rs.Composition(imageSource);

@@ -25,7 +25,7 @@ export const useVolumeLoaders = (
 
   const [acquired, setAcquired] = useState<{
     key: string;
-    loaders: rs.RsProgressiveVolumeLoader[];
+    loaders: rs.DicomVolumeLoader[];
   } | null>(null);
 
   useEffect(() => {

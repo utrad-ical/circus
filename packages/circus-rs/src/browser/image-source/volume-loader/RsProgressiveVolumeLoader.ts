@@ -187,8 +187,9 @@ export default class RsProgressiveVolumeLoader implements DicomVolumeLoader {
   /** Stream directly to an external owner instead of allocating a DicomVolume. */
   public loadSlices(
     insert: (index: number, buffer: ArrayBuffer) => Promise<void>
-  ): Promise<void> {
-    if (!this.meta || this.volume || this.streaming)
+  ): Promise<void> | undefined {
+    if (this.volume) return undefined;
+    if (!this.meta || this.streaming)
       throw new Error('Volume loader unavailable.');
     this.streaming = true;
     return this._doSequentialLoading(this.meta, insert);

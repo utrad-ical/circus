@@ -1,4 +1,4 @@
-import WasmMprImageSource from '../../image-source/WasmMprImageSource.ts';
+import RawVolumeMprImageSource from '../../image-source/RawVolumeMprImageSource.ts';
 import MprImageSource from '../../image-source/MprImageSource.ts';
 import { isMprImageSourceWithDicomVolume } from '../../image-source/MprImageSourceWithDicomVolume.ts';
 import { detectOrthogonalSection } from '../../section-util.ts';
@@ -62,7 +62,7 @@ export default class WandTool extends VoxelCloudToolBase<WandToolOptions> {
     }
 
     const cloud = this.activeCloud;
-    if (src instanceof WasmMprImageSource) {
+    if (src instanceof RawVolumeMprImageSource) {
       // Commit the returned selection as one undoable change, even if the
       // pointer was released before the result arrived.
       const { x, y, z } = startPoint;
@@ -120,7 +120,9 @@ export default class WandTool extends VoxelCloudToolBase<WandToolOptions> {
   }
 
   public override dragEndHandler(ev: ViewerEvent) {
-    if (ev.viewer.getComposition()?.imageSource instanceof WasmMprImageSource) {
+    if (
+      ev.viewer.getComposition()?.imageSource instanceof RawVolumeMprImageSource
+    ) {
       ev.stopPropagation();
       return;
     }

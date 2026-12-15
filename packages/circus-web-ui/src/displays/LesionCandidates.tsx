@@ -286,7 +286,7 @@ export const LesionCandidates: Display<
     [allCandidates, sortOrder, sortKey, maxCandidates]
   );
 
-  const volumeLoaders = useVolumeLoaders(job.series);
+  const volumeLoaders = useVolumeLoaders(job.series, 'worker');
 
   useEffect(() => {
     if (!volumeLoaders) return;

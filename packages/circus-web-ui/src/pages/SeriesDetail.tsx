@@ -64,7 +64,7 @@ const SeriesDetail: React.FC<{}> = props => {
               volumeLoader,
               maxCacheSize: 10
             })
-          : new rs.WasmMprImageSource({
+          : new rs.WebGlRawVolumeMprImageSource({
               volumeLoader,
               onRenderError: err => setVolumeError(err.message)
             });
@@ -76,7 +76,7 @@ const SeriesDetail: React.FC<{}> = props => {
       }
       composition = new rs.Composition(src);
       setComposition(composition);
-      await (src instanceof rs.WasmMprImageSource
+      await (src instanceof rs.WebGlRawVolumeMprImageSource
         ? src.loaded()
         : volumeLoader.loadVolume());
     })().catch(err => {

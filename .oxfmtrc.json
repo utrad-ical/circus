@@ -5,6 +5,7 @@
   "arrowParens": "avoid",
   "printWidth": 80,
   "ignorePatterns": [
+    "packages/circus-rs/assembly/mpr.ts",
     "package.json",
     "package-lock.json",
     "*glyphs.less",

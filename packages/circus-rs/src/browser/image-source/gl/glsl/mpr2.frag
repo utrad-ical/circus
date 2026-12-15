@@ -2,7 +2,8 @@
 precision highp float;
 precision highp int;
 
-uniform highp isampler3D volume;
+uniform highp isampler3D volumes[TEXTURE_COUNT];
+uniform ivec3 volumeSize;
 uniform vec3 origin;
 uniform vec3 columnStep;
 uniform vec3 rowStep;
@@ -11,7 +12,9 @@ uniform vec2 windowWidthLevel;
 out vec4 color;
 
 float voxel(ivec3 p) {
-  return float(texelFetch(volume, p, 0).r);
+  int depth = textureSize(volumes[0], 0).z;
+  // FETCH_PRECEDING_TEXTURES
+  return float(texelFetch(volumes[TEXTURE_COUNT - 1], p, 0).r);
 }
 
 float interpolate(vec3 p, ivec3 size) {
@@ -36,7 +39,7 @@ float interpolate(vec3 p, ivec3 size) {
 void main() {
   // readPixels returns the bottom row first. It corresponds to image row zero.
   vec3 p = origin + gl_FragCoord.y * rowStep + gl_FragCoord.x * columnStep;
-  ivec3 size = textureSize(volume, 0);
+  ivec3 size = volumeSize;
   if (any(lessThan(p, vec3(0.0))) ||
       (linear ? any(greaterThan(p, vec3(size))) : any(greaterThanEqual(p, vec3(size))))) {
     color = vec4(0.0, 0.0, 0.0, 1.0);

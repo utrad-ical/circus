@@ -15,20 +15,38 @@ function check(gl: WebGL2RenderingContext) {
     );
 }
 
-function makeProgram(gl: WebGL2RenderingContext, unsigned: boolean) {
+// GLSL ES requires constant sampler indices. Specialize the lookup so a
+// volume fitting in one texture still needs just one unconditional fetch.
+function makeProgram(
+  gl: WebGL2RenderingContext,
+  unsigned: boolean,
+  count: number
+) {
+  const branches = Array.from(
+    { length: count - 1 },
+    (_, i) =>
+      `if (p.z < depth) return float(texelFetch(volumes[${i}], p, 0).r);
+     p.z -= depth;`
+  );
+  const source = fragmentSource
+    .replace('isampler3D', unsigned ? 'usampler3D' : 'isampler3D')
+    .replaceAll('TEXTURE_COUNT', String(count))
+    .replace('// FETCH_PRECEDING_TEXTURES', branches.join('\n'));
+
   const vertex = compileShader(gl, 'vertex', vertexSource);
   let fragment: WebGLShader | null = null;
   try {
-    fragment = compileShader(
-      gl,
-      'fragment',
-      unsigned
-        ? fragmentSource.replace('isampler3D', 'usampler3D')
-        : fragmentSource
-    );
+    fragment = compileShader(gl, 'fragment', source);
     const program = createProgram(gl, vertex, fragment);
+    gl.useProgram(program);
+    gl.uniform1iv(
+      gl.getUniformLocation(program, 'volumes[0]'),
+      Int32Array.from({ length: count }, (_, i) => i)
+    );
+    check(gl);
     return {
       program,
+      volumeSize: gl.getUniformLocation(program, 'volumeSize'),
       origin: gl.getUniformLocation(program, 'origin'),
       columnStep: gl.getUniformLocation(program, 'columnStep'),
       rowStep: gl.getUniformLocation(program, 'rowStep'),
@@ -51,8 +69,8 @@ function pixelFormat(gl: WebGL2RenderingContext, pixels: Volume['pixels']) {
   return { format: gl.R8UI, type: gl.UNSIGNED_BYTE, unsigned: true };
 }
 
-// The MPR worker executes one request at a time. Only the volume texture
-// is private to a series; all views share the same context and programs.
+// The MPR worker executes one request at a time. Only volume textures
+// are private to a series; all views share the same context and programs.
 function createDevice() {
   const canvas = new OffscreenCanvas(1, 1);
   const gl = canvas.getContext('webgl2', {
@@ -68,7 +86,8 @@ function createDevice() {
     canvas,
     gl,
     limit: gl.getParameter(gl.MAX_3D_TEXTURE_SIZE) as number,
-    programs: new Map<boolean, ReturnType<typeof makeProgram>>()
+    units: gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS) as number,
+    programs: new Map<string, ReturnType<typeof makeProgram>>()
   };
 }
 
@@ -77,51 +96,62 @@ let device: ReturnType<typeof createDevice> | undefined;
 export default class WebGl2Mpr {
   private readonly device = (device ??= createDevice());
   private readonly shader: ReturnType<typeof makeProgram>;
-  private readonly texture: WebGLTexture;
+  private readonly textures: WebGLTexture[] = [];
+  private readonly size: [number, number, number];
 
   constructor(volume: Volume) {
-    const { gl, limit, programs } = this.device;
+    const { gl, limit, units, programs } = this.device;
     check(gl);
-    const [w, h, d] = volume.getDimension();
-    if (Math.max(w, h, d) > limit)
-      throw new Error('Volume exceeds MAX_3D_TEXTURE_SIZE (' + limit + ').');
-
+    this.size = volume.getDimension();
+    const [w, h, d] = this.size;
+    if (Math.max(w, h) > limit)
+      throw new Error('Slice exceeds MAX_3D_TEXTURE_SIZE (' + limit + ').');
+    // Chromium/SwiftShader can lose the context allocating a single 1 GiB
+    // texture. Keep each allocation below that and split as evenly as possible.
     const pixels = volume.pixels;
-    const { format, type, unsigned } = pixelFormat(gl, pixels);
-    this.shader = programs.get(unsigned) ?? makeProgram(gl, unsigned);
-    programs.set(unsigned, this.shader);
+    const sliceBytes = w * h * pixels.BYTES_PER_ELEMENT;
+    const maxDepth = Math.min(limit, Math.floor((1024 ** 3 - 1) / sliceBytes));
+    const count = Math.ceil(d / maxDepth);
+    if (count > units)
+      throw new Error('Volume requires more than ' + units + ' texture units.');
 
-    const texture = gl.createTexture();
-    if (!texture) throw new Error('Could not create MPR texture.');
-    this.texture = texture;
+    const slabDepth = Math.ceil(d / count);
+    const { format, type, unsigned } = pixelFormat(gl, pixels);
+    const key = (unsigned ? 'unsigned:' : 'signed:') + count;
+    this.shader = programs.get(key) ?? makeProgram(gl, unsigned, count);
+    programs.set(key, this.shader);
+
+    // Upload directly from Wasm memory in bounded batches.
+    const batch = Math.max(1, Math.floor((16 * 1024 * 1024) / sliceBytes));
     try {
-      gl.bindTexture(gl.TEXTURE_3D, texture);
-      gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-      gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-      gl.texStorage3D(gl.TEXTURE_3D, 1, format, w, h, d);
-      check(gl);
-      // Upload directly from Wasm memory in bounded batches.
-      const batch = Math.max(
-        1,
-        Math.floor((16 * 1024 * 1024) / (w * h * pixels.BYTES_PER_ELEMENT))
-      );
-      for (let z = 0; z < d; z += batch) {
-        const end = Math.min(z + batch, d);
-        gl.texSubImage3D(
-          gl.TEXTURE_3D,
-          0,
-          0,
-          0,
-          z,
-          w,
-          h,
-          end - z,
-          gl.RED_INTEGER,
-          type,
-          pixels.subarray(z * w * h, end * w * h)
-        );
+      for (let start = 0; start < d; start += slabDepth) {
+        const texture = gl.createTexture();
+        if (!texture) throw new Error('Could not create MPR texture.');
+        this.textures.push(texture);
+        const depth = Math.min(slabDepth, d - start);
+        gl.bindTexture(gl.TEXTURE_3D, texture);
+        gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texStorage3D(gl.TEXTURE_3D, 1, format, w, h, depth);
+        check(gl);
+        for (let z = 0; z < depth; z += batch) {
+          const end = Math.min(z + batch, depth);
+          gl.texSubImage3D(
+            gl.TEXTURE_3D,
+            0,
+            0,
+            0,
+            z,
+            w,
+            h,
+            end - z,
+            gl.RED_INTEGER,
+            type,
+            pixels.subarray((start + z) * w * h, (start + end) * w * h)
+          );
+        }
+        check(gl);
       }
-      check(gl);
     } catch (error) {
       this.dispose();
       throw error;
@@ -129,7 +159,7 @@ export default class WebGl2Mpr {
   }
 
   dispose() {
-    this.device.gl.deleteTexture(this.texture);
+    for (const texture of this.textures) this.device.gl.deleteTexture(texture);
   }
 
   render({ section, resolution, window, linear }: RenderOptions) {
@@ -137,13 +167,19 @@ export default class WebGl2Mpr {
     const [width, height] = resolution;
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
-    if (gl.drawingBufferWidth !== width || gl.drawingBufferHeight !== height)
+    if (gl.drawingBufferWidth !== width || gl.drawingBufferHeight !== height) {
+      check(gl);
       throw new Error('WebGL 2 drawing buffer unavailable.');
+    }
     const { origin, xAxis, yAxis } = section;
     const shader = this.shader;
     gl.viewport(0, 0, width, height);
     gl.useProgram(shader.program);
-    gl.bindTexture(gl.TEXTURE_3D, this.texture);
+    for (let i = 0; i < this.textures.length; i++) {
+      gl.activeTexture(gl.TEXTURE0 + i);
+      gl.bindTexture(gl.TEXTURE_3D, this.textures[i]);
+    }
+    gl.uniform3iv(shader.volumeSize, this.size);
     gl.uniform3fv(shader.origin, origin);
     gl.uniform3fv(
       shader.columnStep,

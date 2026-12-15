@@ -167,7 +167,7 @@ export default class WasmMprImageSource extends MprImageSource {
   }
 }
 
-/** Use a single 3D texture once loading completes, retaining Wasm for fallback and Wand. */
+/** Use 3D textures once loading completes, retaining Wasm for fallback and Wand. */
 export class WebGl2MprImageSource extends WasmMprImageSource {
   protected override readonly preferWebGl2 = true;
 

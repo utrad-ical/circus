@@ -89,7 +89,9 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
 
   private disposed = false;
 
-  private isObservingDivSize: boolean = false;
+  private readonly resizeObserver: ResizeObserver;
+  // Keep the displayed frame intact until its replacement is ready.
+  private pendingResolution?: [number, number];
 
   /**
    * Change state when viewer size is changed. This function is provided by ImageSource.
@@ -102,11 +104,8 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
   }
 
   public resizeCanvas(): void {
-    const canvas = this.canvas;
-    const div = this.rootDiv;
-    if (!canvas) throw new Error('Image viewer is not initialized');
-    canvas.width = div.offsetWidth;
-    canvas.height = div.offsetHeight;
+    const { offsetWidth: width, offsetHeight: height } = this.rootDiv;
+    if (width && height) this.setResolution(width, height);
   }
 
   constructor(div: HTMLDivElement) {
@@ -125,7 +124,7 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
     this.canvas = canvas;
     this.rootDiv = div;
     div.appendChild(canvas);
-    this.resizeCanvas();
+    this.setResolution(div.offsetWidth, div.offsetHeight);
 
     this.boundEventHandler = this.canvasEventHandler.bind(this);
     canvas.addEventListener('touchstart', this.boundEventHandler);
@@ -141,45 +140,32 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
 
     this.loadingIndicator = defaultLoadingIndicator;
 
-    this.activateResizeObserver();
-  }
-
-  /**
-   * Begin observation of wrapper element size.
-   */
-  private activateResizeObserver(): void {
-    const div = this.rootDiv;
-    let prevWidth = div.offsetWidth;
-    let prevHeight = div.offsetHeight;
-    const onNextFrame = () => {
-      if (this.isObservingDivSize === false) return;
-      if (prevWidth !== div.offsetWidth || prevHeight !== div.offsetHeight) {
-        this.handleResize();
-        prevWidth = div.offsetWidth;
-        prevHeight = div.offsetHeight;
-      }
-      window.requestAnimationFrame(onNextFrame);
-    };
-
-    this.isObservingDivSize = true;
-    window.requestAnimationFrame(onNextFrame);
-  }
-
-  private stopResizeObserver(): void {
-    this.isObservingDivSize = false;
+    // Ignore the initial notification if the caller set a custom resolution.
+    let width = canvas.width;
+    let height = canvas.height;
+    this.resizeObserver = new ResizeObserver(() => {
+      if (width === div.offsetWidth && height === div.offsetHeight) return;
+      width = div.offsetWidth;
+      height = div.offsetHeight;
+      this.handleResize();
+    });
+    this.resizeObserver.observe(div, { box: 'border-box' });
   }
 
   public getViewport(): [number, number] {
     return [this.canvas.clientWidth, this.canvas.clientHeight];
   }
 
+  /** Target resolution for the latest view, including an in-flight resize. */
   public getResolution(): [number, number] {
+    if (this.pendingResolution) return [...this.pendingResolution];
     return [this.canvas.width, this.canvas.height];
   }
 
   public setResolution(width: number, height: number): void {
-    this.canvas.width = width;
-    this.canvas.height = height;
+    this.pendingResolution = undefined;
+    if (this.canvas.width !== width) this.canvas.width = width;
+    if (this.canvas.height !== height) this.canvas.height = height;
   }
 
   private canvasEventHandler(originalEvent: MouseEvent | TouchEvent): void {
@@ -268,7 +254,7 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
    */
   public renderAnnotations(): void {
     const comp = this.composition;
-    if (!comp) return;
+    if (!comp || this.pendingResolution) return;
 
     const image = this.cachedSourceImage;
     if (image) this.renderImageDataToCanvas(image);
@@ -340,18 +326,30 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
     }
     if (!this.imageReady) waiter = this.composition.imageSource.ready();
     const current = this.currentRender;
-    if (current) waiter = waiter.then(() => current);
+    // A failed draw must not reject the next queued request as well.
+    if (current) waiter = waiter.then(() => current.catch(() => {}));
     const src = this.composition!.imageSource;
 
-    const p: Promise<boolean> = waiter.then(() => {
+    const p: Promise<boolean> = waiter.then(async () => {
       const viewState = this.requestingViewState || this.viewState;
       if (!viewState) return false;
+      const [width, height] = this.getResolution();
 
       const handleImageDraw = (
         drawnState: ViewState,
         drawResult: DrawResult
       ) => {
         if (this.currentRender !== p) return true; // happens on subsequent results
+
+        if (this.pendingResolution) {
+          const [w, h] = this.pendingResolution;
+          if (width !== w || height !== h) {
+            // A newer resize is queued. Never paint an obsolete frame.
+            this.currentRender = null;
+            return false;
+          }
+          this.setResolution(width, height);
+        }
 
         const prevState = this.viewState;
         if (prevState !== drawnState) {
@@ -401,9 +399,21 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
       }
       this.currentRender = p;
       this.nextRender = null;
-      return src
-        .draw(this, viewState, this.abortController.signal)
-        .then(drawResult => handleImageDraw(viewState, drawResult));
+      let result: DrawResult;
+      try {
+        result = await src.draw(this, viewState, this.abortController.signal);
+      } catch (error) {
+        if (this.currentRender === p) {
+          this.currentRender = null;
+          // Restore interaction with the visible frame unless a replacement is queued.
+          if (this.pendingResolution && this.viewState && !this.nextRender) {
+            this.pendingResolution = undefined;
+            this.requestingViewState = undefined;
+          }
+        }
+        throw error;
+      }
+      return handleImageDraw(viewState, result);
     });
     // Remember this render() call as the most recent one,
     // possibly overwriting and expiring the previous nextRender
@@ -462,6 +472,7 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
     if (!this.composition) return;
     // An outstanding worker reply must never paint over another series.
     this.currentRender = null;
+    if (this.pendingResolution) this.setResolution(...this.pendingResolution);
     this.abortController.abort();
     this.voxelLayers = undefined;
     this.cachedSourceImage = undefined;
@@ -496,7 +507,20 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
     this.composition.registerViewer(this);
     this.imageReady = false;
 
-    // Loading indicator
+    if (this.canvas.width && this.canvas.height)
+      this.startLoadingIndicator(composition);
+
+    // Wait for image source to be ready
+    composition.imageSource.ready().then(() => {
+      if (this.composition !== composition) return; // ignore stale source
+      this.imageReady = true;
+      this.initializeView();
+    });
+    this.composition.addEventListener('viewerChange', this.boundRender);
+    this.emit('compositionChange', composition);
+  }
+
+  private startLoadingIndicator(composition: Composition): void {
     const drawLoadingIndicator = (time: number) => {
       if (this.viewState || this.disposed || this.composition !== composition)
         return;
@@ -505,18 +529,21 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
       requestAnimationFrame(drawLoadingIndicator);
     };
     requestAnimationFrame(drawLoadingIndicator);
+  }
 
-    // Wait for image source to be ready
-    composition.imageSource.ready().then(() => {
-      if (this.composition !== composition) return; // ignore stale source
-      this.imageReady = true;
-      this.setState(composition.imageSource.initialState(this));
-      this.viewStateResizeTransformer =
-        composition.imageSource.getResizeTransformer();
-      this.emit('imageReady');
-    });
-    this.composition.addEventListener('viewerChange', this.boundRender);
-    this.emit('compositionChange', composition);
+  private initializeView(): void {
+    // A viewer mounted in a hidden container cannot fit its initial section yet.
+    if (
+      !this.composition ||
+      !this.imageReady ||
+      !this.canvas.width ||
+      !this.canvas.height
+    )
+      return;
+    const { imageSource } = this.composition;
+    this.viewStateResizeTransformer = imageSource.getResizeTransformer();
+    this.setState(imageSource.initialState(this));
+    this.emit('imageReady');
   }
 
   public clearComposition(): void {
@@ -546,17 +573,25 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
   }
 
   public handleResize(): void {
-    const transformer = this.viewStateResizeTransformer;
+    const { offsetWidth: width, offsetHeight: height } = this.rootDiv;
+    if (!width || !height) return;
+    const before = this.getResolution();
+    if (width === before[0] && height === before[1]) return;
+
     // Start from the latest request, which may be ahead of the rendered state
     const prevState = this.getLatestState();
-    if (transformer && !!prevState) {
-      const div = this.rootDiv;
-      const beforeSize = this.getResolution();
-      const afterSize: [number, number] = [div.offsetWidth, div.offsetHeight];
-      const viewState = transformer(prevState, beforeSize, afterSize);
-      this.setState(viewState);
+    if (!prevState || !this.viewStateResizeTransformer) {
+      this.setResolution(width, height);
+      if (this.composition && (!before[0] || !before[1]))
+        this.startLoadingIndicator(this.composition);
+      this.initializeView();
+      return;
     }
-    this.resizeCanvas();
+    const after: [number, number] = [width, height];
+    const nextState = this.viewStateResizeTransformer(prevState, before, after);
+    this.pendingResolution = after;
+    if (nextState === prevState) void this.render();
+    else this.setState(nextState);
   }
 
   /**
@@ -566,7 +601,7 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
     this.cancelNextRender();
     this.detachCurrentComposition();
     this.abortController.abort();
-    this.stopResizeObserver();
+    this.resizeObserver.disconnect();
     this.disposed = true;
   }
 

@@ -1,4 +1,4 @@
-import type { Vector3D, Section } from '@utrad-ical/circus-rs';
+import type { Vector3D, Viewer } from '@utrad-ical/circus-rs';
 import { getSectionFromPoints } from '@utrad-ical/circus-rs';
 import type { LayoutInfo } from '#components/gridLayout.ts';
 import { layoutReducer } from '#components/gridLayout.ts';
@@ -11,7 +11,7 @@ import type { Processor } from './processor-types.ts';
 const createSectionFromPoints = (
   points: InternalLabelOf<'point'>[],
   activePointName: string,
-  targetSection: Section,
+  sourceViewer: Viewer,
   layout: LayoutInfo,
   layoutItems: ViewerDef[],
   activeSeriesIndex: number
@@ -45,16 +45,12 @@ const createSectionFromPoints = (
     );
   }
 
-  const [col, row] = [layout.columns, layout.rows];
-  const headerHeight = 28;
+  const state = sourceViewer.getState();
+  if (state?.type !== 'mpr') throw new Error('Select an MPR view first.');
   const section = getSectionFromPoints(
     targetPoints,
-    targetSection.xAxis,
-    layoutItems.length === col * row
-      ? targetSection.yAxis.map(n => {
-          return (n * col - headerHeight) / (col + 1);
-        })
-      : targetSection.yAxis
+    state.section.xAxis,
+    state.section.yAxis
   );
 
   let newLayout = layout;
@@ -67,6 +63,7 @@ const createSectionFromPoints = (
     false,
     section
   );
+  item.initialResolution = sourceViewer.getResolution();
   newLayoutItems.push(item);
   newLayout = layoutReducer(newLayout, {
     type: 'insertItemToEmptyCell',
@@ -112,12 +109,14 @@ const addNewSctionFromPoints: Processor<{}> = (options, input) => {
     const targetLayoutKey = useActiveLayoutKey
       ? editingData.activeLayoutKey
       : spareKey;
+    if (!targetLayoutKey || !viewers[targetLayoutKey])
+      throw new Error('Select an MPR view first.');
     const [newLayoutItems, newLayout, key] = createSectionFromPoints(
       editingData.revision.series[activeSeriesIndex].labels.filter(label => {
         return label.type === 'point' && !(activeSeriesMetadata?.mode !== '3d');
       }) as InternalLabelOf<'point'>[],
       activeLabel!.name!,
-      (viewers[targetLayoutKey!].getState() as any).section,
+      viewers[targetLayoutKey],
       editingData.layout,
       editingData.layoutItems,
       activeSeriesIndex

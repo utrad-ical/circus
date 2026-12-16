@@ -550,16 +550,20 @@ export const getSectionFromPoints = (
   }
   average.divideScalar(points.length);
 
-  const n = new Vector3()
-    .fromArray(points[0])
-    .sub(new Vector3().fromArray(points[1]))
-    .cross(
-      new Vector3().fromArray(points[2]).sub(new Vector3().fromArray(points[1]))
-    )
-    .normalize();
-  if (n.lengthSq() < threshold0) {
+  const middle = new Vector3().fromArray(points[1]);
+  const a = new Vector3().fromArray(points[0]).sub(middle);
+  const b = new Vector3().fromArray(points[2]).sub(middle);
+  const n = new Vector3().crossVectors(a, b);
+  // Compare triangle height to its longest side before normalizing away roundoff.
+  const longestSq = Math.max(
+    a.lengthSq(),
+    b.lengthSq(),
+    a.distanceToSquared(b)
+  );
+  if (n.length() <= 1e-12 * longestSq) {
     throw new Error('The three points are on the same line.');
   }
+  n.normalize();
 
   const leg = (point: number[]) => {
     const scale =

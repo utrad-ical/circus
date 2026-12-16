@@ -269,3 +269,38 @@ test('sectionCenter', () => {
   const center = sect.sectionCenter(section);
   assert.deepEqual(center, new Vector3(3, 6, 14));
 });
+
+describe('getSectionFromPoints', () => {
+  const x = [200, 0, 0];
+  const y = [0, 200, 0];
+
+  test('rejects collinear points even when subtraction leaves roundoff', () => {
+    assert.throws(
+      () =>
+        su.getSectionFromPoints(
+          [
+            [10.1, 10, 30],
+            [20.1, 20, 60],
+            [30.1, 30, 90]
+          ],
+          x,
+          y
+        ),
+      /same line/
+    );
+  });
+
+  test('a small triangle still defines a plane', () => {
+    const section = su.getSectionFromPoints(
+      [
+        [0, 0, 1],
+        [0.001, 0, 1],
+        [0, 0.001, 1]
+      ],
+      x,
+      y
+    );
+    assert.equal(section.origin[2], 1);
+    assert.equal(Math.abs(sect.normalVector(section).z), 1);
+  });
+});

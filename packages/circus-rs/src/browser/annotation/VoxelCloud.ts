@@ -233,6 +233,7 @@ export function drawVoxelCloud(
    * STEP 3. Create the image data
    */
   const { x: width, y: height } = outRectSize;
+  if (!mask.mayIntersect(indexCloudSection, width, height)) return;
   const count = width * height;
   if (pixels.length < count) pixels = new Uint32Array(count);
   const color = packColor(cloud.color, cloud.alpha);

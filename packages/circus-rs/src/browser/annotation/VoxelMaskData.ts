@@ -1,4 +1,9 @@
-import type { Box, Section, Vector3D } from '../../common/geometry/index.ts';
+import {
+  normalVector,
+  type Box,
+  type Section,
+  type Vector3D
+} from '../../common/geometry/index.ts';
 import RawData from '../../common/RawData.ts';
 
 // One 32-bit word per X row, most significant bit first, as in binary RawData.
@@ -256,6 +261,54 @@ export default class VoxelMaskData {
       z1 = Math.max(z1, block.z + side);
     }
     return { origin: [x0, y0, z0], size: [x1 - x0, y1 - y0, z1 - z0] };
+  }
+
+  // A zoomed view can lie entirely in a hole in the mask's overall bounds.
+  mayIntersect(section: Section, width: number, height: number): boolean {
+    const { origin, xAxis, yAxis } = section;
+    const lo = [],
+      hi = [];
+    const normal = normalVector(section).toArray();
+    let tolerance = 0;
+    for (let d = 0; d < 3; d++) {
+      const o = origin[d],
+        u = xAxis[d],
+        v = yAxis[d];
+      // Allow for accumulated rounding in the scan's repeated additions.
+      const margin =
+        (Math.abs(o) + Math.abs(u) + Math.abs(v)) *
+        (width + height + 16) *
+        Number.EPSILON;
+      tolerance += margin;
+      lo.push(o + Math.min(0, u) + Math.min(0, v) - margin);
+      hi.push(o + Math.max(0, u) + Math.max(0, v) + margin);
+    }
+    for (const [z, layer] of this.layers) {
+      if (z > hi[2] || z + side <= lo[2]) continue;
+      for (const [y, blocks] of layer) {
+        if (y > hi[1] || y + side <= lo[1]) continue;
+        candidates: for (const [x, block] of blocks) {
+          if (x > hi[0] || x + side <= lo[0]) continue;
+          if (!block.box || this.dirty.has(block)) return true;
+          const { origin: p, size } = block.box;
+          // Project the overlap onto the plane normal. Reject only if
+          // the entire interval is on one side of the slice.
+          let near = 0,
+            far = 0;
+          for (let d = 0; d < 3; d++) {
+            const low = Math.max(p[d], lo[d]);
+            const high = Math.min(p[d] + size[d], hi[d]);
+            if (low > high) continue candidates;
+            const a = (low - origin[d]) * normal[d];
+            const b = (high - origin[d]) * normal[d];
+            near += Math.min(a, b);
+            far += Math.max(a, b);
+          }
+          if (near <= tolerance && far >= -tolerance) return true;
+        }
+      }
+    }
+    return false;
   }
 
   // Keep the nearest-neighbor sampling convention of RawData.scanObliqueSection.

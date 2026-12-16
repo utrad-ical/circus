@@ -100,6 +100,22 @@ test('one small label crossing all three block boundaries packs as one volume', 
   assert.equal(snapshot.getPixelAt(32, 32, 32), 1);
 });
 
+test('a zoomed section skips holes but includes unsummarized brush edits', () => {
+  const mask = new VoxelMaskData();
+  mask.writePixelAt(1, -10, -10, -10);
+  mask.writePixelAt(1, 80, 80, 80);
+  mask.finish();
+  const view = { origin: [32, 32, 32], xAxis: [20, 0, 10], yAxis: [0, 20, 10] };
+  assert.equal(mask.mayIntersect(view, 512, 512), false);
+  mask.writePixelAt(1, 33, 33, 50);
+  mask.finish();
+  assert.equal(mask.mayIntersect(view, 512, 512), false);
+  mask.writePixelAt(1, 32, 32, 32);
+  assert.equal(mask.mayIntersect(view, 512, 512), true);
+  mask.finish();
+  assert.equal(mask.mayIntersect(view, 512, 512), true);
+});
+
 test('orthogonal and oblique mask sections match packed nearest-neighbor samples', () => {
   const volume = new RawData([97, 71, 68], 'binary');
   volume.fillAll((x, y, z) =>
@@ -117,6 +133,7 @@ test('orthogonal and oblique mask sections match packed nearest-neighbor samples
   for (const section of sections) {
     const expected = new Uint8Array(132 * 89);
     volume.scanObliqueSection(section, [132, 89], expected);
+    assert.ok(mask.mayIntersect(section, 132, 89) || !expected.includes(1));
     mask.scanSection(section, 132, 89, actual, color);
     assert.deepEqual(
       actual,

@@ -10,21 +10,6 @@
   gap: 12px;
   border-bottom: 1px solid var(--border);
   padding: 9px 14px;
-  > button {
-    margin-left: auto;
-  }
-}
-.live {
-  color: var(--success);
-}
-.live::before {
-  content: '';
-  display: inline-block;
-  margin-right: 6px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
 }
 .output {
   min-height: 130px;

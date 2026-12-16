@@ -1,6 +1,7 @@
 import type { ProgressLogLine } from '@utrad-ical/circus-api-schema';
 import classnames from 'classnames';
-import React, { useLayoutEffect, useRef, type FC } from 'react';
+import React, { type FC } from 'react';
+import useLogScroll from '#utils/useLogScroll.ts';
 import styles from './LogPane.module.css';
 
 /**
@@ -9,22 +10,11 @@ import styles from './LogPane.module.css';
  */
 const LogPane: FC<{ lines: ProgressLogLine[] }> = props => {
   const { lines } = props;
-  const ref = useRef<HTMLDivElement>(null);
-  const stick = useRef(true);
-
-  useLayoutEffect(() => {
-    const div = ref.current;
-    if (div && stick.current) div.scrollTop = div.scrollHeight;
-  }, [lines]);
-
-  const handleScroll = () => {
-    const div = ref.current!;
-    stick.current = div.scrollTop + div.clientHeight >= div.scrollHeight - 2;
-  };
+  const scroll = useLogScroll<HTMLDivElement>(lines);
 
   if (!lines.length) return null;
   return (
-    <div ref={ref} className={styles.logPane} onScroll={handleScroll}>
+    <div className={styles.logPane} {...scroll}>
       {lines.map((line, i) => (
         <div key={i} className={classnames(styles.line, styles[line.level])}>
           {line.message}

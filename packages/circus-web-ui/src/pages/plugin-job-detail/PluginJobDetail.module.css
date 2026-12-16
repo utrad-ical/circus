@@ -34,29 +34,26 @@
   }
 }
 
-.progress {
-  margin: 12px auto;
-  max-width: 1180px;
-}
-.stage {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-block: 12px;
-  font-size: 115%;
-  border-bottom: 1px solid var(--border);
-}
-.facts {
+header.stage {
   display: flex;
   flex-wrap: wrap;
-  gap: 15px 36px;
-  dt {
-    color: var(--muted);
-    font-size: 90%;
+  align-items: center;
+  gap: 12px;
+  margin: 15px 0;
+  h1 {
+    margin: 0;
+    overflow-wrap: anywhere;
   }
-  dd {
-    margin: 3px 0 0;
+  strong {
+    margin-right: auto;
+  }
+}
+.facts {
+  th {
+    width: 8em;
+    white-space: nowrap;
+  }
+  td {
     overflow-wrap: anywhere;
   }
 }

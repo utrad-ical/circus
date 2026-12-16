@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import RawData from '../../common/RawData.ts';
 import type { Section, Vector3D } from '../../common/geometry/index.ts';
 import { scanBoundingBox } from '../volume-util.ts';
-import VoxelMaskData from './VoxelMaskData.ts';
+import VoxelMaskData, { ObliqueScan } from './VoxelMaskData.ts';
 
 test('raw mask round trips across byte, row, and block boundaries', () => {
   for (let width = 1; width <= 70; width++) {
@@ -174,6 +174,44 @@ test('reversed and magnified scans overwrite holes, full blocks and live edits',
     }
     mask.scanSection(section, width, height, pixels, 1);
     assert.deepEqual(pixels, expected);
+  }
+});
+
+test('shared oblique lookups match independently cropped masks and boundary rows', () => {
+  const mask = new VoxelMaskData();
+  for (let z = -32; z < 32; z++)
+    for (let y = 0; y < 32; y++) {
+      mask.writeSpan(1, -32, 0, y, z);
+      mask.writePixelAt(1, 32 + ((z + y) & 31), y, z);
+    }
+  mask.finish();
+  const screen = {
+    origin: [-40.25, 0.31, -32],
+    xAxis: [112, 3, 0],
+    yAxis: [1, 29, 65]
+  };
+  const plan = new ObliqueScan(screen, 200, 130);
+  const skip = plan.prepare();
+  assert.ok(skip.includes(0) && skip.includes(1));
+  const color = 0xf829ae31;
+  for (const [left, top, width, height] of [
+    [0, 0, 200, 130],
+    [11, 7, 170, 110],
+    [110, 41, 56, 37]
+  ]) {
+    const crop = {
+      origin: screen.origin.map(
+        (v, d) =>
+          v + (screen.xAxis[d] * left) / 200 + (screen.yAxis[d] * top) / 130
+      ),
+      xAxis: screen.xAxis.map(v => (v * width) / 200),
+      yAxis: screen.yAxis.map(v => (v * height) / 130)
+    };
+    const expected = new Uint32Array(width * height);
+    const actual = new Uint32Array(width * height).fill(1);
+    mask.scanSection(crop, width, height, expected, color);
+    mask.scanSection(crop, width, height, actual, color, plan, left, top);
+    assert.deepEqual(actual, expected);
   }
 });
 

@@ -53,6 +53,142 @@ function stepsInside(p: number, key: number, step: number) {
   return distance / limit;
 }
 
+// Scratch for one synchronous layer draw. Each entry addresses a bit in a 32³ block.
+let offsets = new Uint16Array(0);
+let spans = new Int32Array(0);
+let currentScan: ObliqueScan | undefined;
+
+// Cropping changes where floating point additions start. Flag rows with
+// samples close enough to an integer that cropping could change Math.floor.
+function boundaryRows(
+  section: Section,
+  width: number,
+  height: number,
+  margin: number
+) {
+  const skip = new Uint8Array(height);
+  const fractions = new Float64Array(width);
+  for (let d = 0; d < 3; d++) {
+    const u = section.xAxis[d] / width,
+      v = section.yAxis[d] / height;
+    for (let i = 0; i < width; i++) fractions[i] = i * u - Math.floor(i * u);
+    // A column fraction plus a row fraction can wrap to the next voxel.
+    // Search the sorted column fractions once per row, not per pixel.
+    fractions.sort();
+    for (let j = 0; j < height; j++) {
+      const start = section.origin[d] + j * v;
+      const t = Math.ceil(start) - start;
+      let lo = 0,
+        hi = width;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (fractions[mid] < t - margin) lo = mid + 1;
+        else hi = mid;
+      }
+      if (
+        t + margin >= 1 ||
+        (lo < width && fractions[lo] <= t + margin) ||
+        fractions[width - 1] - 1 >= t - margin
+      )
+        skip[j] = 1;
+    }
+  }
+  return skip;
+}
+
+export class ObliqueScan {
+  private section: Section;
+  readonly width: number;
+  readonly groups = new Map<
+    number,
+    { bx: number; by: number; bz: number; last: number }
+  >();
+  private height: number;
+  private skip?: Uint8Array;
+
+  constructor(section: Section, width: number, height: number) {
+    this.section = section;
+    this.width = width;
+    this.height = height;
+  }
+
+  prepare() {
+    if (this.skip && currentScan === this) return this.skip;
+    currentScan = this;
+    this.groups.clear();
+    const { width, height, section } = this;
+    const size = width * height;
+
+    const [ux, uy, uz] = section.xAxis.map(n => n / width);
+    const [vx, vy, vz] = section.yAxis.map(n => n / height);
+    let [ox, oy, oz] = section.origin;
+    const scale = Math.max(
+      1,
+      ...[...section.origin, ...section.xAxis, ...section.yAxis].map(Math.abs)
+    );
+    const margin = scale * (width + height + 32) * Number.EPSILON * 8;
+    // Pack three block indices into 51 bits. Fall back for extreme coordinates.
+    const stride = 2 ** 17;
+    if (
+      3 * scale >= (side * stride) / 2 ||
+      Math.abs(ux) + Math.abs(uy) + Math.abs(uz) > side / 8
+    ) {
+      this.skip = new Uint8Array(height).fill(1);
+      return this.skip;
+    }
+    if (offsets.length < size) offsets = new Uint16Array(size);
+    const capacity = 4 * height * (Math.ceil(width / 8) + 1);
+    if (spans.length < capacity) spans = new Int32Array(capacity);
+    const skip = boundaryRows(section, width, height, margin);
+    this.skip = skip;
+    let next = 0;
+    for (let j = 0; j < height; j++, ox += vx, oy += vy, oz += vz) {
+      // Bound scratch memory to about four bytes per screen pixel.
+      // Reserve enough space for a worst-case row before linking its runs.
+      if (next + 4 * width > capacity) skip[j] = 1;
+      if (skip[j]) continue;
+      let x = ox,
+        y = oy,
+        z = oz;
+
+      for (let i = 0; i < width;) {
+        const bx = base(x),
+          by = base(y),
+          bz = base(z);
+        const length = Math.min(
+          stepsInside(x, bx, ux),
+          stepsInside(y, by, uy),
+          stepsInside(z, bz, uz)
+        );
+        const end = Math.min(width, i + Math.max(1, Math.ceil(length)));
+        const key = ((bz / side) * stride + by / side) * stride + bx / side;
+        let group = this.groups.get(key);
+        if (!group) {
+          group = { bx, by, bz, last: -1 };
+          this.groups.set(key, group);
+        }
+        // Link all screen runs in one block, in reverse scanline order.
+        spans[next] = j;
+        spans[next + 1] = i;
+        spans[next + 2] = end;
+        spans[next + 3] = group.last;
+        group.last = next;
+        next += 4;
+        for (; i < end; i++) {
+          const ix = Math.floor(x),
+            iy = Math.floor(y),
+            iz = Math.floor(z);
+          offsets[j * width + i] = (row(iy, iz) << 5) | (ix & 31);
+          x += ux;
+          y += uy;
+          z += uz;
+        }
+      }
+    }
+    return skip;
+  }
+}
+
 function summarize(block: Block) {
   const { x, y, z, words } = block;
   let count = 0;
@@ -393,13 +529,50 @@ export default class VoxelMaskData {
     }
   }
 
+  private scanBlocks(
+    shared: ObliqueScan,
+    left: number,
+    top: number,
+    width: number,
+    height: number,
+    out: Uint32Array,
+    color: number
+  ) {
+    const table = offsets,
+      runs = spans;
+    for (const { bx, by, bz, last } of shared.groups.values()) {
+      const words = this.blockAt(bx, by, bz)?.words;
+      if (!words) continue;
+      for (let k = last; k >= 0; k = runs[k + 3]) {
+        const y = runs[k];
+        if (y < top) break;
+        if (y >= top + height) continue;
+        const from = Math.max(left, runs[k + 1]),
+          end = Math.min(left + width, runs[k + 2]);
+        if (from >= end) continue;
+        const start = (y - top) * width - left;
+        const src = y * shared.width;
+        if (words === full) out.fill(color, start + from, start + end);
+        else
+          for (let i = from; i < end; i++) {
+            const bit = table[src + i];
+            // Bits are MSB first. Extend the selected bit to a color mask.
+            out[start + i] = ((words[bit >>> 5] << (bit & 31)) >> 31) & color;
+          }
+      }
+    }
+  }
+
   // Keep the nearest-neighbor sampling convention of RawData.scanObliqueSection.
   scanSection(
     section: Section,
     width: number,
     height: number,
     out: Uint32Array,
-    color: number
+    color: number,
+    shared?: ObliqueScan,
+    left = 0,
+    top = 0
   ) {
     // Even a tiny tilt can move a sample across a voxel boundary.
     const { xAxis: u, yAxis: v } = section;
@@ -419,8 +592,11 @@ export default class VoxelMaskData {
     const [ux, uy, uz] = section.xAxis.map(n => n / width);
     const [vx, vy, vz] = section.yAxis.map(n => n / height);
     let [ox, oy, oz] = section.origin;
+    const skip = shared?.prepare();
     out.fill(0, 0, width * height);
-    for (let j = 0; j < height; j++) {
+    if (shared) this.scanBlocks(shared, left, top, width, height, out, color);
+    for (let j = 0; j < height; j++, ox += vx, oy += vy, oz += vz) {
+      if (skip && !skip[top + j]) continue;
       let x = ox,
         y = oy,
         z = oz;
@@ -458,9 +634,6 @@ export default class VoxelMaskData {
           }
         }
       }
-      ox += vx;
-      oy += vy;
-      oz += vz;
     }
   }
 

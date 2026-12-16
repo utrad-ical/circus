@@ -12,9 +12,9 @@ import {
   convertVolumeCoordinateToScreenCoordinate
 } from '../section-util.ts';
 import type Viewer from '../viewer/Viewer.ts';
-import type ViewState from '../ViewState.ts';
+import type { default as ViewState, MprViewState } from '../ViewState.ts';
 import getShadowCanvas from './helper/getShadowCanvas.ts';
-import VoxelMaskData from './VoxelMaskData.ts';
+import VoxelMaskData, { ObliqueScan } from './VoxelMaskData.ts';
 import type { DrawHints } from './Annotation.ts';
 import type Annotation from './Annotation.ts';
 
@@ -116,7 +116,12 @@ export default class VoxelCloud implements Annotation {
     if (!composition) return;
     const source = composition.imageSource as MprImageSource;
     if (!source.metadata) return;
-    drawVoxelCloud(this, viewer.canvas, viewState, source.metadata.voxelSize);
+    prepareCloud(
+      this,
+      viewer.canvas,
+      viewState,
+      source.metadata.voxelSize
+    )?.draw();
   }
 }
 
@@ -134,12 +139,42 @@ function packColor(color: string, alpha: number) {
   return packed[0];
 }
 
-export function drawVoxelCloud(
+export function drawVoxelClouds(
+  clouds: VoxelCloud[],
+  canvas: HTMLCanvasElement,
+  state: MprViewState,
+  spacing: Vector3D
+) {
+  const { width, height } = canvas;
+  const visible = [];
+  let area = 0;
+  for (const cloud of clouds) {
+    const prepared = prepareCloud(cloud, canvas, state, spacing);
+    if (!prepared) continue;
+    visible.push(prepared);
+    area += prepared.count;
+  }
+  // Building a full-screen lookup only pays for itself with substantial overlap.
+  const shared =
+    area >= 5 * width * height
+      ? new ObliqueScan(
+          convertSectionToIndex(
+            state.section,
+            new Vector3().fromArray(spacing)
+          ),
+          width,
+          height
+        )
+      : undefined;
+  for (const prepared of visible) prepared.draw(shared);
+}
+
+function prepareCloud(
   cloud: VoxelCloud,
   canvas: HTMLCanvasElement,
   viewState: ViewState,
   spacing: Vector3D
-): void {
+) {
   if (!viewState || !cloud.color || !cloud.alpha) return;
   const mask = maskFor(cloud);
   const bounds = mask.drawingBounds();
@@ -235,30 +270,44 @@ export function drawVoxelCloud(
   const { x: width, y: height } = outRectSize;
   if (!mask.mayIntersect(indexCloudSection, width, height)) return;
   const count = width * height;
-  if (pixels.length < count) pixels = new Uint32Array(count);
   const color = packColor(cloud.color, cloud.alpha);
-  mask.scanSection(indexCloudSection, width, height, pixels, color);
+  return {
+    count,
+    draw(shared?: ObliqueScan) {
+      if (pixels.length < count) pixels = new Uint32Array(count);
+      mask.scanSection(
+        indexCloudSection,
+        width,
+        height,
+        pixels,
+        color,
+        shared,
+        outRect.min.x,
+        outRect.min.y
+      );
 
-  // putImageData overwrites every pixel in the rectangle, including transparent ones.
-  const bytes = new Uint8ClampedArray(pixels.buffer, 0, count * 4);
-  const imageData = new ImageData(bytes, width, height);
-  const shadow = getShadowCanvas(outRectSize);
-  const shadowContext = shadow.getContext('2d');
-  if (!shadowContext) throw new Error('Failed to get canvas context');
-  shadowContext.putImageData(imageData, 0, 0);
+      // putImageData overwrites every pixel in the rectangle, including transparent ones.
+      const bytes = new Uint8ClampedArray(pixels.buffer, 0, count * 4);
+      const imageData = new ImageData(bytes, width, height);
+      const shadow = getShadowCanvas(outRectSize);
+      const shadowContext = shadow.getContext('2d');
+      if (!shadowContext) throw new Error('Failed to get canvas context');
+      shadowContext.putImageData(imageData, 0, 0);
 
-  // Transfers the image from the shadow canvas to the actual canvas
-  context.drawImage(
-    shadow,
-    0,
-    0,
-    width,
-    height, // src
-    outRect.min.x,
-    outRect.min.y,
-    width,
-    height // dest
-  );
+      // Transfers the image from the shadow canvas to the actual canvas
+      context.drawImage(
+        shadow,
+        0,
+        0,
+        width,
+        height, // src
+        outRect.min.x,
+        outRect.min.y,
+        width,
+        height // dest
+      );
+    }
+  };
 }
 /**
  * For debugging

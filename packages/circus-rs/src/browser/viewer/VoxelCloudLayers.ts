@@ -1,7 +1,7 @@
 import type { Vector3D } from '../../common/geometry/index.ts';
 import type { MprViewState } from '../ViewState.ts';
 import VoxelCloud, {
-  drawVoxelCloud,
+  drawVoxelClouds,
   maskFor
 } from '../annotation/VoxelCloud.ts';
 
@@ -45,7 +45,7 @@ class Layer {
         canvas.width = width;
         canvas.height = height;
       } else canvas.getContext('2d')!.clearRect(0, 0, width, height);
-      for (const cloud of clouds) drawVoxelCloud(cloud, canvas, state, spacing);
+      drawVoxelClouds(clouds, canvas, state, spacing);
       this.key = key;
     }
     target.drawImage(canvas, 0, 0);

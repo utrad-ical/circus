@@ -77,7 +77,7 @@ export const rangeHasPartialVolume = (
   if (mr.has(range, [[Math.min(start, end), Math.max(start, end)]]))
     return true;
   if (delta !== 1 && delta !== -1) {
-    for (let i = start; i !== end; i += delta)
+    for (let i = start; delta > 0 ? i <= end : i >= end; i += delta)
       if (!mr.has(range, [[i, i]])) return false;
     return true;
   }

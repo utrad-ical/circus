@@ -246,8 +246,8 @@ export default class TwoDimensionalImageSource extends ImageSource {
     const { origin, xAxis, yLength } = viewState;
     if (xAxis[1] !== 0) throw new Error('Rotation is not supported yet.');
 
-    const sx = origin[0];
-    const sy = origin[1];
+    const sx = origin[0] / pixelSpacing[0];
+    const sy = origin[1] / pixelSpacing[1];
     const sw = xAxis[0] / pixelSpacing[0];
     const sh = yLength / pixelSpacing[1];
     const dx = 0;

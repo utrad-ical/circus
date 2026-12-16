@@ -32,6 +32,8 @@ const SaveModal: React.FC<{
       !event.nativeEvent.isComposing &&
       event.keyCode !== 229
     ) {
+      // Closing the dialog restores focus to Save before Enter activates it.
+      event.preventDefault();
       onOkClick(value);
     }
   };

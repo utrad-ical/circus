@@ -187,9 +187,9 @@ export function intersectionOfTwoSections(
 ): Line3 | null {
   const plane1 = sectionToPlane(section1);
   const plane2 = sectionToPlane(section2);
-  // Coincident planes have no unique intersection line.
-  if (new Vector3().crossVectors(plane1.normal, plane2.normal).lengthSq() === 0)
-    return null;
+  // In-plane rotation can introduce roundoff in otherwise parallel unit normals.
+  const direction = new Vector3().crossVectors(plane1.normal, plane2.normal);
+  if (direction.lengthSq() < 1e-12 ** 2) return null;
 
   // [vertices]
   // 0--1

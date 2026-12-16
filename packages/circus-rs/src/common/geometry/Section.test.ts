@@ -107,6 +107,20 @@ describe('intersectionOfTwoSections', () => {
     assert.equal(sect.intersectionOfTwoSections(axial, touching), null);
     assert.equal(sect.intersectionOfTwoSections(axial, axial), null);
   });
+
+  test('rotating and scaling an oblique section in its own plane produces no line', () => {
+    const section = {
+      origin: [0, 0, 0],
+      xAxis: [30, 40, 0],
+      yAxis: [-32, 24, 30]
+    };
+    const rotated = {
+      origin: section.origin,
+      xAxis: section.xAxis.map((x, i) => (x + section.yAxis[i]) / 10),
+      yAxis: section.yAxis.map((y, i) => (y - section.xAxis[i]) / 10)
+    };
+    assert.equal(sect.intersectionOfTwoSections(section, rotated), null);
+  });
 });
 
 describe('adjustOnResized', () => {

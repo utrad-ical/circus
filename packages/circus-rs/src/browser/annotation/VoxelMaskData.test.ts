@@ -153,7 +153,9 @@ test('reversed and magnified scans overwrite holes, full blocks and live edits',
     { origin: [96, 32, 31], xAxis: [-160, 0, 0], yAxis: [0, -34, 0] },
     { origin: [-1, 32, 32], xAxis: [0, -34, 0], yAxis: [0, 0, -34] },
     { origin: [-34, 31, 32], xAxis: [132, 0, 0], yAxis: [0, 0, -34] },
-    { origin: [0, 31, 32], xAxis: [66, 0, -1e-9], yAxis: [0, 1, 0] }
+    { origin: [0, 31, 32], xAxis: [66, 0, -1e-9], yAxis: [0, 1, 0] },
+    { origin: [96, 32, -1], xAxis: [-160, -16, 32], yAxis: [17, -34, 68] },
+    { origin: [-1, 0, -1], xAxis: [0, 64, 64], yAxis: [0, 34, -34] }
   ];
   const width = 256,
     height = 68;

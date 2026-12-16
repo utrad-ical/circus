@@ -43,6 +43,16 @@ function axisSpans(origin: number, step: number, length: number, bits = false) {
   return { spans, offsets };
 }
 
+// Underestimate the distance to the next block boundary. The extra
+// allowance bounds rounding in each repeated addition, even at high zoom.
+function stepsInside(p: number, key: number, step: number) {
+  if (!step) return Infinity;
+  const distance = step > 0 ? key + side - p : p - key;
+  const limit =
+    Math.abs(step) + (Math.abs(key) + side + Math.abs(step)) * Number.EPSILON;
+  return distance / limit;
+}
+
 function summarize(block: Block) {
   const { x, y, z, words } = block;
   let count = 0;
@@ -409,37 +419,44 @@ export default class VoxelMaskData {
     const [ux, uy, uz] = section.xAxis.map(n => n / width);
     const [vx, vy, vz] = section.yAxis.map(n => n / height);
     let [ox, oy, oz] = section.origin;
-    let pos = 0;
+    out.fill(0, 0, width * height);
     for (let j = 0; j < height; j++) {
       let x = ox,
         y = oy,
         z = oz;
-      for (let i = 0; i < width;) {
+      const stop = (j + 1) * width;
+      for (let pos = j * width; pos < stop;) {
         const bx = base(x),
           by = base(y),
           bz = base(z);
         const words = this.blockAt(bx, by, bz)?.words;
-        do {
-          // Overwrite the entire reused buffer, including unallocated blocks.
-          out[pos++] =
-            words &&
-            words[row(Math.floor(y), Math.floor(z))] &
-              (0x80000000 >>> (Math.floor(x) & 31))
-              ? color
-              : 0;
-          i++;
-          x += ux;
-          y += uy;
-          z += uz;
-        } while (
-          i < width &&
-          x >= bx &&
-          x < bx + side &&
-          y >= by &&
-          y < by + side &&
-          z >= bz &&
-          z < bz + side
+        const length = Math.min(
+          stepsInside(x, bx, ux),
+          stepsInside(y, by, uy),
+          stepsInside(z, bz, uz)
         );
+        const end = Math.min(stop, pos + Math.max(1, Math.ceil(length)));
+        if (!words || words === full) {
+          if (words) out.fill(color, pos, end);
+          if (end === stop) break;
+          // Jumping by n * step would change later samples at voxel boundaries.
+          for (; pos < end; pos++) {
+            x += ux;
+            y += uy;
+            z += uz;
+          }
+        } else {
+          for (; pos < end; pos++) {
+            out[pos] =
+              words[row(Math.floor(y), Math.floor(z))] &
+              (0x80000000 >>> (Math.floor(x) & 31))
+                ? color
+                : 0;
+            x += ux;
+            y += uy;
+            z += uz;
+          }
+        }
       }
       ox += vx;
       oy += vy;

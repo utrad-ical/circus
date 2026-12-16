@@ -107,14 +107,12 @@ export default class ReferenceLine implements Annotation, ViewerEventTarget {
   public draw(viewer: Viewer, viewState: ViewState, hints: DrawHints): void {
     if (viewer === this.targetViewer) return;
 
-    const requestingViewState = hints.requestingViewState ?? viewState;
-    const line = this.getReferenceLineOnScreen(viewer, requestingViewState);
+    // Project the target's latest position onto the image currently on screen.
+    const line = this.getReferenceLineOnScreen(viewer, viewState);
     if (!line) return;
 
-    if (line) {
-      const settings = { color: this.color, hover: hints.hover };
-      drawReferenceLine(viewer, settings, line);
-    }
+    const settings = { color: this.color, hover: hints.hover };
+    drawReferenceLine(viewer, settings, line);
   }
 
   /**

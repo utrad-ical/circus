@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import RawData from '../../common/RawData.ts';
 import type { Section, Vector3D } from '../../common/geometry/index.ts';
 import { scanBoundingBox } from '../volume-util.ts';
-import VoxelMaskData from './VoxelMaskData.ts';
+import VoxelMaskData, { ObliqueScan } from './VoxelMaskData.ts';
 
 test('raw mask round trips across byte, row, and block boundaries', () => {
   for (let width = 1; width <= 70; width++) {
@@ -100,6 +100,22 @@ test('one small label crossing all three block boundaries packs as one volume', 
   assert.equal(snapshot.getPixelAt(32, 32, 32), 1);
 });
 
+test('a zoomed section skips holes but includes unsummarized brush edits', () => {
+  const mask = new VoxelMaskData();
+  mask.writePixelAt(1, -10, -10, -10);
+  mask.writePixelAt(1, 80, 80, 80);
+  mask.finish();
+  const view = { origin: [32, 32, 32], xAxis: [20, 0, 10], yAxis: [0, 20, 10] };
+  assert.equal(mask.mayIntersect(view, 512, 512), false);
+  mask.writePixelAt(1, 33, 33, 50);
+  mask.finish();
+  assert.equal(mask.mayIntersect(view, 512, 512), false);
+  mask.writePixelAt(1, 32, 32, 32);
+  assert.equal(mask.mayIntersect(view, 512, 512), true);
+  mask.finish();
+  assert.equal(mask.mayIntersect(view, 512, 512), true);
+});
+
 test('orthogonal and oblique mask sections match packed nearest-neighbor samples', () => {
   const volume = new RawData([97, 71, 68], 'binary');
   volume.fillAll((x, y, z) =>
@@ -112,11 +128,112 @@ test('orthogonal and oblique mask sections match packed nearest-neighbor samples
     { origin: [100, 32, 0], xAxis: [-104, 0, 0], yAxis: [0, 0, 68] },
     { origin: [-1, 35, -3], xAxis: [101, -34, 17], yAxis: [-5, 44, 65] }
   ];
+  const color = 0xc8ab39e4;
+  const actual = new Uint32Array(132 * 89).fill(0xffffffff);
   for (const section of sections) {
     const expected = new Uint8Array(132 * 89);
-    const actual = new Uint8Array(expected.length);
     volume.scanObliqueSection(section, [132, 89], expected);
-    mask.scanSection(section, 132, 89, actual);
+    assert.ok(mask.mayIntersect(section, 132, 89) || !expected.includes(1));
+    mask.scanSection(section, 132, 89, actual, color);
+    assert.deepEqual(
+      actual,
+      Uint32Array.from(expected, bit => (bit ? color : 0))
+    );
+  }
+});
+
+test('reversed and magnified scans overwrite holes, full blocks and live edits', () => {
+  const mask = new VoxelMaskData();
+  for (let z = 0; z < 32; z++)
+    for (let y = 0; y < 32; y++) mask.writeSpan(1, -32, 31, y, z);
+  mask.finish();
+  mask.writePixelAt(0, 0, 31, 31);
+  mask.writeSpan(1, 64, 95, 31, 31);
+  const sections: Section[] = [
+    { origin: [96, 32, 31], xAxis: [-160, 0, 0], yAxis: [0, -34, 0] },
+    { origin: [-1, 32, 32], xAxis: [0, -34, 0], yAxis: [0, 0, -34] },
+    { origin: [-34, 31, 32], xAxis: [132, 0, 0], yAxis: [0, 0, -34] },
+    { origin: [0, 31, 32], xAxis: [66, 0, -1e-9], yAxis: [0, 1, 0] },
+    { origin: [96, 32, -1], xAxis: [-160, -16, 32], yAxis: [17, -34, 68] },
+    { origin: [-1, 0, -1], xAxis: [0, 64, 64], yAxis: [0, 34, -34] }
+  ];
+  const width = 256,
+    height = 68;
+  const pixels = new Uint32Array(width * height).fill(17);
+  for (const section of sections) {
+    const expected = new Uint32Array(width * height);
+    for (let j = 0; j < height; j++) {
+      const p = section.origin.map(
+        (v, d) => v + (j * section.yAxis[d]) / height
+      );
+      for (let i = 0; i < width; i++) {
+        const [x, y, z] = p.map(Math.floor);
+        expected[j * width + i] = mask.getPixelAt(x, y, z);
+        for (let d = 0; d < 3; d++) p[d] += section.xAxis[d] / width;
+      }
+    }
+    mask.scanSection(section, width, height, pixels, 1);
+    assert.deepEqual(pixels, expected);
+  }
+});
+
+test('shared oblique lookups match independently cropped masks and boundary rows', () => {
+  const mask = new VoxelMaskData();
+  for (let z = -32; z < 32; z++)
+    for (let y = 0; y < 32; y++) {
+      mask.writeSpan(1, -32, 0, y, z);
+      mask.writePixelAt(1, 32 + ((z + y) & 31), y, z);
+    }
+  mask.finish();
+  const screen = {
+    origin: [-40.25, 0.31, -32],
+    xAxis: [112, 3, 0],
+    yAxis: [1, 29, 65]
+  };
+  const plan = new ObliqueScan(screen, 200, 130);
+  const skip = plan.prepare();
+  assert.ok(skip.includes(0) && skip.includes(1));
+  const color = 0xf829ae31;
+  for (const [left, top, width, height] of [
+    [0, 0, 200, 130],
+    [11, 7, 170, 110],
+    [110, 41, 56, 37]
+  ]) {
+    const crop = {
+      origin: screen.origin.map(
+        (v, d) =>
+          v + (screen.xAxis[d] * left) / 200 + (screen.yAxis[d] * top) / 130
+      ),
+      xAxis: screen.xAxis.map(v => (v * width) / 200),
+      yAxis: screen.yAxis.map(v => (v * height) / 130)
+    };
+    const expected = new Uint32Array(width * height);
+    const actual = new Uint32Array(width * height).fill(1);
+    mask.scanSection(crop, width, height, expected, color);
+    mask.scanSection(crop, width, height, actual, color, plan, left, top);
     assert.deepEqual(actual, expected);
   }
+});
+
+test('render versions track edits independently across snapshots', () => {
+  const mask = new VoxelMaskData();
+  mask.writePixelAt(1, 1, 2, 3);
+  const beforeFinish = mask.version;
+  mask.finish();
+  assert.notEqual(mask.version, beforeFinish);
+  const version = mask.version;
+  const copy = mask.clone();
+  assert.equal(copy.version, version);
+  mask.writePixelAt(1, 1, 2, 3);
+  mask.writePixelAt(0, 40, 2, 3);
+  assert.equal(mask.version, version);
+  mask.writePixelAt(0, 1, 2, 3);
+  assert.notEqual(mask.version, version);
+  assert.equal(copy.version, version);
+  copy.writeSpan(1, 30, 36, 2, 3);
+  const stroke = copy.version;
+  assert.notEqual(stroke, version);
+  assert.notEqual(stroke, mask.version);
+  copy.writeSpan(1, 35, 37, 2, 3);
+  assert.notEqual(copy.version, stroke);
 });

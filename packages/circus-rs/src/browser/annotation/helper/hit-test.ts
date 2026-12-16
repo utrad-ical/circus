@@ -1,4 +1,13 @@
 import { Vector2, Box2 } from 'three';
+import type Viewer from '../../viewer/Viewer.ts';
+import type Annotation from '../Annotation.ts';
+
+export function clearAnnotationHover(viewer: Viewer, annotation: Annotation) {
+  if (viewer.getHoveringAnnotation() !== annotation) return;
+  viewer.setHoveringAnnotation(undefined);
+  viewer.setCursorStyle('');
+  viewer.renderAnnotations();
+}
 
 type LineSegment = { start: Vector2; end: Vector2 };
 export function hitLineSegment(

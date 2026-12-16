@@ -21,7 +21,10 @@ import drawHandleFrame, {
   defaultHandleSize
 } from './helper/drawHandleFrame.ts';
 import type { BoundingRectWithHandleHitType } from './helper/hit-test.ts';
-import { hitBoundingRectWithHandles } from './helper/hit-test.ts';
+import {
+  clearAnnotationHover,
+  hitBoundingRectWithHandles
+} from './helper/hit-test.ts';
 import resize from './helper/resize.ts';
 import type ModifierKeyBehaviors from './ModifierKeyBehaviors.ts';
 
@@ -197,11 +200,15 @@ export default class PlaneFigure
   }
 
   private determineHandleType(
-    viewer: Viewer,
-    point: Vector2
+    ev: ViewerEvent
   ): BoundingRectWithHandleHitType | undefined {
-    if (!this.min || !this.max || this.z === undefined) return;
+    const viewer = ev.viewer;
+    const state = viewer.getState();
+    if (!this.editable || !isValidViewState(state)) return;
+    if (!this.color || !this.min || !this.max || this.z === undefined) return;
+    if (!this.determineDrawingColorFromViewState(state)) return;
 
+    const point = new Vector2(ev.viewerX!, ev.viewerY!);
     const minPoint = convertVolumePointToViewerPoint(
       viewer,
       this.min[0],
@@ -219,43 +226,27 @@ export default class PlaneFigure
   }
 
   public mouseMoveHandler(ev: ViewerEvent): void {
-    if (!this.editable) return;
-
     const viewer = ev.viewer;
-    const viewState = viewer.getState();
-    if (!isValidViewState(viewState)) return;
+    const handleType = this.determineHandleType(ev);
+    if (!handleType) return clearAnnotationHover(viewer, this);
 
-    const point: Vector2 = new Vector2(ev.viewerX!, ev.viewerY!);
-    const handleType = this.determineHandleType(viewer, point);
-    if (handleType) {
-      ev.stopPropagation();
-      this.handleType = handleType;
-      viewer.setCursorStyle(cursorTypes[handleType].cursor);
-      viewer.setHoveringAnnotation(this);
-      viewer.renderAnnotations();
-    } else if (viewer.getHoveringAnnotation() === this) {
-      viewer.setHoveringAnnotation(undefined);
-      viewer.setCursorStyle('');
-      viewer.renderAnnotations();
-    }
+    ev.stopPropagation();
+    viewer.setCursorStyle(cursorTypes[handleType].cursor);
+    viewer.setHoveringAnnotation(this);
+    viewer.renderAnnotations();
   }
 
   public dragStartHandler(ev: ViewerEvent): void {
-    if (!this.editable) return;
-    if (this.z === undefined) return;
-    if (!this.min || !this.max) return;
-
     const viewer = ev.viewer;
     if (viewer.getHoveringAnnotation() !== this) return;
 
-    const viewState = viewer.getState();
-    if (!isValidViewState(viewState)) return;
+    // The section may have changed since the last mouse move.
+    this.handleType = this.determineHandleType(ev);
+    if (!this.handleType || !this.min || !this.max || this.z === undefined) {
+      return clearAnnotationHover(viewer, this);
+    }
 
     ev.stopPropagation();
-
-    const point: Vector2 = new Vector2(ev.viewerX!, ev.viewerY!);
-    const handleType = this.determineHandleType(viewer, point);
-    if (!handleType) return;
 
     const dragStartVolumePoint3 = convertViewerPointToVolumePoint(
       viewer,
@@ -263,7 +254,6 @@ export default class PlaneFigure
       ev.viewerY!
     );
 
-    this.handleType = handleType;
     this.dragInfo = {
       originalBoundingBox3: [
         [this.min[0], this.min[1], this.z],
@@ -320,6 +310,7 @@ export default class PlaneFigure
   }
 
   public dragEndHandler(ev: ViewerEvent): void {
+    if (!this.dragInfo) return;
     if (!this.editable) return;
 
     const viewer = ev.viewer;
@@ -327,6 +318,7 @@ export default class PlaneFigure
 
     ev.stopPropagation();
 
+    this.dragInfo = undefined;
     this.handleType = undefined;
     viewer.setCursorStyle('');
 

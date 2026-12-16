@@ -265,32 +265,28 @@ export default class Ruler implements Annotation, ViewerEventTarget {
       viewerPoint
     );
 
+    // Anchor both ends to the current plane before recording the drag origin.
+    if (this.handleType === 'start-reset' || this.handleType === 'end-reset') {
+      this.section =
+        viewState.type === '2d'
+          ? sectionFrom2dViewState(viewState)
+          : viewState.section;
+      this.start = getOrthogonalProjectedPoint(
+        this.section,
+        new Vector3().fromArray(this.start)
+      ).toArray() as Vector3D;
+      this.end = getOrthogonalProjectedPoint(
+        this.section,
+        new Vector3().fromArray(this.end)
+      ).toArray() as Vector3D;
+    }
+
     this.dragInfo = {
       dragStartPoint3,
       originalStart: this.start,
       originalEnd: this.end,
       labelPositionFromCursor
     };
-
-    if (['start-reset', 'end-reset'].some(t => t === this.handleType)) {
-      const section =
-        viewState.type !== '2d'
-          ? viewState.section
-          : sectionFrom2dViewState(viewState);
-
-      const start = getOrthogonalProjectedPoint(
-        section,
-        new Vector3().fromArray(this.start)
-      ).toArray() as Vector3D;
-
-      const end = getOrthogonalProjectedPoint(
-        section,
-        new Vector3().fromArray(this.end)
-      ).toArray() as Vector3D;
-
-      this.start = start;
-      this.end = end;
-    }
   }
 
   public dragHandler(ev: ViewerEvent): void {

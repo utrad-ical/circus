@@ -7,6 +7,7 @@ import Cuboid from './Cuboid.ts';
 import Ellipsoid from './Ellipsoid.ts';
 import PlaneFigure from './PlaneFigure.ts';
 import Point from './Point.ts';
+import Ruler from './Ruler.ts';
 
 const mpr = (z: number, tilt = 0): ViewState => ({
   type: 'mpr',
@@ -85,6 +86,39 @@ test('points and planar figures are editable on their 2D image and while dimmed 
     checkHit(label, mpr(12), mpr(14));
   }
   checkHit(plane, mpr(10), mpr(10, 1));
+});
+
+test('dragging a dimmed ruler endpoint brings both ends and the saved section to the current plane', () => {
+  const ruler = new Ruler();
+  ruler.section = {
+    origin: [0, 0, 17],
+    xAxis: [100, 0, 0],
+    yAxis: [0, 100, 0]
+  };
+  ruler.start = [20, 20, 17];
+  ruler.end = [30, 20, 17];
+  const event = {
+    viewer: {
+      getState: () => mpr(20),
+      getResolution: () => [100, 100],
+      getHoveringAnnotation: () => ruler,
+      setHoveringAnnotation() {},
+      setCursorStyle() {},
+      renderAnnotations() {},
+      getComposition: () => undefined
+    },
+    viewerX: 20,
+    viewerY: 20,
+    stopPropagation() {}
+  } as unknown as ViewerEvent;
+  ruler.mouseMoveHandler(event);
+  ruler.dragStartHandler(event);
+  event.viewerX = 26;
+  ruler.dragHandler(event);
+  ruler.dragEndHandler(event);
+  assert.deepEqual(ruler.start, [26, 20, 20]);
+  assert.deepEqual(ruler.end, [30, 20, 20]);
+  assert.deepEqual(ruler.section.origin, [0, 0, 20]);
 });
 
 test('solid figure handles require an intersecting, editable section', () => {

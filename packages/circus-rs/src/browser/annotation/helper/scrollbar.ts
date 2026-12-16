@@ -1,19 +1,13 @@
-import { Box2, Box3, Vector2, Vector3 } from 'three';
-import type { Section, Vector2D } from '../../../common/geometry/index.ts';
+import { Box2, Vector2, Vector3 } from 'three';
+import type { Vector2D } from '../../../common/geometry/index.ts';
 import {
   dotFromPointToSection,
   normalVector
 } from '../../../common/geometry/index.ts';
-import type Composition from '../../Composition.ts';
 import type MprImageSource from '../../image-source/MprImageSource.ts';
 import type TwoDimensionalImageSource from '../../image-source/TwoDimensionalImageSource.ts';
-import {
-  convertPointToMm,
-  convertSectionToIndex,
-  detectOrthogonalSection
-} from '../../section-util.ts';
+import { sliceAxis, sliceIndex } from '../../slice-navigation.ts';
 import type Viewer from '../../viewer/Viewer.ts';
-import type { TwoDimensionalViewState } from '../../ViewState.ts';
 import type ViewState from '../../ViewState.ts';
 
 export type Position = 'right' | 'left' | 'top' | 'bottom';
@@ -82,19 +76,17 @@ export const createScrollbar = (
     }
   })();
 
-  const scrollableLength = scrollbarLength - size * 2;
-
-  const steps =
-    viewState.type === '2d'
-      ? calcStepsIn2D(composition, viewState)
-      : calcStepsInSection(composition, viewState.section);
-
-  // Provide out of range above and below the scroll bar.
-  const scrollbarSteps = steps.sumCount + 2;
-  const stateStep = steps.current + 1;
-
-  const thumbLength = Math.max(size, scrollableLength / scrollbarSteps);
-  const thumbScale = (scrollableLength - thumbLength) / (scrollbarSteps - 1);
+  const scrollableLength = Math.max(0, scrollbarLength - size * 2);
+  const { current, max } = scrollRange(
+    composition.imageSource as MprImageSource | TwoDimensionalImageSource,
+    viewState
+  );
+  const scrollbarSteps = max + 1;
+  const thumbLength = Math.min(
+    scrollableLength,
+    Math.max(size, scrollableLength / scrollbarSteps)
+  );
+  const thumbScale = max > 0 ? (scrollableLength - thumbLength) / max : 0;
 
   const scrollbarBase: ScrollbarBase = {
     resolution: [resolution.x, resolution.y],
@@ -106,111 +98,53 @@ export const createScrollbar = (
     thumbScale
   };
 
-  const thumbStep = determineThumbStepFromStep(scrollbarBase, stateStep);
-  const thumbPosition = thumbStep * thumbScale;
+  // The plane can start outside the track after a free rotation. Clamp
+  // the handle, but measure the first drag from the actual plane.
+  const thumbPosition = Math.min(max, Math.max(0, current)) * thumbScale;
 
-  return { ...scrollbarBase, viewState, thumbStep, thumbPosition };
-};
-
-const determineThumbPositionFromPosition = (
-  scrollbarBase: ScrollbarBase,
-  position: number
-): number => {
-  const { scrollableLength, thumbLength } = scrollbarBase;
-  const thumbPosition = Math.min(
-    Math.max(0, position),
-    scrollableLength - thumbLength
-  );
-  return thumbPosition;
+  return { ...scrollbarBase, viewState, thumbStep: current, thumbPosition };
 };
 
 export const determineThumbStepFromPosition = (
   scrollbarBase: ScrollbarBase,
   position: number
 ): number => {
-  const { thumbScale } = scrollbarBase;
-  const thumbPosition = determineThumbPositionFromPosition(
-    scrollbarBase,
-    position
-  );
-  const step = thumbPosition / thumbScale;
-  return determineThumbStepFromStep(scrollbarBase, step);
+  const { thumbScale, scrollbarSteps } = scrollbarBase;
+  if (!thumbScale) return 0;
+  return Math.min(Math.max(0, position / thumbScale), scrollbarSteps - 1);
 };
 
-export const determineThumbStepFromStep = (
-  scrollbarBase: ScrollbarBase,
-  step: number
-): number => {
-  const { scrollbarSteps } = scrollbarBase;
-  const thumbStep = Math.min(Math.max(step, 0), scrollbarSteps - 1);
-  return thumbStep;
-};
+function scrollRange(
+  src: MprImageSource | TwoDimensionalImageSource,
+  state: ViewState
+) {
+  if (!src.metadata) return { current: 0, max: 0 };
+  const { voxelCount, voxelSize } = src.metadata;
+  if (state.type === '2d')
+    return { current: state.imageNumber, max: voxelCount[2] - 1 };
 
-const calcStepsInSection = (
-  composition: Composition,
-  mmSection: Section
-): { sumCount: number; current: number } => {
-  const orientation = detectOrthogonalSection(mmSection);
-
-  const src = composition.imageSource as MprImageSource;
-  if (!src || !src.metadata || !src.metadata.voxelSize)
-    return { current: 0, sumCount: 0 };
-
-  const voxelSize = new Vector3().fromArray(src.metadata!.voxelSize!);
-
-  switch (orientation) {
-    case 'axial':
-    case 'coronal':
-    case 'sagittal': {
-      const voxelCount = src.metadata?.voxelCount!;
-      const indexSection = convertSectionToIndex(mmSection, voxelSize);
-      const i = orientation === 'axial' ? 2 : orientation === 'coronal' ? 1 : 0;
-      const current = indexSection.origin[i];
-      const sumCount = voxelCount[i];
-      const steps = {
-        current,
-        sumCount
-      };
-      return steps;
-    }
-    default: {
-      const voxelCount = new Vector3().fromArray(src.metadata?.voxelCount!);
-      const mmVolumeBox = new Box3(
-        convertPointToMm(new Vector3(0, 0, 0), voxelSize),
-        convertPointToMm(voxelCount, voxelSize)
-      );
-      const nv = normalVector(mmSection).cross(new Vector3());
-      const min = mmVolumeBox.min.clone().add(nv);
-      const max = mmVolumeBox.max.clone().add(nv);
-      const center = mmVolumeBox.getCenter(new Vector3()).add(nv);
-      const delta = dotFromPointToSection(mmSection, center);
-      const sumCount = min.distanceTo(max);
-      const current = sumCount / 2 - delta;
-
-      return {
-        sumCount,
-        current
-      };
-    }
+  const { section } = state;
+  const axis = sliceAxis(section);
+  if (axis !== undefined) {
+    const count = voxelCount[axis];
+    return {
+      current: sliceIndex(section.origin[axis], voxelSize[axis], count),
+      max: count - 1
+    };
   }
-};
 
-const calcStepsIn2D = (
-  composition: Composition,
-  state: TwoDimensionalViewState
-): { sumCount: number; current: number } => {
-  const src = composition.imageSource as TwoDimensionalImageSource;
-  if (!src || !src.metadata || !src.metadata.voxelSize)
-    return { current: 0, sumCount: 0 };
-  const voxelCount = src.metadata.voxelCount!;
-  const current = state.imageNumber;
-  const sumCount = voxelCount[2];
-  const steps = {
-    sumCount,
-    current
-  };
-  return steps;
-};
+  // Project the outermost voxel centers onto the normal. At the exact
+  // corners of the box the plane would only touch the volume.
+  const spacing = new Vector3().fromArray(voxelSize);
+  const size = new Vector3().fromArray(voxelCount).multiply(spacing);
+  const span = size.clone().sub(spacing);
+  const n = normalVector(section);
+  const max =
+    Math.abs(n.x) * span.x + Math.abs(n.y) * span.y + Math.abs(n.z) * span.z;
+  const current =
+    max / 2 - dotFromPointToSection(section, size.multiplyScalar(0.5));
+  return { current, max };
+}
 
 export type HandleType = 'arrowInc' | 'arrowDec' | 'thumbDrag';
 

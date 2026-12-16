@@ -2,6 +2,8 @@ import { Vector2, Vector3 } from 'three';
 import type { Section } from '../../../common/geometry/index.ts';
 import { intersectionOfTwoSections } from '../../../common/geometry/index.ts';
 import { convertVolumeCoordinateToScreenCoordinate } from '../../section-util.ts';
+import type MprImageSource from '../../image-source/MprImageSource.ts';
+import { showSlice, sliceAxis, sliceIndex } from '../../slice-navigation.ts';
 import type Viewer from '../../viewer/Viewer.ts';
 import type { MprViewState } from '../../ViewState.ts';
 export interface Line2 {
@@ -98,6 +100,23 @@ export const handlePageByReferenceLine = (
   baseState: MprViewState
 ): void => {
   const section = baseState.section;
+
+  const axis = sliceAxis(section);
+  if (axis !== undefined) {
+    const src = viewer.getComposition()?.imageSource as
+      | MprImageSource
+      | undefined;
+    const metadata = src?.metadata;
+    if (!metadata) return;
+    const position = section.origin[axis] + moveDistance.getComponent(axis);
+    const index = sliceIndex(
+      position,
+      metadata.voxelSize[axis],
+      metadata.voxelCount[axis]
+    );
+    showSlice(viewer, baseState, metadata, axis, index);
+    return;
+  }
 
   const cross = new Vector3()
     .crossVectors(

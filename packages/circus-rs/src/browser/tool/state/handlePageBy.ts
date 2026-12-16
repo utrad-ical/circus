@@ -5,85 +5,63 @@ import {
   orientationAwareTranslation,
   sectionOverlapsVolume
 } from '../../section-util.ts';
+import {
+  clampIndex,
+  showSlice,
+  sliceAxis,
+  sliceIndex
+} from '../../slice-navigation.ts';
 import type Viewer from '../../viewer/Viewer.ts';
 import type ViewState from '../../ViewState.ts';
 
 export default function handlePageBy(viewer: Viewer, step: number): void {
-  const prevState = viewer.getLatestState();
-  if (!prevState) return;
-
-  const resolution = viewer.getResolution();
-  const comp = viewer.getComposition();
-  if (!comp) throw new Error('Composition not initialized'); // should not happen
-
-  const src = comp.imageSource as any;
-  if (
-    !(src instanceof MprImageSource) &&
-    !(src instanceof TwoDimensionalImageSource)
-  )
-    return;
-
-  switch (prevState.type) {
-    case 'mpr': {
-      const prevSection = prevState.section;
-      const section = orientationAwareTranslation(
-        prevSection,
-        src.metadata!.voxelSize,
-        step
-      );
-
-      // Abort If the section does not overlap the volume.
-      const overlap = sectionOverlapsVolume(
-        section,
-        new Vector2().fromArray(resolution),
-        new Vector3().fromArray(src.metadata!.voxelSize),
-        new Vector3().fromArray(src.metadata!.voxelCount)
-      );
-      if (!overlap) return;
-
-      viewer.setState({ ...prevState, section });
-      return;
-    }
-    case '2d': {
-      step = Math.round(step);
-      if (step === 0) return;
-      const imageNumber = prevState.imageNumber + step;
-
-      // Abort If the section does not overlap the volume.
-      const overlap =
-        0 <= imageNumber && imageNumber < src.metadata!.voxelCount[2];
-      if (!overlap) return;
-
-      viewer.setState({ ...prevState, imageNumber });
-      return;
-    }
-  }
+  const state = viewer.getLatestState();
+  if (state && step !== 0) pageFrom(viewer, state, step);
 }
 
-export function handlePageByScrollbar(
-  viewer: Viewer,
-  step: number,
-  baseState: ViewState
-): void {
-  switch (baseState.type) {
-    case 'mpr': {
-      const composition = viewer.getComposition();
-      if (!composition) return;
-      const src = composition.imageSource as MprImageSource;
-      const section = orientationAwareTranslation(
-        baseState.section,
-        src.metadata!.voxelSize,
-        step
-      );
-      viewer.setState({ ...baseState, section });
-      return;
-    }
-    case '2d': {
-      const imageNumber = Math.round(baseState.imageNumber + step);
-      viewer.setState({ ...baseState, imageNumber });
-      return;
-    }
-    default:
-      return;
+// A thumb drag measures the entire displacement from its starting state.
+export function pageFrom(viewer: Viewer, base: ViewState, step: number): void {
+  const src = viewer.getComposition()?.imageSource;
+  if (
+    !(src instanceof MprImageSource || src instanceof TwoDimensionalImageSource)
+  )
+    return;
+  const metadata = src.metadata;
+  if (!metadata) return;
+  const { voxelCount, voxelSize } = metadata;
+
+  if (base.type === '2d') {
+    const imageNumber = clampIndex(
+      Math.round(base.imageNumber + step),
+      voxelCount[2]
+    );
+    const latest = viewer.getLatestState();
+    if (latest?.type === '2d' && latest.imageNumber === imageNumber) return;
+    viewer.setState({ ...base, imageNumber });
+    return;
   }
+  if (base.type !== 'mpr') return;
+  const axis = sliceAxis(base.section);
+  if (axis !== undefined) {
+    const count = voxelCount[axis];
+    const current = sliceIndex(
+      base.section.origin[axis],
+      voxelSize[axis],
+      count
+    );
+    const index = clampIndex(Math.round(current + step), count);
+    showSlice(viewer, base, metadata, axis, index);
+    return;
+  }
+
+  const section = orientationAwareTranslation(base.section, voxelSize, step);
+  if (
+    sectionOverlapsVolume(
+      section,
+      new Vector2().fromArray(viewer.getResolution()),
+      new Vector3().fromArray(voxelSize),
+      new Vector3().fromArray(voxelCount)
+    )
+  )
+    viewer.setState({ ...base, section });
 }

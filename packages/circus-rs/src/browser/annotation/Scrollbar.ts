@@ -1,6 +1,6 @@
 import { Vector2 } from 'three';
 import type ViewerEventTarget from '../interface/ViewerEventTarget.ts';
-import { handlePageByScrollbar } from '../tool/state/handlePageBy.ts';
+import handlePageBy, { pageFrom } from '../tool/state/handlePageBy.ts';
 import Viewer from '../viewer/Viewer.ts';
 import type ViewerEvent from '../viewer/ViewerEvent.ts';
 import type { MprViewState, TwoDimensionalViewState } from '../ViewState.ts';
@@ -17,7 +17,6 @@ import type {
 import {
   createScrollbar,
   determineThumbStepFromPosition,
-  determineThumbStepFromStep,
   drawScrollbar,
   drawVisibilityThreshold
 } from './helper/scrollbar.ts';
@@ -150,11 +149,6 @@ export default class Scrollbar implements Annotation, ViewerEventTarget {
     };
   }
 
-  private handleAnnotationChange(baseState: ViewState, step: number): void {
-    const viewer = this.targetViewer;
-    handlePageByScrollbar(viewer, step, baseState);
-  }
-
   public draw(viewer: Viewer, viewState: ViewState, hints: DrawHints): void {
     if (viewer !== this.targetViewer) return;
 
@@ -244,16 +238,7 @@ export default class Scrollbar implements Annotation, ViewerEventTarget {
     } else if (['arrowInc', 'arrowDec'].some(t => t === type)) {
       const direction = type === 'arrowDec' ? 1 : -1;
       const parameter = ev.original.ctrlKey ? 5 : 1;
-      const requestingThumbStep = Math.round(
-        determineThumbStepFromStep(
-          this.scrollbar,
-          this.scrollbar.thumbStep + direction * parameter
-        )
-      );
-      this.handleAnnotationChange(
-        this.scrollbar.viewState,
-        requestingThumbStep - this.scrollbar.thumbStep
-      );
+      handlePageBy(viewer, direction * parameter);
     }
   }
 
@@ -270,8 +255,7 @@ export default class Scrollbar implements Annotation, ViewerEventTarget {
     ev.stopPropagation();
 
     if ('thumbDrag' === this.handleType) {
-      const composition = viewer.getComposition();
-      if (!composition) return;
+      if (!this.dragStartScrollbar.thumbScale) return;
 
       const dragDistance = (() => {
         const dragPoint2 = new Vector2(ev.viewerX!, ev.viewerY!);
@@ -288,13 +272,13 @@ export default class Scrollbar implements Annotation, ViewerEventTarget {
 
       const requestingThumbPosition =
         this.dragStartScrollbar.thumbPosition + dragDistance;
-      if (requestingThumbPosition === this.scrollbar.thumbPosition) return;
 
       const requestingThumbStep = determineThumbStepFromPosition(
         this.dragStartScrollbar,
         requestingThumbPosition
       );
-      this.handleAnnotationChange(
+      pageFrom(
+        viewer,
         this.dragStartScrollbar.viewState,
         requestingThumbStep - this.dragStartScrollbar.thumbStep
       );

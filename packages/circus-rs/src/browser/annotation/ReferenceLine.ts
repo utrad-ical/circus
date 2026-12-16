@@ -150,7 +150,7 @@ export default class ReferenceLine implements Annotation, ViewerEventTarget {
     const viewState = viewer.getState();
     if (!isValidViewState(viewState)) return;
 
-    const dragStartTargetState = this.targetViewer.getState();
+    const dragStartTargetState = this.targetViewer.getLatestState();
     if (!isValidViewState(dragStartTargetState)) return;
 
     if (!this.handleType) return;

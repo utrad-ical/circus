@@ -16,7 +16,7 @@ import type ViewState from '../ViewState.ts';
 import type { DrawHints } from './Annotation.ts';
 import type Annotation from './Annotation.ts';
 import { drawPoint } from './helper/drawObject.ts';
-import { hitRectangle } from './helper/hit-test.ts';
+import { clearAnnotationHover, hitRectangle } from './helper/hit-test.ts';
 
 type PointHitType = 'point-move';
 
@@ -126,36 +126,24 @@ export default class Point implements Annotation, ViewerEventTarget {
 
   public mouseMoveHandler(ev: ViewerEvent): void {
     const viewer = ev.viewer;
-    const viewState = viewer.getState();
-    if (!isValidViewState(viewState)) return;
-    if (!this.editable) return;
-    if (!this.location) return;
+    const handleType = this.determineHandleType(ev);
+    if (!handleType) return clearAnnotationHover(viewer, this);
 
-    const point = new Vector2(ev.viewerX!, ev.viewerY!);
-
-    this.handleType = this.determineHandleType(viewer, point);
-    if (this.handleType) {
-      ev.stopPropagation();
-      viewer.setCursorStyle(cursorTypes[this.handleType].cursor);
-      viewer.setHoveringAnnotation(this);
-      viewer.renderAnnotations();
-    } else if (viewer.getHoveringAnnotation() === this) {
-      viewer.setHoveringAnnotation(undefined);
-      viewer.setCursorStyle('');
-      viewer.renderAnnotations();
-    }
+    ev.stopPropagation();
+    viewer.setCursorStyle(cursorTypes[handleType].cursor);
+    viewer.setHoveringAnnotation(this);
+    viewer.renderAnnotations();
   }
 
   public dragStartHandler(ev: ViewerEvent): void {
     const viewer = ev.viewer;
     if (viewer.getHoveringAnnotation() !== this) return;
 
-    const viewState = viewer.getState();
-    if (!isValidViewState(viewState)) return;
-
-    if (!this.editable) return;
-    if (!this.location) return;
-    if (!this.handleType) return;
+    // The section may have changed since the last mouse move.
+    this.handleType = this.determineHandleType(ev);
+    if (!this.handleType || !this.location) {
+      return clearAnnotationHover(viewer, this);
+    }
 
     ev.stopPropagation();
 
@@ -169,12 +157,14 @@ export default class Point implements Annotation, ViewerEventTarget {
     };
   }
 
-  private determineHandleType(
-    viewer: Viewer,
-    point: Vector2
-  ): PointHitType | undefined {
+  private determineHandleType(ev: ViewerEvent): PointHitType | undefined {
+    const viewer = ev.viewer;
+    const state = viewer.getState();
+    if (!this.editable || !isValidViewState(state)) return;
     if (!this.location) return;
+    if (!this.determineDrawingColorFromViewState(state)) return;
 
+    const point = new Vector2(ev.viewerX!, ev.viewerY!);
     const hitPoint = convertVolumePointToViewerPoint(viewer, ...this.location);
     const hitBox = new Box2(
       new Vector2(hitPoint.x - this.radius, hitPoint.y - this.radius),
@@ -222,6 +212,7 @@ export default class Point implements Annotation, ViewerEventTarget {
   }
 
   public dragEndHandler(ev: ViewerEvent): void {
+    if (!this.dragInfo) return;
     const viewer = ev.viewer;
     if (viewer.getHoveringAnnotation() !== this) return;
 

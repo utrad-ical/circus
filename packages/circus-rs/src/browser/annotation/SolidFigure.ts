@@ -5,6 +5,7 @@ import type { OrientationString } from '../section-util.ts';
 import {
   detectOrthogonalSection,
   polygonVerticesOfBoxAndSection,
+  sectionOverlapsBox,
   sectionOverlapsPolygon
 } from '../section-util.ts';
 import {
@@ -23,7 +24,10 @@ import drawHandleFrame, {
   defaultHandleSize
 } from './helper/drawHandleFrame.ts';
 import type { BoundingRectWithHandleHitType } from './helper/hit-test.ts';
-import { hitBoundingRectWithHandles } from './helper/hit-test.ts';
+import {
+  clearAnnotationHover,
+  hitBoundingRectWithHandles
+} from './helper/hit-test.ts';
 import resize from './helper/resize.ts';
 import type ModifierKeyBehaviors from './ModifierKeyBehaviors.ts';
 
@@ -157,6 +161,13 @@ export default abstract class SolidFigure
     this.handleType = undefined;
   }
 
+  private getBoundingBox(): Box3 | undefined {
+    if (!this.min || !this.max) return;
+    return new Box3()
+      .expandByPoint(new Vector3(...this.min))
+      .expandByPoint(new Vector3(...this.max));
+  }
+
   public draw(viewer: Viewer, viewState: ViewState, hints: DrawHints): void {
     try {
       if (!viewer || !isValidViewState(viewState)) return;
@@ -170,12 +181,8 @@ export default abstract class SolidFigure
       const section = viewState.section;
       const resolution = new Vector2().fromArray(viewer.getResolution());
 
-      const min = this.min;
-      const max = this.max;
-      if (!min || !max) return;
-      const boundingBox3 = new Box3()
-        .expandByPoint(new Vector3().fromArray(min))
-        .expandByPoint(new Vector3().fromArray(max));
+      const boundingBox3 = this.getBoundingBox();
+      if (!boundingBox3) return;
 
       const crossSectionalShapeVertices2 = polygonVerticesOfBoxAndSection(
         resolution,
@@ -244,7 +251,7 @@ export default abstract class SolidFigure
       if (
         this.editable &&
         hints.hover &&
-        SolidFigure.editableOrientation.some(o => o === orientation)
+        SolidFigure.editableOrientation.includes(orientation)
       ) {
         const drawStyle = {
           handleSize: 5,
@@ -262,60 +269,52 @@ export default abstract class SolidFigure
 
   public mouseMoveHandler(ev: ViewerEvent): void {
     const viewer = ev.viewer;
-    const viewState = viewer.getState();
-    if (!isValidViewState(viewState)) return;
-    if (!this.editable) return;
+    const handleType = this.determineHandleType(ev);
+    if (!handleType) return clearAnnotationHover(viewer, this);
 
-    const min = this.min;
-    const max = this.max;
-    if (!min || !max) return;
-
-    const point: Vector2 = new Vector2(ev.viewerX!, ev.viewerY!);
-
-    const handleType = this.determineHandleType(viewer, point);
-    if (handleType) {
-      ev.stopPropagation();
-      this.handleType = handleType;
-      viewer.setCursorStyle(cursorTypes[handleType].cursor);
-      viewer.setHoveringAnnotation(this);
-      viewer.renderAnnotations();
-    } else if (viewer.getHoveringAnnotation() === this) {
-      viewer.setHoveringAnnotation(undefined);
-      viewer.setCursorStyle('');
-      viewer.renderAnnotations();
-    }
+    ev.stopPropagation();
+    viewer.setCursorStyle(cursorTypes[handleType].cursor);
+    viewer.setHoveringAnnotation(this);
+    viewer.renderAnnotations();
   }
 
   private determineHandleType(
-    viewer: Viewer,
-    point: Vector2
+    ev: ViewerEvent
   ): BoundingRectWithHandleHitType | undefined {
-    const viewState = viewer.getState();
-    if (!isValidViewState(viewState)) return;
+    const viewer = ev.viewer;
+    const state = viewer.getState();
+    if (!this.editable || !isValidViewState(state)) return;
     if (!this.min || !this.max) return;
+    const orientation = detectOrthogonalSection(state.section);
+    if (!SolidFigure.editableOrientation.includes(orientation)) return;
 
     const minPoint = convertVolumePointToViewerPoint(viewer, ...this.min);
     const maxPoint = convertVolumePointToViewerPoint(viewer, ...this.max);
-    const BoundingBox = new Box2(minPoint, maxPoint);
+    const handle = hitBoundingRectWithHandles(
+      new Vector2(ev.viewerX!, ev.viewerY!),
+      new Box2(minPoint, maxPoint),
+      defaultHandleSize
+    );
+    if (!handle) return;
 
-    return hitBoundingRectWithHandles(point, BoundingBox, defaultHandleSize);
+    // Only compute the section intersection for a potential hit.
+    const box = this.getBoundingBox();
+    const resolution = new Vector2().fromArray(viewer.getResolution());
+    if (box && sectionOverlapsBox(state.section, resolution, box))
+      return handle;
   }
 
   public dragStartHandler(ev: ViewerEvent): void {
     const viewer = ev.viewer;
     if (viewer.getHoveringAnnotation() !== this) return;
 
-    const viewState = viewer.getState();
-    if (!isValidViewState(viewState)) return;
-
-    if (!this.editable) return;
-    if (!this.handleType) return;
+    // The section may have changed since the last mouse move.
+    this.handleType = this.determineHandleType(ev);
+    if (!this.handleType || !this.min || !this.max) {
+      return clearAnnotationHover(viewer, this);
+    }
 
     ev.stopPropagation();
-
-    const min = this.min;
-    const max = this.max;
-    if (!min || !max) return;
 
     const dragStartPoint3 = convertViewerPointToVolumePoint(
       viewer,
@@ -324,7 +323,7 @@ export default abstract class SolidFigure
     );
 
     this.dragInfo = {
-      originalBoundingBox3: [min.concat(), max.concat()],
+      originalBoundingBox3: [this.min.concat(), this.max.concat()],
       dragStartVolumePoint3: dragStartPoint3.toArray()
     };
   }
@@ -373,6 +372,7 @@ export default abstract class SolidFigure
   }
 
   public dragEndHandler(ev: ViewerEvent): void {
+    if (!this.dragInfo) return;
     const viewer = ev.viewer;
     if (viewer.getHoveringAnnotation() !== this) return;
 

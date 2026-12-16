@@ -7,7 +7,6 @@ import {
 import type RawData from '../../common/RawData.ts';
 import type MprImageSource from '../image-source/MprImageSource.ts';
 import {
-  convertScreenCoordinateToVolumeCoordinate,
   convertSectionToIndex,
   convertVolumeCoordinateToScreenCoordinate
 } from '../section-util.ts';
@@ -115,13 +114,17 @@ export default class VoxelCloud implements Annotation {
     const composition = viewer.getComposition();
     if (!composition) return;
     const source = composition.imageSource as MprImageSource;
-    if (!source.metadata) return;
-    prepareCloud(
-      this,
+    if (!source.metadata || !viewState) return;
+    if (viewState.type !== 'mpr') {
+      if (!this.color || !this.alpha || this.isEmpty()) return;
+      throw new Error('Unsupported view state.');
+    }
+    drawVoxelClouds(
+      [this],
       viewer.canvas,
       viewState,
       source.metadata.voxelSize
-    )?.draw();
+    );
   }
 }
 
@@ -146,10 +149,19 @@ export function drawVoxelClouds(
   spacing: Vector3D
 ) {
   const { width, height } = canvas;
+  const voxelSize = new Vector3(...spacing);
+  // Every crop uses the same screen-to-voxel transform as the MPR image.
+  const indexSection = convertSectionToIndex(state.section, voxelSize);
   const visible = [];
   let area = 0;
   for (const cloud of clouds) {
-    const prepared = prepareCloud(cloud, canvas, state, spacing);
+    const prepared = prepareCloud(
+      cloud,
+      canvas,
+      state.section,
+      voxelSize,
+      indexSection
+    );
     if (!prepared) continue;
     visible.push(prepared);
     area += prepared.count;
@@ -157,14 +169,7 @@ export function drawVoxelClouds(
   // Building a full-screen lookup only pays for itself with substantial overlap.
   const shared =
     area >= 5 * width * height
-      ? new ObliqueScan(
-          convertSectionToIndex(
-            state.section,
-            new Vector3().fromArray(spacing)
-          ),
-          width,
-          height
-        )
+      ? new ObliqueScan(indexSection, width, height)
       : undefined;
   for (const prepared of visible) prepared.draw(shared);
 }
@@ -172,22 +177,19 @@ export function drawVoxelClouds(
 function prepareCloud(
   cloud: VoxelCloud,
   canvas: HTMLCanvasElement,
-  viewState: ViewState,
-  spacing: Vector3D
+  section: Section,
+  voxelSize: Vector3,
+  indexSection: Section
 ) {
-  if (!viewState || !cloud.color || !cloud.alpha) return;
+  if (!cloud.color || !cloud.alpha) return;
   const mask = maskFor(cloud);
   const bounds = mask.drawingBounds();
   if (!bounds) return;
-  if (viewState.type !== 'mpr') throw new Error('Unsupported view state.');
-
-  const voxelSize = new Vector3().fromArray(spacing);
 
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Failed to get canvas context');
 
   const resolution = new Vector2(canvas.width, canvas.height);
-  const section = viewState.section;
 
   /*
    * STEP 1. Check if this cloud intersects the current section.
@@ -236,39 +238,11 @@ function prepareCloud(
 
   if (cloud.debugPoint) rectangle(context, outRect);
 
-  // Calculates the sub-section of the current section which
-  // contains the intersection area of this voxel cloud.
-  const boundingOrigin = convertScreenCoordinateToVolumeCoordinate(
-    section,
-    resolution,
-    new Vector2(outRect.min.x, outRect.min.y)
-  );
-  const boundingXAxisEnd = convertScreenCoordinateToVolumeCoordinate(
-    section,
-    resolution,
-    new Vector2(outRect.max.x, outRect.min.y)
-  );
-  const boundingYAxisEnd = convertScreenCoordinateToVolumeCoordinate(
-    section,
-    resolution,
-    new Vector2(outRect.min.x, outRect.max.y)
-  );
-
-  const cloudSection: Section = {
-    origin: boundingOrigin.toArray(),
-    xAxis: boundingXAxisEnd.clone().sub(boundingOrigin).toArray(),
-    yAxis: boundingYAxisEnd.clone().sub(boundingOrigin).toArray()
-  };
-  const indexCloudSection: Section = convertSectionToIndex(
-    cloudSection,
-    voxelSize
-  );
-
   /*
    * STEP 3. Create the image data
    */
   const { x: width, y: height } = outRectSize;
-  if (!mask.mayIntersect(indexCloudSection, width, height)) return;
+  if (!mask.mayIntersect(indexSection, resolution.x, resolution.y)) return;
   const count = width * height;
   const color = packColor(cloud.color, cloud.alpha);
   return {
@@ -276,14 +250,13 @@ function prepareCloud(
     draw(shared?: ObliqueScan) {
       if (pixels.length < count) pixels = new Uint32Array(count);
       mask.scanSection(
-        indexCloudSection,
-        width,
-        height,
+        indexSection,
+        resolution.x,
+        resolution.y,
         pixels,
         color,
         shared,
-        outRect.min.x,
-        outRect.min.y
+        { left: outRect.min.x, top: outRect.min.y, width, height }
       );
 
       // putImageData overwrites every pixel in the rectangle, including transparent ones.

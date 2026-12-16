@@ -116,7 +116,25 @@ test('a zoomed section skips holes but includes unsummarized brush edits', () =>
   assert.equal(mask.mayIntersect(view, 512, 512), true);
 });
 
-test('orthogonal and oblique mask sections match packed nearest-neighbor samples', () => {
+test('panning and downsampling use the same pixel centers as MPR', () => {
+  const mask = new VoxelMaskData();
+  mask.writePixelAt(1, 1, 1, 0);
+  const pixels = new Uint32Array(4);
+  for (const [offset, span] of [
+    [0.75, 2],
+    [0, 4]
+  ]) {
+    const section = {
+      origin: [offset, offset, 0.5],
+      xAxis: [span, 0, 0],
+      yAxis: [0, span, 0]
+    };
+    mask.scanSection(section, 2, 2, pixels, 1);
+    assert.deepEqual([...pixels], [1, 0, 0, 0]);
+  }
+});
+
+test('orthogonal and oblique mask sections sample voxel indices at pixel centers', () => {
   const volume = new RawData([97, 71, 68], 'binary');
   volume.fillAll((x, y, z) =>
     Number((x + 3 * y + 5 * z) % 9 < 3 && (x < 24 || x >= 65))
@@ -132,7 +150,19 @@ test('orthogonal and oblique mask sections match packed nearest-neighbor samples
   const actual = new Uint32Array(132 * 89).fill(0xffffffff);
   for (const section of sections) {
     const expected = new Uint8Array(132 * 89);
-    volume.scanObliqueSection(section, [132, 89], expected);
+    for (let j = 0; j < 89; j++) {
+      for (let i = 0; i < 132; i++) {
+        const [x, y, z] = section.origin.map((v, d) =>
+          Math.floor(
+            v +
+              (j + 0.5) * (section.yAxis[d] / 89) +
+              (i + 0.5) * (section.xAxis[d] / 132)
+          )
+        );
+        if (x >= 0 && x < 97 && y >= 0 && y < 71 && z >= 0 && z < 68)
+          expected[j * 132 + i] = volume.getPixelAt(x, y, z);
+      }
+    }
     assert.ok(mask.mayIntersect(section, 132, 89) || !expected.includes(1));
     mask.scanSection(section, 132, 89, actual, color);
     assert.deepEqual(
@@ -164,7 +194,10 @@ test('reversed and magnified scans overwrite holes, full blocks and live edits',
     const expected = new Uint32Array(width * height);
     for (let j = 0; j < height; j++) {
       const p = section.origin.map(
-        (v, d) => v + (j * section.yAxis[d]) / height
+        (v, d) =>
+          v +
+          ((j + 0.5) * section.yAxis[d]) / height +
+          0.5 * (section.xAxis[d] / width)
       );
       for (let i = 0; i < width; i++) {
         const [x, y, z] = p.map(Math.floor);
@@ -177,7 +210,7 @@ test('reversed and magnified scans overwrite holes, full blocks and live edits',
   }
 });
 
-test('shared oblique lookups match independently cropped masks and boundary rows', () => {
+test('shared and individual scans of a crop match the full oblique image', () => {
   const mask = new VoxelMaskData();
   for (let z = -32; z < 32; z++)
     for (let y = 0; y < 32; y++) {
@@ -191,26 +224,26 @@ test('shared oblique lookups match independently cropped masks and boundary rows
     yAxis: [1, 29, 65]
   };
   const plan = new ObliqueScan(screen, 200, 130);
-  const skip = plan.prepare();
-  assert.ok(skip.includes(0) && skip.includes(1));
   const color = 0xf829ae31;
+  const full = new Uint32Array(200 * 130);
+  mask.scanSection(screen, 200, 130, full, color);
+  assert.ok(plan.prepare().includes(0));
   for (const [left, top, width, height] of [
     [0, 0, 200, 130],
     [11, 7, 170, 110],
     [110, 41, 56, 37]
   ]) {
-    const crop = {
-      origin: screen.origin.map(
-        (v, d) =>
-          v + (screen.xAxis[d] * left) / 200 + (screen.yAxis[d] * top) / 130
-      ),
-      xAxis: screen.xAxis.map(v => (v * width) / 200),
-      yAxis: screen.yAxis.map(v => (v * height) / 130)
-    };
+    const crop = { left, top, width, height };
     const expected = new Uint32Array(width * height);
+    for (let j = 0; j < height; j++) {
+      const pos = (j + top) * 200 + left;
+      expected.set(full.subarray(pos, pos + width), j * width);
+    }
     const actual = new Uint32Array(width * height).fill(1);
-    mask.scanSection(crop, width, height, expected, color);
-    mask.scanSection(crop, width, height, actual, color, plan, left, top);
+    mask.scanSection(screen, 200, 130, actual, color, undefined, crop);
+    assert.deepEqual(actual, expected);
+    actual.fill(1);
+    mask.scanSection(screen, 200, 130, actual, color, plan, crop);
     assert.deepEqual(actual, expected);
   }
 });

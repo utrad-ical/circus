@@ -309,10 +309,7 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
     } else {
       // Preserve the stacking of intervening annotations and custom draw methods.
       this.voxelLayers = undefined;
-      const active = group.filter(a => a instanceof VoxelCloud && a.active);
-      for (const a of group)
-        if (!(a instanceof VoxelCloud && a.active)) draw(a);
-      active.forEach(draw);
+      group.forEach(draw);
     }
     for (let i = last + 1; i < annotations.length; i++) draw(annotations[i]);
   }

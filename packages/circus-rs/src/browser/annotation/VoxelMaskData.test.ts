@@ -112,12 +112,16 @@ test('orthogonal and oblique mask sections match packed nearest-neighbor samples
     { origin: [100, 32, 0], xAxis: [-104, 0, 0], yAxis: [0, 0, 68] },
     { origin: [-1, 35, -3], xAxis: [101, -34, 17], yAxis: [-5, 44, 65] }
   ];
+  const color = 0xc8ab39e4;
+  const actual = new Uint32Array(132 * 89).fill(0xffffffff);
   for (const section of sections) {
     const expected = new Uint8Array(132 * 89);
-    const actual = new Uint8Array(expected.length);
     volume.scanObliqueSection(section, [132, 89], expected);
-    mask.scanSection(section, 132, 89, actual);
-    assert.deepEqual(actual, expected);
+    mask.scanSection(section, 132, 89, actual, color);
+    assert.deepEqual(
+      actual,
+      Uint32Array.from(expected, bit => (bit ? color : 0))
+    );
   }
 });
 

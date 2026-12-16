@@ -120,6 +120,20 @@ export default class VoxelCloud implements Annotation {
   }
 }
 
+// All layers draw synchronously. Only the largest scratch allocation is retained.
+let pixels = new Uint32Array(0);
+
+// Read the RGBA bytes in the same native byte order used for writing pixels.
+const rgba = new Uint8ClampedArray(4);
+const packed = new Uint32Array(rgba.buffer);
+function packColor(color: string, alpha: number) {
+  rgba[0] = parseInt(color.slice(1, 3), 16);
+  rgba[1] = parseInt(color.slice(3, 5), 16);
+  rgba[2] = parseInt(color.slice(5, 7), 16);
+  rgba[3] = Math.round(0xff * alpha);
+  return packed[0];
+}
+
 export function drawVoxelCloud(
   cloud: VoxelCloud,
   canvas: HTMLCanvasElement,
@@ -218,45 +232,18 @@ export function drawVoxelCloud(
   /*
    * STEP 3. Create the image data
    */
-  const color = [
-    parseInt(cloud.color.substr(1, 2), 16),
-    parseInt(cloud.color.substr(3, 2), 16),
-    parseInt(cloud.color.substr(5, 2), 16),
-    Math.round(0xff * cloud.alpha)
-  ];
+  const { x: width, y: height } = outRectSize;
+  const count = width * height;
+  if (pixels.length < count) pixels = new Uint32Array(count);
+  const color = packColor(cloud.color, cloud.alpha);
+  mask.scanSection(indexCloudSection, width, height, pixels, color);
 
-  // raw section pattern ...
-  const sectionImage = new Uint8Array(outRectSize.x * outRectSize.y);
-  mask.scanSection(
-    indexCloudSection,
-    outRectSize.x,
-    outRectSize.y,
-    sectionImage
-  );
-
-  const imageData = context.createImageData(outRectSize.x, outRectSize.y);
-  let srcidx = 0,
-    pixel,
-    dstidx;
-  for (let y = 0; y < outRectSize.y; y++) {
-    for (let x = 0; x < outRectSize.x; x++) {
-      pixel = sectionImage[srcidx];
-      dstidx = srcidx << 2; // meaning multiply 4
-      if (pixel === 1) {
-        imageData.data[dstidx] = color[0];
-        imageData.data[dstidx + 1] = color[1];
-        imageData.data[dstidx + 2] = color[2];
-        imageData.data[dstidx + 3] = color[3];
-      }
-      srcidx++;
-    }
-  }
-
-  // Put the image to the shadow canvas
+  // putImageData overwrites every pixel in the rectangle, including transparent ones.
+  const bytes = new Uint8ClampedArray(pixels.buffer, 0, count * 4);
+  const imageData = new ImageData(bytes, width, height);
   const shadow = getShadowCanvas(outRectSize);
   const shadowContext = shadow.getContext('2d');
   if (!shadowContext) throw new Error('Failed to get canvas context');
-  shadowContext.clearRect(0, 0, resolution.x, resolution.y);
   shadowContext.putImageData(imageData, 0, 0);
 
   // Transfers the image from the shadow canvas to the actual canvas
@@ -264,12 +251,12 @@ export function drawVoxelCloud(
     shadow,
     0,
     0,
-    outRectSize.x,
-    outRectSize.y, // src
+    width,
+    height, // src
     outRect.min.x,
     outRect.min.y,
-    outRectSize.x,
-    outRectSize.y // dest
+    width,
+    height // dest
   );
 }
 /**

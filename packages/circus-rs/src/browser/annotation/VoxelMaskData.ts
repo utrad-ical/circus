@@ -263,7 +263,8 @@ export default class VoxelMaskData {
     section: Section,
     width: number,
     height: number,
-    out: Uint8Array
+    out: Uint32Array,
+    color: number
   ) {
     const [ux, uy, uz] = section.xAxis.map(n => n / width);
     const [vx, vy, vz] = section.yAxis.map(n => n / height);
@@ -279,12 +280,13 @@ export default class VoxelMaskData {
           bz = base(z);
         const words = this.blockAt(bx, by, bz)?.words;
         do {
-          if (words)
-            out[pos] =
-              (words[row(Math.floor(y), Math.floor(z))] >>>
-                (31 - (Math.floor(x) & 31))) &
-              1;
-          pos++;
+          // Overwrite the entire reused buffer, including unallocated blocks.
+          out[pos++] =
+            words &&
+            words[row(Math.floor(y), Math.floor(z))] &
+              (0x80000000 >>> (Math.floor(x) & 31))
+              ? color
+              : 0;
           i++;
           x += ux;
           y += uy;

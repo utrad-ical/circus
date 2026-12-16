@@ -6,7 +6,8 @@ import type {
   TwoDimensionalViewState,
   Viewer,
   OrientationString,
-  Section
+  Section,
+  Vector2D
 } from '@utrad-ical/circus-rs';
 import { sectionTo2dViewState, toolFactory } from '@utrad-ical/circus-rs';
 import classnames from 'classnames';
@@ -44,6 +45,7 @@ export interface ViewerDef {
   orientation: 'axial' | 'sagittal' | 'coronal' | 'oblique';
   celestialRotateMode: boolean; // only applicable for oblique view
   initialSection?: Section;
+  initialResolution?: Vector2D;
 }
 
 interface ViewerGridContextValue {
@@ -205,8 +207,14 @@ const Header: React.FC<{ value: ViewerDef }> = React.memo(props => {
 const celestialRotate = toolFactory('celestialRotate');
 
 const Content: React.FC<{ value: ViewerDef }> = props => {
-  const { key, seriesIndex, orientation, celestialRotateMode, initialSection } =
-    props.value;
+  const {
+    key,
+    seriesIndex,
+    orientation,
+    celestialRotateMode,
+    initialSection,
+    initialResolution
+  } = props.value;
 
   const {
     compositions,
@@ -238,25 +246,34 @@ const Content: React.FC<{ value: ViewerDef }> = props => {
           return s2;
         }
         case 'mpr': {
-          const initialState = orientationInitialStateSetters[orientation!](
-            viewer,
-            viewState
-          )!;
-          const s1 = initialSection
-            ? {
-                ...initialState,
-                section: initialSection
-              }
-            : initialState;
-          const s2 = initialStateSetter(viewer, s1, key);
-          return s2;
+          let state = initialSection
+            ? { ...viewState, section: initialSection }
+            : orientationInitialStateSetters[orientation!](viewer, viewState)!;
+          // The new cell's actual size is known only after the grid lays it out.
+          if (initialSection && initialResolution && composition) {
+            const resize = composition.imageSource.getResizeTransformer();
+            const resized = resize(
+              state,
+              initialResolution,
+              viewer.getResolution()
+            );
+            if (resized.type === 'mpr') state = resized;
+          }
+          return initialStateSetter(viewer, state, key);
         }
         default: {
           throw new Error('Unsupported view state');
         }
       }
     },
-    [initialStateSetter, orientation, key, initialSection]
+    [
+      initialStateSetter,
+      orientation,
+      key,
+      initialSection,
+      initialResolution,
+      composition
+    ]
   );
 
   const localStateChanger = useMemo(

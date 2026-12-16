@@ -242,6 +242,53 @@ describe('createMhdPacker', () => {
     assert.equal(dimSize(files.get(`${caseId}/vol000-label.mhd`)), '2 2 2');
   });
 
+  test('keeps combined labels in one byte through label number 255', async () => {
+    const rectangle = { type: 'rectangle', data: {} };
+    const { packer } = await setUp({ start: 1, end: 1, delta: 1 }, [
+      ...Array(254).fill(rectangle),
+      voxelLabel([0, 0, 0]),
+      rectangle
+    ]);
+    const files = await exportCase(packer, { labelPackType: 'combined' });
+    assert.match(
+      text(files.get(`${caseId}/vol000-label.mhd`)),
+      /ElementType = MET_UCHAR\b/
+    );
+    assert.deepEqual(
+      [...files.get(`${caseId}/vol000-label.raw`)!],
+      [255, 255, 255, 255]
+    );
+  });
+
+  test('writes combined label number 256 as a little-endian unsigned short', async () => {
+    const { packer } = await setUp({ start: 1, end: 2, delta: 1 }, [
+      voxelLabel([0, 0, 0]),
+      voxelLabel([0, 0, 1]),
+      ...Array(253).fill({ type: 'rectangle', data: {} }),
+      voxelLabel([0, 0, 1])
+    ]);
+    const files = await exportCase(packer, { labelPackType: 'combined' });
+    assert.match(
+      text(files.get(`${caseId}/vol000-label.mhd`)),
+      /ElementType = MET_USHORT\b/
+    );
+    assert.deepEqual(
+      [...files.get(`${caseId}/vol000-label.raw`)!],
+      [1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1]
+    );
+  });
+
+  test('rejects combined label numbers above 65535 before packing', async () => {
+    const { packer } = await setUp({ start: 1, end: 1, delta: 1 }, [
+      ...Array(65535).fill({ type: 'rectangle', data: {} }),
+      voxelLabel([0, 0, 0])
+    ]);
+    await assert.rejects(exportCase(packer, { labelPackType: 'combined' }), {
+      status: 400,
+      message: /65535/
+    });
+  });
+
   test('reports the progress per slice', async () => {
     const { packer } = await setUp({ start: 1, end: 3, delta: 1 });
     const reporter = { report: mock.fn(), finish: mock.fn(), fail: mock.fn() };

@@ -4,6 +4,21 @@ import RawData from './RawData.ts';
 import type { PixelFormat } from '../volume/PixelFormat.ts';
 import type { Vector3D } from './geometry/index.ts';
 
+test('both samplers include the lower faces and exclude the upper faces', () => {
+  const raw = new RawData([2, 3, 4], 'uint8');
+  raw.fillAll(() => 42);
+  for (const sample of [
+    raw.getPixelNearestNeighbor,
+    raw.getPixelWithInterpolation
+  ]) {
+    assert.equal(sample.call(raw, 0, 0, 0), 42);
+    assert.equal(sample.call(raw, 1.99, 2.99, 3.99), 42);
+    assert.equal(sample.call(raw, 2, 1, 1), undefined);
+    assert.equal(sample.call(raw, 1, 3, 1), undefined);
+    assert.equal(sample.call(raw, 1, 1, 4), undefined);
+  }
+});
+
 test('creates binary data', () => {
   const raw = new RawData([8, 8, 8], 'binary');
   const array = new Uint8Array(8); // 64 bits in a slice

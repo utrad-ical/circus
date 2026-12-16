@@ -1,7 +1,7 @@
-import React, { memo, useEffect, useRef, useState } from 'react';
+import React, { memo, useEffect, useState } from 'react';
 import type { JobLogEntry } from '@utrad-ical/circus-api-schema/job-manager';
 import { api } from '#utils/api.ts';
-import Button from '#components/Button.tsx';
+import useLogScroll from '#utils/useLogScroll.ts';
 import styles from './JobLog.module.css';
 
 const LogBatch = memo(({ entries }: { entries: JobLogEntry[] }) => (
@@ -38,8 +38,7 @@ export default function JobLog({
   const [state, setState] = useState<
     'connecting' | 'open' | 'reconnecting' | 'complete' | 'failed'
   >('connecting');
-  const [follow, setFollow] = useState(live);
-  const box = useRef<HTMLPreElement>(null);
+  const scroll = useLogScroll<HTMLPreElement>(batches, live);
 
   useEffect(() => {
     const source = new EventSource(
@@ -75,11 +74,6 @@ export default function JobLog({
     return () => source.close();
   }, [jobId]);
 
-  useEffect(() => {
-    const element = box.current;
-    if (element && follow) element.scrollTop = element.scrollHeight;
-  }, [batches, follow]);
-
   return (
     <section className={styles.log} aria-label="Job log">
       <div className={styles.toolbar}>
@@ -88,30 +82,8 @@ export default function JobLog({
         {state === 'failed' && (
           <span role="alert">Could not load the log.</span>
         )}
-        {live && state === 'open' && <span className={styles.live}>Live</span>}
-        {live && (
-          <Button
-            size="xsmall"
-            pressed={follow}
-            onClick={() => setFollow(!follow)}
-          >
-            Follow output
-          </Button>
-        )}
       </div>
-      <pre
-        className={styles.output}
-        ref={box}
-        tabIndex={0}
-        onScroll={event => {
-          const element = event.currentTarget;
-          if (
-            follow &&
-            element.scrollHeight - element.scrollTop - element.clientHeight > 20
-          )
-            setFollow(false);
-        }}
-      >
+      <pre className={styles.output} tabIndex={0} {...scroll}>
         {!batches.length &&
           !legacy &&
           state !== 'failed' &&

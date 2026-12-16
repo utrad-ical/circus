@@ -109,6 +109,17 @@ export default class RawData {
     this.write(value, x + (y + z * this.size[1]) * this.size[0]);
   }
 
+  private isInsideVolume(x: number, y: number, z: number): boolean {
+    return (
+      x >= 0 &&
+      x < this.size[0] &&
+      y >= 0 &&
+      y < this.size[1] &&
+      z >= 0 &&
+      z < this.virtualZSize
+    );
+  }
+
   /**
    * Get pixel value from nearest neighbor.
    * @param x x-coordinate (floating point)
@@ -121,16 +132,7 @@ export default class RawData {
     y: number,
     z: number
   ): number | undefined {
-    if (
-      x < 0.0 ||
-      y < 0.0 ||
-      z < 0.0 ||
-      x >= this.size[0] ||
-      y >= this.size[1] ||
-      z >= this.virtualZSize
-    ) {
-      return undefined;
-    }
+    if (!this.isInsideVolume(x, y, z)) return undefined;
     return this.getPixelAt(Math.floor(x), Math.floor(y), Math.floor(z));
   }
 
@@ -161,17 +163,7 @@ export default class RawData {
   ): number | undefined {
     // NOTE: In the case of color image (rgba8), returns incorrect value.
 
-    // Check values
-    if (
-      x < 0.0 ||
-      y < 0.0 ||
-      z < 0.0 ||
-      x > this.size[0] ||
-      y > this.size[1] ||
-      z > this.virtualZSize
-    ) {
-      return undefined;
-    }
+    if (!this.isInsideVolume(x, y, z)) return undefined;
 
     const px = x - 0.5;
     const py = y - 0.5;

@@ -40,8 +40,7 @@ void main() {
   // readPixels returns the bottom row first. It corresponds to image row zero.
   vec3 p = origin + gl_FragCoord.y * rowStep + gl_FragCoord.x * columnStep;
   ivec3 size = volumeSize;
-  if (any(lessThan(p, vec3(0.0))) ||
-      (linear ? any(greaterThan(p, vec3(size))) : any(greaterThanEqual(p, vec3(size))))) {
+  if (any(lessThan(p, vec3(0.0))) || any(greaterThanEqual(p, vec3(size)))) {
     color = vec4(0.0, 0.0, 0.0, 1.0);
     return;
   }

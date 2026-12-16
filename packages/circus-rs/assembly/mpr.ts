@@ -60,12 +60,6 @@ function inside(x: f64, y: f64, z: f64): bool {
 }
 
 @inline
-function insideLinear(x: f64, y: f64, z: f64): bool {
-  // RawData clamps the outermost face to the last voxel for interpolation.
-  return x >= 0 && x <= nx && y >= 0 && y <= ny && z >= 0 && z <= nz;
-}
-
-@inline
 function indexOf(x: i32, y: i32, z: i32): i32 {
   return x + nx * (y + ny * z);
 }
@@ -172,8 +166,8 @@ function interpolate(
   width: f64,
   level: f64
 ): void {
-  let first = insideLinear(x, y, z);
-  let second = insideLinear(u, v, w);
+  let first = inside(x, y, z);
+  let second = inside(u, v, w);
   if (!first && !second) {
     store<u64>(out, 0xff000000ff000000);
     return;
@@ -348,7 +342,7 @@ function alignedLinear(
   const axial = vy != 0;
   const fixed = axial ? oz : sagittal ? ox : oy;
   const depth = axial ? nz : sagittal ? nx : ny;
-  if (fixed < 0 || fixed > depth) {
+  if (fixed < 0 || fixed >= depth) {
     black(out, cols * rows);
     return;
   }
@@ -364,7 +358,7 @@ function alignedLinear(
     end = 0;
   for (let c = 0; c < cols; c++) {
     const t = (sagittal ? oy : ox) + (c + 0.5) * (sagittal ? uy : ux);
-    if (t >= 0 && t <= size) {
+    if (t >= 0 && t < size) {
       start = min(c, start);
       end = c + 1;
       const p = clampCenter(t, size);
@@ -391,7 +385,7 @@ function alignedLinear(
     const t = axial ? oy + (r + 0.5) * vy : oz + (r + 0.5) * vz;
     const limit = axial ? ny : nz;
     const p = clampCenter(t, limit);
-    if (t < 0 || t > limit || (!complete && !canInterpolate(axial ? pos : p))) {
+    if (t < 0 || t >= limit || (!complete && !canInterpolate(axial ? pos : p))) {
       black(out, cols);
       out += cols * 4;
       continue;
@@ -595,11 +589,11 @@ export function render(
       }
       if (
         max(xa, xb) < 0 ||
-        min(xa, xb) > nx ||
+        min(xa, xb) >= nx ||
         max(ya, yb) < 0 ||
-        min(ya, yb) > ny ||
+        min(ya, yb) >= ny ||
         max(za, zb) < 0 ||
-        min(za, zb) > nz
+        min(za, zb) >= nz
       ) {
         black(out + 4 * start, end - start);
         continue;

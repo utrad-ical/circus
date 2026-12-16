@@ -22,18 +22,18 @@ export const savePreset = async (
     !!presets?.some(preset => preset.name === name);
   const defaultName = origin && exists(origin) ? origin : undefined;
   const presetName = await prompt('Preset name', defaultName, {
-    title: 'Save Preset',
+    title: 'Save Search Preset',
     icon: 'material-bookmark',
     note: name =>
       exists(name)
-        ? `The preset "${name}" will be overwritten.`
-        : 'A new preset will be made.'
+        ? `The search preset "${name}" will be overwritten.`
+        : 'A new search preset will be created.'
   });
   if (!presetName || !presetName.length) return;
 
   // Saving over the original preset needs no more confirmation
   if (presetName !== defaultName && exists(presetName)) {
-    const message = `Overwrite the existing preset "${presetName}"?`;
+    const message = `Overwrite the existing search preset "${presetName}"?`;
     if (!(await confirm(message))) return;
   }
 
@@ -55,7 +55,7 @@ export const deletePreset = async (
 ): Promise<boolean> => {
   const user = getLoginUser()!;
   const key = `${searchName}SearchPresets` as const;
-  if (!(await confirm(`Remove the preset "${presetName}"?`))) return false;
+  if (!(await confirm(`Remove search preset "${presetName}"?`))) return false;
   const presets = user.preferences[key] ?? [];
   await api<unknown, UserPreferences>('preferences', {
     method: 'patch',

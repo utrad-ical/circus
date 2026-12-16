@@ -45,6 +45,9 @@ const SearchPanel: FC<{
   } = useSearchCondition(searchName);
   // An unknown preset (e.g., deleted) opens with an empty condition
   const presetName = preset ? pathPresetName : undefined;
+  const presetAction = presetName
+    ? `Remove search preset "${presetName}"`
+    : 'Save as search preset';
   // Those of the preset, if not in the URL
   const sort = search.sort ?? preset?.sort;
   const limit = search.limit ?? preset?.limit;
@@ -61,22 +64,23 @@ const SearchPanel: FC<{
    * Searches with another condition, leaving the preset if any.
    * The preset left can be saved over later.
    */
-  const goTo = (query: string, replace = true, origin = presetName) => {
+  const goTo = (query: string, origin?: string) => {
     const next: ListSearch = { q: query || undefined, sort, limit };
     rememberSearch(searchName, next);
     if (presetName) setPresetOrigin(searchName, origin);
-    navigate({ to: path, search: next, replace });
+    // Keep the preset in history, then replace subsequent edits to the search.
+    navigate({ to: path, search: next, replace: !presetName });
   };
 
   const handleChange = (node: SearchNode | null) =>
-    goTo(printSearchQuery(node));
+    goTo(printSearchQuery(node), presetName);
 
   // Clicking a saved bookmark removes the preset.
   const handleSavePresetClick = async () => {
     if (presetName) {
       if (!(await deletePreset(searchName, presetName))) return;
       await loginManager.refreshUserInfo(true);
-      goTo(query, false, undefined);
+      goTo(query);
       return;
     }
     // The sort order and page size are saved, too, if not the defaults
@@ -99,21 +103,14 @@ const SearchPanel: FC<{
           value={node}
           onChange={handleChange}
           actions={
-            <Tooltip
-              content={
-                presetName
-                  ? `Remove preset "${presetName}"`
-                  : 'Save conditions as a preset'
-              }
-              delay={200}
-            >
+            <Tooltip content={presetAction} delay={200}>
               <Button
                 size="small"
                 variant="link"
                 icon={
                   presetName ? 'material-bookmark-fill' : 'material-bookmark'
                 }
-                aria-label="Save preset"
+                aria-label={presetAction}
                 className={styles.bookmark}
                 pressed={!!presetName}
                 disabled={!presetName && (!query || !!error)}

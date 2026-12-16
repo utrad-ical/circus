@@ -45,9 +45,9 @@ const erosion: BasicMorphologicalOperation = (
   const dy: number[] = [];
   const dz: number[] = [];
   let structure_pos = 0;
-  for (let z = -center[0]; z <= center[0]; z++) {
-    for (let y = -center[1]; y <= center[1]; y++) {
-      for (let x = -center[2]; x <= center[2]; x++) {
+  for (let z = -center[0]; z < structure.nSlices - center[0]; z++) {
+    for (let y = -center[1]; y < structure.height - center[1]; y++) {
+      for (let x = -center[2]; x < structure.width - center[2]; x++) {
         if (
           structure.array[structure_pos] &&
           !(z === 0 && y === 0 && x === 0)

@@ -80,6 +80,35 @@ test('transform', () => {
   assert.deepEqual(t.origin, [11, 14, 17]);
 });
 
+describe('intersectionOfTwoSections', () => {
+  const axial = {
+    origin: [0, 0, 50],
+    xAxis: [100, 0, 0],
+    yAxis: [0, 100, 0]
+  };
+
+  test('keeps the entire diagonal when two edges report the same corner', () => {
+    const oblique = {
+      origin: [-40, -60, 0],
+      xAxis: [200, 200, 0],
+      yAxis: [-20, 20, 100]
+    };
+    const line = sect.intersectionOfTwoSections(axial, oblique);
+    assert.ok(line);
+    assert.ok(Math.abs(line.distance() - Math.hypot(100, 100)) < 1e-9);
+  });
+
+  test('a single corner or coincident planes do not define a line', () => {
+    const touching = {
+      origin: [-50, 50, 0],
+      xAxis: [100, -100, 0],
+      yAxis: [0, 0, 100]
+    };
+    assert.equal(sect.intersectionOfTwoSections(axial, touching), null);
+    assert.equal(sect.intersectionOfTwoSections(axial, axial), null);
+  });
+});
+
 describe('adjustOnResized', () => {
   test('axial', () => {
     const oldSection = {

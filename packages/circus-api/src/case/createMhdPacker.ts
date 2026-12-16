@@ -51,7 +51,8 @@ interface PreparedSeries {
   pvd: PartialVolumeDescriptor;
   /** Number of slices in the partial volume */
   pvdLength: number;
-  labels: any[];
+  voxelLabels: { label: any; labelId: number }[];
+  maxLabelNumber: number;
 }
 
 interface PreparedCase {
@@ -139,11 +140,17 @@ const createMhdPacker: FunctionService<
       throw badRequest(`Invalid image range of ${entry.seriesUid}.`);
     originalSeriesMeta[entry.seriesUid] = { images: seriesData.images };
     const pvdLength = partialVolumeDescriptorToArray(pvd).length;
+    // Combined values are one-based positions in the original list of all labels.
+    const labels: any[] = entry.labels;
+    const voxelLabels = labels
+      .map((label, labelId) => ({ label, labelId }))
+      .filter(({ label }) => label.type === 'voxel' && label.data.voxels);
     const prepared: PreparedSeries = {
       seriesUid: entry.seriesUid,
       pvd,
       pvdLength,
-      labels: entry.labels
+      voxelLabels,
+      maxLabelNumber: (voxelLabels.at(-1)?.labelId ?? -1) + 1
     };
     return {
       prepared,
@@ -206,7 +213,7 @@ const createMhdPacker: FunctionService<
       await writer.add(
         name + '.mhd',
         generateMhdHeader(
-          'uint8',
+          vol.getPixelFormat(),
           dimension,
           elementSpacing,
           name.split('/').pop() + '.raw',
@@ -214,12 +221,13 @@ const createMhdPacker: FunctionService<
         )
       );
     };
-    const voxelLabels = series.labels
-      .map((label, labelId) => ({ label, labelId }))
-      .filter(({ label }) => label.type === 'voxel' && label.data.voxels);
+    const { voxelLabels, maxLabelNumber } = series;
     if (!voxelLabels.length) return;
     if (options.labelPackType === 'combined') {
-      const combined = new RawData(dimension, 'uint8');
+      const combined = new RawData(
+        dimension,
+        maxLabelNumber <= 255 ? 'uint8' : 'uint16'
+      );
       for (const { label, labelId } of voxelLabels) {
         combined.copy(
           await readLabel(label),
@@ -262,6 +270,15 @@ const createMhdPacker: FunctionService<
   };
 
   const pack: MhdPacker['pack'] = (prepared, options, reporter) => {
+    if (
+      options.labelPackType === 'combined' &&
+      prepared.cases.some(c => c.series.some(s => s.maxLabelNumber > 65535))
+    ) {
+      const message =
+        'Combined labels cannot represent label numbers above 65535. Use isolated labels instead.';
+      reporter?.fail(message);
+      throw badRequest(message);
+    }
     const writer = createArchiveWriter(options.compressionFormat);
     let finished = 0;
     let canceled = false;

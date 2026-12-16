@@ -326,10 +326,11 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
     }
     if (!this.imageReady) waiter = this.composition.imageSource.ready();
     const current = this.currentRender;
-    if (current) waiter = waiter.then(() => current);
+    // A failed draw must not reject the next queued request as well.
+    if (current) waiter = waiter.then(() => current.catch(() => {}));
     const src = this.composition!.imageSource;
 
-    const p: Promise<boolean> = waiter.then(() => {
+    const p: Promise<boolean> = waiter.then(async () => {
       const viewState = this.requestingViewState || this.viewState;
       if (!viewState) return false;
       const [width, height] = this.getResolution();
@@ -398,9 +399,21 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
       }
       this.currentRender = p;
       this.nextRender = null;
-      return src
-        .draw(this, viewState, this.abortController.signal)
-        .then(drawResult => handleImageDraw(viewState, drawResult));
+      let result: DrawResult;
+      try {
+        result = await src.draw(this, viewState, this.abortController.signal);
+      } catch (error) {
+        if (this.currentRender === p) {
+          this.currentRender = null;
+          // Restore interaction with the visible frame unless a replacement is queued.
+          if (this.pendingResolution && this.viewState && !this.nextRender) {
+            this.pendingResolution = undefined;
+            this.requestingViewState = undefined;
+          }
+        }
+        throw error;
+      }
+      return handleImageDraw(viewState, result);
     });
     // Remember this render() call as the most recent one,
     // possibly overwriting and expiring the previous nextRender
@@ -494,21 +507,8 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
     this.composition.registerViewer(this);
     this.imageReady = false;
 
-    // Loading indicator
-    const drawLoadingIndicator = (time: number) => {
-      if (
-        this.viewState ||
-        this.disposed ||
-        this.composition !== composition ||
-        !this.canvas.width ||
-        !this.canvas.height
-      )
-        return;
-      const ctx = this.canvas.getContext('2d')!;
-      this.loadingIndicator(ctx, time);
-      requestAnimationFrame(drawLoadingIndicator);
-    };
-    requestAnimationFrame(drawLoadingIndicator);
+    if (this.canvas.width && this.canvas.height)
+      this.startLoadingIndicator(composition);
 
     // Wait for image source to be ready
     composition.imageSource.ready().then(() => {
@@ -518,6 +518,17 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
     });
     this.composition.addEventListener('viewerChange', this.boundRender);
     this.emit('compositionChange', composition);
+  }
+
+  private startLoadingIndicator(composition: Composition): void {
+    const drawLoadingIndicator = (time: number) => {
+      if (this.viewState || this.disposed || this.composition !== composition)
+        return;
+      const ctx = this.canvas.getContext('2d')!;
+      this.loadingIndicator(ctx, time);
+      requestAnimationFrame(drawLoadingIndicator);
+    };
+    requestAnimationFrame(drawLoadingIndicator);
   }
 
   private initializeView(): void {
@@ -571,6 +582,8 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
     const prevState = this.getLatestState();
     if (!prevState || !this.viewStateResizeTransformer) {
       this.setResolution(width, height);
+      if (this.composition && (!before[0] || !before[1]))
+        this.startLoadingIndicator(this.composition);
       this.initializeView();
       return;
     }

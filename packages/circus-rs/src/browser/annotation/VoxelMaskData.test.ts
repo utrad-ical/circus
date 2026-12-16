@@ -120,3 +120,26 @@ test('orthogonal and oblique mask sections match packed nearest-neighbor samples
     assert.deepEqual(actual, expected);
   }
 });
+
+test('render versions track edits independently across snapshots', () => {
+  const mask = new VoxelMaskData();
+  mask.writePixelAt(1, 1, 2, 3);
+  const beforeFinish = mask.version;
+  mask.finish();
+  assert.notEqual(mask.version, beforeFinish);
+  const version = mask.version;
+  const copy = mask.clone();
+  assert.equal(copy.version, version);
+  mask.writePixelAt(1, 1, 2, 3);
+  mask.writePixelAt(0, 40, 2, 3);
+  assert.equal(mask.version, version);
+  mask.writePixelAt(0, 1, 2, 3);
+  assert.notEqual(mask.version, version);
+  assert.equal(copy.version, version);
+  copy.writeSpan(1, 30, 36, 2, 3);
+  const stroke = copy.version;
+  assert.notEqual(stroke, version);
+  assert.notEqual(stroke, mask.version);
+  copy.writeSpan(1, 35, 37, 2, 3);
+  assert.notEqual(copy.version, stroke);
+});

@@ -84,9 +84,16 @@ export default class VoxelMaskData {
   private bounds: Box | null = null;
   private count = 0;
 
+  // Allocate one token per observed mask state, never one per painted voxel.
+  private token?: object;
+  get version(): object {
+    return (this.token ??= {});
+  }
+
   clone(): VoxelMaskData {
     this.finish();
     const other = new VoxelMaskData();
+    other.token = this.version;
     other.layers = this.layers;
     other.bounds = this.bounds;
     other.count = this.count;
@@ -155,6 +162,7 @@ export default class VoxelMaskData {
     const next = (value ? word | mask : word & ~mask) >>> 0;
     if (next === word) return;
     const block = this.writableBlock(bx, by, bz, previous);
+    this.token = undefined;
     block.words[index] = next;
     this.dirty.add(block);
   }
@@ -190,6 +198,8 @@ export default class VoxelMaskData {
         if (!layer.size) this.layers.delete(block.z);
       }
     }
+    // A stroke used conservative block bounds until this point.
+    this.token = undefined;
     this.dirty.clear();
     this.bounds = this.computeBounds();
   }

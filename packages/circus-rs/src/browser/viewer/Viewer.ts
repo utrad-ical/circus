@@ -1,3 +1,6 @@
+import VoxelCloud from '../annotation/VoxelCloud.ts';
+import VoxelCloudLayers from './VoxelCloudLayers.ts';
+import type MprImageSource from '../image-source/MprImageSource.ts';
 import type Annotation from '../annotation/Annotation.ts';
 import type Composition from '../Composition.ts';
 import type {
@@ -39,6 +42,7 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
 
   private activeTool: Tool | undefined = undefined;
 
+  private voxelLayers?: VoxelCloudLayers;
   private cachedSourceImage: ImageData | undefined = undefined;
   private cachedSourceImageIsDraft: boolean | undefined = undefined;
 
@@ -272,13 +276,45 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
     const viewState = this.viewState;
     if (!viewState) return;
 
-    for (const annotation of comp.annotations) {
+    const draw = (annotation: Annotation) =>
       annotation.draw(this, viewState, {
         hover: this.hoveringAnnotation === annotation,
         draftImage: this.cachedSourceImageIsDraft,
         requestingViewState: this.requestingViewState
       });
+
+    const annotations = comp.annotations;
+    const first = annotations.findIndex(a => a instanceof VoxelCloud);
+    const spacing = (comp.imageSource as MprImageSource).metadata?.voxelSize;
+    if (first < 0 || viewState.type !== 'mpr' || !spacing) {
+      this.voxelLayers = undefined;
+      annotations.forEach(draw);
+      return;
     }
+
+    let last = annotations.length - 1;
+    while (!(annotations[last] instanceof VoxelCloud)) last--;
+    for (let i = 0; i < first; i++) draw(annotations[i]);
+    const group = annotations.slice(first, last + 1);
+    if (
+      group.every(
+        (a): a is VoxelCloud =>
+          a instanceof VoxelCloud &&
+          !a.debugPoint &&
+          a.draw === VoxelCloud.prototype.draw
+      )
+    ) {
+      this.voxelLayers ??= new VoxelCloudLayers();
+      this.voxelLayers.draw(this.canvas, viewState, spacing, group);
+    } else {
+      // Preserve the stacking of intervening annotations and custom draw methods.
+      this.voxelLayers = undefined;
+      const active = group.filter(a => a instanceof VoxelCloud && a.active);
+      for (const a of group)
+        if (!(a instanceof VoxelCloud && a.active)) draw(a);
+      active.forEach(draw);
+    }
+    for (let i = last + 1; i < annotations.length; i++) draw(annotations[i]);
   }
 
   private renderImageDataToCanvas(image: ImageData): void {
@@ -430,6 +466,7 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
     // An outstanding worker reply must never paint over another series.
     this.currentRender = null;
     this.abortController.abort();
+    this.voxelLayers = undefined;
     this.cachedSourceImage = undefined;
     this.viewState = undefined;
     this.requestingViewState = undefined;

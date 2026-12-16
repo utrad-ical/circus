@@ -185,12 +185,17 @@ export function intersectionOfTwoSections(
   section1: Section,
   section2: Section
 ): Line3 | null {
+  const plane1 = sectionToPlane(section1);
+  const plane2 = sectionToPlane(section2);
+  // In-plane rotation can introduce roundoff in otherwise parallel unit normals.
+  const direction = new Vector3().crossVectors(plane1.normal, plane2.normal);
+  if (direction.lengthSq() < 1e-12 ** 2) return null;
+
   // [vertices]
   // 0--1
   // |  |
   // 3--2
   const intersectionPoints: Vector3[] = [];
-  const plane1 = sectionToPlane(section1);
   const vsection1 = vectorizeSection(section1);
   const vertices1: Vector3[] = [
     vsection1.origin,
@@ -199,7 +204,6 @@ export function intersectionOfTwoSections(
     vsection1.origin.clone().add(vsection1.yAxis)
   ];
 
-  const plane2 = sectionToPlane(section2);
   const vsection2 = vectorizeSection(section2);
   const vertices2: Vector3[] = [
     vsection2.origin.clone(),
@@ -224,16 +228,22 @@ export function intersectionOfTwoSections(
     return to;
   }, vertices2[3]);
 
-  // Now intersections should normally contain 2 intersection points,
-  // but when there are more, remove almost same point.
-  const [start, end] = intersectionPoints.filter(
-    (p0, i) =>
-      !intersectionPoints
-        .slice(0, i)
-        .some(p1 => p0.distanceTo(p1) < Number.EPSILON)
-  );
-
-  return start && end ? new Line3(start, end) : null;
+  // Adjacent edges can report the same corner with slightly different coordinates.
+  // Pick the farthest pair of candidates, ignoring gaps of 1e-9 mm or less.
+  let line: Line3 | null = null;
+  let maxDistanceSq = 1e-9 ** 2;
+  for (let i = 0; i < intersectionPoints.length; i++) {
+    for (let j = i + 1; j < intersectionPoints.length; j++) {
+      const distanceSq = intersectionPoints[i].distanceToSquared(
+        intersectionPoints[j]
+      );
+      if (distanceSq > maxDistanceSq) {
+        maxDistanceSq = distanceSq;
+        line = new Line3(intersectionPoints[i], intersectionPoints[j]);
+      }
+    }
+  }
+  return line;
 }
 
 /**

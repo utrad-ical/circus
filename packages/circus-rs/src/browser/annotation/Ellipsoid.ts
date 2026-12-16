@@ -4,7 +4,7 @@ import {
 } from '../../common/geometry/Ellipsoid.ts';
 import debugFillEllipse from './helper/debugFillEllipse.ts';
 import { drawEllipse, drawSimpleFigure } from './helper/drawObject.ts';
-import intersectEllipsoidAndSection from './helper/getEllipseUsing5Points.ts';
+import intersectEllipsoidAndSection from './helper/intersectEllipsoidAndSection.ts';
 import type { FigureType, LineDrawStyle } from './SolidFigure.ts';
 import SolidFigure from './SolidFigure.ts';
 

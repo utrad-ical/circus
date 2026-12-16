@@ -24,6 +24,25 @@ type Block = {
 type Row = Map<number, Block>;
 type Layer = Map<number, Row>;
 
+// Group consecutive screen pixels by block. Match the oblique scan's
+// repeated additions exactly, including for reversed and fractional steps.
+function axisSpans(origin: number, step: number, length: number, bits = false) {
+  const spans: { key: number; start: number; end: number }[] = [];
+  const offsets = new Uint32Array(length);
+  let u = origin;
+  for (let i = 0; i < length;) {
+    const key = base(u);
+    const start = i;
+    do {
+      const local = Math.floor(u) & 31;
+      offsets[i++] = bits ? 0x80000000 >>> local : local;
+      u += step;
+    } while (i < length && u >= key && u < key + side);
+    spans.push({ key, start, end: i });
+  }
+  return { spans, offsets };
+}
+
 function summarize(block: Block) {
   const { x, y, z, words } = block;
   let count = 0;
@@ -311,6 +330,59 @@ export default class VoxelMaskData {
     return false;
   }
 
+  // In standard views, a pair of screen spans maps to one block.
+  private scanOrthogonal(
+    section: Section,
+    width: number,
+    height: number,
+    out: Uint32Array,
+    color: number,
+    fixed: 0 | 1 | 2
+  ) {
+    const { origin, xAxis, yAxis } = section;
+    const sagittal = fixed === 0;
+    const h = sagittal ? 1 : 0;
+    const v = fixed === 2 ? 1 : 2;
+    const cols = axisSpans(origin[h], xAxis[h] / width, width, !sagittal);
+    const rows = axisSpans(origin[v], yAxis[v] / height, height);
+    const key = base(origin[fixed]);
+    const local = Math.floor(origin[fixed]) & 31;
+    const bit = 0x80000000 >>> local;
+    out.fill(0, 0, width * height);
+    for (const y of rows.spans) {
+      for (const x of cols.spans) {
+        const block = sagittal
+          ? this.blockAt(key, x.key, y.key)
+          : fixed === 1
+            ? this.blockAt(x.key, key, y.key)
+            : this.blockAt(x.key, y.key, key);
+        if (!block) continue;
+        const { words } = block;
+        for (let j = y.start; j < y.end; j++) {
+          const offset = rows.offsets[j];
+          const start = j * width;
+          if (words === full) {
+            out.fill(color, start + x.start, start + x.end);
+          } else if (sagittal) {
+            const index = offset * side;
+            for (let i = x.start; i < x.end; i++)
+              out[start + i] = words[index + cols.offsets[i]] & bit ? color : 0;
+          } else {
+            // Axial and coronal spans each sample a single packed X row.
+            const word =
+              words[fixed === 2 ? row(offset, local) : row(local, offset)];
+            if (!word) continue;
+            if (word === 0xffffffff)
+              out.fill(color, start + x.start, start + x.end);
+            else
+              for (let i = x.start; i < x.end; i++)
+                out[start + i] = word & cols.offsets[i] ? color : 0;
+          }
+        }
+      }
+    }
+  }
+
   // Keep the nearest-neighbor sampling convention of RawData.scanObliqueSection.
   scanSection(
     section: Section,
@@ -319,6 +391,21 @@ export default class VoxelMaskData {
     out: Uint32Array,
     color: number
   ) {
+    // Even a tiny tilt can move a sample across a voxel boundary.
+    const { xAxis: u, yAxis: v } = section;
+    if (u[2] === 0 && v[0] === 0) {
+      if (u[1] === 0 && (v[1] === 0 || v[2] === 0))
+        return this.scanOrthogonal(
+          section,
+          width,
+          height,
+          out,
+          color,
+          v[1] === 0 ? 1 : 2
+        );
+      if (u[0] === 0 && v[1] === 0)
+        return this.scanOrthogonal(section, width, height, out, color, 0);
+    }
     const [ux, uy, uz] = section.xAxis.map(n => n / width);
     const [vx, vy, vz] = section.yAxis.map(n => n / height);
     let [ox, oy, oz] = section.origin;

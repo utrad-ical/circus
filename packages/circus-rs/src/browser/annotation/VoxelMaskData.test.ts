@@ -142,6 +142,39 @@ test('orthogonal and oblique mask sections match packed nearest-neighbor samples
   }
 });
 
+test('reversed and magnified scans overwrite holes, full blocks and live edits', () => {
+  const mask = new VoxelMaskData();
+  for (let z = 0; z < 32; z++)
+    for (let y = 0; y < 32; y++) mask.writeSpan(1, -32, 31, y, z);
+  mask.finish();
+  mask.writePixelAt(0, 0, 31, 31);
+  mask.writeSpan(1, 64, 95, 31, 31);
+  const sections: Section[] = [
+    { origin: [96, 32, 31], xAxis: [-160, 0, 0], yAxis: [0, -34, 0] },
+    { origin: [-1, 32, 32], xAxis: [0, -34, 0], yAxis: [0, 0, -34] },
+    { origin: [-34, 31, 32], xAxis: [132, 0, 0], yAxis: [0, 0, -34] },
+    { origin: [0, 31, 32], xAxis: [66, 0, -1e-9], yAxis: [0, 1, 0] }
+  ];
+  const width = 256,
+    height = 68;
+  const pixels = new Uint32Array(width * height).fill(17);
+  for (const section of sections) {
+    const expected = new Uint32Array(width * height);
+    for (let j = 0; j < height; j++) {
+      const p = section.origin.map(
+        (v, d) => v + (j * section.yAxis[d]) / height
+      );
+      for (let i = 0; i < width; i++) {
+        const [x, y, z] = p.map(Math.floor);
+        expected[j * width + i] = mask.getPixelAt(x, y, z);
+        for (let d = 0; d < 3; d++) p[d] += section.xAxis[d] / width;
+      }
+    }
+    mask.scanSection(section, width, height, pixels, 1);
+    assert.deepEqual(pixels, expected);
+  }
+});
+
 test('render versions track edits independently across snapshots', () => {
   const mask = new VoxelMaskData();
   mask.writePixelAt(1, 1, 2, 3);

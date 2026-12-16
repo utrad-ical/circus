@@ -3,11 +3,11 @@ import VoxelCloud, { maskFor } from '../../annotation/VoxelCloud.ts';
 import DraggableTool from '../DraggableTool.ts';
 import type Viewer from '../../viewer/Viewer.ts';
 import type MprImageSource from '../../image-source/MprImageSource.ts';
-import { processVoxelsOnLine } from '../../volume-util.ts';
+import { convertSectionToIndex } from '../../section-util.ts';
 import type ViewerEvent from '../../viewer/ViewerEvent.ts';
 import { Vector3 } from 'three';
 import type { ToolOptions } from '../Tool.ts';
-import { convertViewerPointToVolumeIndex } from '../tool-util.ts';
+import paintBrushStroke from './paintBrushStroke.ts';
 import type { Vector2D, Vector3D } from '../../../common/geometry/index.ts';
 
 export function isVoxelInBounds(point: Vector3, size: Vector3D): boolean {
@@ -58,42 +58,17 @@ export default class VoxelCloudToolBase<
     const volume = maskFor(activeCloud);
 
     const src = comp.imageSource as MprImageSource;
-    const voxelCount = src.metadata!.voxelCount;
-
-    const [sx, sy] = start;
-    const [ex, ey] = end;
-
-    const edge0 = convertViewerPointToVolumeIndex(viewer, sx, sy);
-    const edge1 = convertViewerPointToVolumeIndex(viewer, ex, ey);
-    const v = new Vector3(
-      edge1.x - edge0.x,
-      edge1.y - edge0.y,
-      edge1.z - edge0.z
+    const { voxelCount, voxelSize } = src.metadata!;
+    paintBrushStroke(
+      volume,
+      voxelCount,
+      convertSectionToIndex(viewState.section, new Vector3(...voxelSize)),
+      viewer.getResolution(),
+      start,
+      end,
+      width,
+      value
     );
-    const pen = Math.floor(0.5 * (width - 1));
-    //  < width >
-    // p0 ------ p1
-    // |           ^
-    // |    C      width
-    // |           v
-    // p2
-    const p0 = convertViewerPointToVolumeIndex(viewer, sx - pen, sy - pen);
-    const p1 = convertViewerPointToVolumeIndex(viewer, sx + pen, sy - pen);
-    const p2 = convertViewerPointToVolumeIndex(viewer, sx - pen, sy + pen);
-    const u = new Vector3(p2.x - p0.x, p2.y - p0.y, p2.z - p0.z);
-
-    // p0 to p1
-    processVoxelsOnLine(p0, p1, a => {
-      // p0 to p2
-      processVoxelsOnLine(a, a.clone().add(u), b => {
-        // Stroke
-        processVoxelsOnLine(b, b.clone().add(v), voxel => {
-          if (isVoxelInBounds(voxel, voxelCount)) {
-            volume.writePixelAt(value, voxel.x, voxel.y, voxel.z);
-          }
-        });
-      });
-    });
   }
 
   /**

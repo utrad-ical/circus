@@ -385,6 +385,25 @@ const getCenterOfLabel = (
   }
 };
 
+// Keep the entire saved field of view centered at a uniform physical scale.
+function fitRulerSection(section: Section, [width, height]: Vector2D): Section {
+  if (width <= 0 || height <= 0) return section;
+  const { origin, xAxis, yAxis } = rs.vectorizeSection(section);
+  const xSpacing = xAxis.length() / width;
+  const ySpacing = yAxis.length() / height;
+  if (xSpacing === ySpacing || !xSpacing || !ySpacing) return section;
+
+  const axis = xSpacing < ySpacing ? xAxis : yAxis;
+  const factor = Math.max(xSpacing, ySpacing) / Math.min(xSpacing, ySpacing);
+  origin.addScaledVector(axis, (1 - factor) / 2);
+  axis.multiplyScalar(factor);
+  return {
+    origin: origin.toArray(),
+    xAxis: xAxis.toArray(),
+    yAxis: yAxis.toArray()
+  };
+}
+
 export const setRecommendedDisplay = (
   composition: rs.Composition,
   viewers: rs.Viewer[],
@@ -393,18 +412,17 @@ export const setRecommendedDisplay = (
   switch (label.type) {
     case 'ruler': {
       const center = getCenterOfLabel(composition, label);
-      const reproduceSection = label.data.section;
-      const reproduceOrientation = detectOrthogonalSection(reproduceSection);
+      const savedSection = label.data.section;
+      const reproduceOrientation = detectOrthogonalSection(savedSection);
       viewers
         .filter(viewer => viewer.getComposition() === composition)
         .forEach(viewer => {
           const prevState = viewer.getState();
           if (!prevState) return;
+          const section = fitRulerSection(savedSection, viewer.getResolution());
           switch (prevState.type) {
             case '2d': {
-              viewer.setState({
-                ...sectionTo2dViewState(prevState, reproduceSection)
-              });
+              viewer.setState(sectionTo2dViewState(prevState, section));
               break;
             }
             case 'mpr':
@@ -412,10 +430,7 @@ export const setRecommendedDisplay = (
               {
                 const orientation = detectOrthogonalSection(prevState.section);
                 if (orientation === reproduceOrientation) {
-                  viewer.setState({
-                    ...prevState,
-                    section: reproduceSection
-                  });
+                  viewer.setState({ ...prevState, section });
                 } else {
                   focusBy(viewer, center);
                 }

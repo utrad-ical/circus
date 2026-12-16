@@ -16,12 +16,17 @@ export const setOrthogonalOrientation = (orientation: OrientationString) => {
     if (initialViewState.type !== 'mpr') return;
     const src = viewer.getComposition()!.imageSource as rs.MprImageSource;
     const mmDim = src.mmDim();
+    const { voxelCount, voxelSize } = src.metadata!;
+    const axis =
+      orientation === 'axial' ? 2 : orientation === 'coronal' ? 1 : 0;
+    const middle = Math.floor(voxelCount[axis] / 2);
     const newState: rs.MprViewState = {
       ...initialViewState,
       section: createOrthogonalMprSection(
         viewer.getResolution(),
         mmDim,
-        orientation
+        orientation,
+        (middle + 0.5) * voxelSize[axis]
       )
     };
     return newState;

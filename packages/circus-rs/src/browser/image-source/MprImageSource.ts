@@ -1,6 +1,7 @@
 import type { ViewStateResizeTransformer } from './ImageSource.ts';
 import ImageSource from './ImageSource.ts';
 import type ViewState from '../ViewState.ts';
+import { sliceCenter } from '../slice-navigation.ts';
 import type Viewer from '../viewer/Viewer.ts';
 import {
   createOrthogonalMprSection,
@@ -30,7 +31,15 @@ export default abstract class MprImageSource extends ImageSource {
       type: 'mpr',
       window,
       interpolationMode: 'trilinear',
-      section: createOrthogonalMprSection(viewer.getResolution(), this.mmDim())
+      section: createOrthogonalMprSection(
+        viewer.getResolution(),
+        this.mmDim(),
+        'axial',
+        sliceCenter(
+          Math.floor(metadata.voxelCount[2] / 2),
+          metadata.voxelSize[2]
+        )
+      )
     };
   }
 

@@ -1,4 +1,4 @@
-import React, { createContext, useContext } from 'react';
+import React, { createContext, useContext, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   MyListCreate,
@@ -17,13 +17,78 @@ import MenuItem from './MenuItem.tsx';
 import Tooltip from './Tooltip.tsx';
 import styles from './MyListStar.module.css';
 
-type Change = { myListId: string; checked: boolean } | ListSettings;
+type Toggle = { myListId: string; checked: boolean; shared?: boolean };
+type Change = Toggle | ListSettings;
 type Resource = { resourceType: MyListResourceType; resourceId: string };
 
 export const CurrentMyList = createContext<{
   myListId: string;
   deselect: (ids: string[]) => void;
 } | null>(null);
+
+const SharedLists = (
+  props: Resource & {
+    pending: boolean;
+    onToggle: (toggle: Toggle) => void;
+  }
+) => {
+  const { resourceType, resourceId, pending, onToggle } = props;
+  const [expanded, setExpanded] = useState(false);
+  const lists = useLoginUser().sharedMyLists.filter(
+    l => l.sharedMyList.resourceType === resourceType
+  );
+  const memberships = useQuery({
+    ...myListMembershipsQuery(resourceType, resourceId, 'shared'),
+    enabled: expanded
+  });
+  if (!lists.length) return null;
+  return (
+    <>
+      <MenuItem divider />
+      <MenuItem
+        keepOpen
+        expanded={expanded}
+        onSelect={() => setExpanded(!expanded)}
+      >
+        <Icon
+          icon={
+            expanded ? 'material-arrow_drop_up' : 'material-arrow_drop_down'
+          }
+        />
+        Shared ({lists.length})
+      </MenuItem>
+      {expanded &&
+        (memberships.isError ? (
+          <MenuItem keepOpen onSelect={() => memberships.refetch()}>
+            Retry loading lists
+          </MenuItem>
+        ) : memberships.isPending ? (
+          <MenuItem disabled>Loading…</MenuItem>
+        ) : (
+          lists.map(
+            ({ owner, sharedMyList: { myListId, name, indicator } }) => {
+              const checked = memberships.data.includes(myListId);
+              return (
+                <MenuItem
+                  key={myListId}
+                  type="checkbox"
+                  checked={checked}
+                  disabled={pending}
+                  onSelect={() => onToggle({ myListId, checked, shared: true })}
+                >
+                  <MyListIndicator indicator={indicator} />
+                  <span>
+                    {name}
+                    <small className={styles.owner}>{owner}</small>
+                  </span>
+                </MenuItem>
+              );
+            }
+          )
+        ))}
+    </>
+  );
+};
 
 const MyListMenu = (
   props: Resource & {
@@ -65,10 +130,16 @@ const MyListMenu = (
         myListId = change.myListId;
       }
       const remove = 'checked' in change && change.checked;
-      await patchMyListItems(client, resourceType, myListId, {
-        operation: remove ? 'remove' : 'add',
-        resourceIds: [resourceId]
-      });
+      await patchMyListItems(
+        client,
+        resourceType,
+        myListId,
+        {
+          operation: remove ? 'remove' : 'add',
+          resourceIds: [resourceId]
+        },
+        'shared' in change && change.shared ? 'shared' : 'owned'
+      );
       if (remove && current?.myListId === myListId)
         current.deselect([resourceId]);
     }
@@ -116,6 +187,12 @@ const MyListMenu = (
         <MenuItem disabled={isPending} onSelect={createList}>
           <Icon icon="material-add" /> Create new list
         </MenuItem>
+        <SharedLists
+          resourceType={resourceType}
+          resourceId={resourceId}
+          pending={isPending}
+          onToggle={mutate}
+        />
       </DropdownButton>
     </Tooltip>
   );

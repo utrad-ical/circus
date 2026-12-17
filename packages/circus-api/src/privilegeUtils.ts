@@ -110,16 +110,26 @@ export const assertSeriesDomainAccess = (
   }
 };
 
-/**
- * Older revisions could change series without updating the cached domains.
- * Check all referenced series, including those only used by past revisions.
- */
-export const getAccessibleCaseDomains = async (
+export const assertCaseDomainAccess = (
+  userPrivileges: UserPrivilegeInfo,
+  domains: string[]
+) => {
+  if (
+    !domains?.length ||
+    !domains.every(d => userPrivileges.domains.includes(d))
+  )
+    throw httpError(
+      status.FORBIDDEN,
+      'You cannot access all domains of this case.'
+    );
+};
+
+export const getAccessibleRevisionDomains = async (
   models: Models,
   userPrivileges: UserPrivilegeInfo,
-  revisions: { series: { seriesUid: string }[] }[]
+  entries: { seriesUid: string }[]
 ) => {
-  const uids = new Set(revisions.flatMap(r => r.series.map(s => s.seriesUid)));
+  const uids = new Set(entries.map(s => s.seriesUid));
   const series = await models.series.aggregate([
     {
       $match: {

@@ -40,6 +40,20 @@ describe('search', () => {
     );
   });
 
+  test('denies access when the case has no cached domains', async t => {
+    const cases = apiTest.database.db.collection('clinicalCases');
+    const filter = { caseId: cid };
+    t.after(async () => {
+      await cases.updateOne(filter, { $set: { domains: ['sirius.org'] } });
+    });
+    await cases.updateOne(filter, { $set: { domains: [] } });
+    const res = await ax.dave.get('api/cases', {
+      params: { filter: JSON.stringify(filter) }
+    });
+    assert.equal(res.data.totalItems, 0);
+    assert.equal((await ax.dave.get(`api/cases/${cid}`)).status, 403);
+  });
+
   test('filters cases by patient name', async () => {
     const res = await ax.dave.get('api/cases', {
       params: {
@@ -905,7 +919,7 @@ describe('export-mhd', () => {
       latestRevision: revision,
       revisions: [revision],
       tags: [],
-      domains: [],
+      domains: ['sirius.org'],
       createdAt: new Date(),
       updatedAt: new Date()
     };

@@ -88,3 +88,38 @@ test('migration 028 removes runConfiguration and indexes jobs idempotently', asy
     )
   );
 });
+
+test('migration 029 rebuilds case domains from all revisions and can resume', async t => {
+  const { db } = (await modelsPromise).database;
+  await deleteAllCollections(db);
+  t.after(() => deleteAllCollections(db));
+  const file = new URL('./migrations/029-case-domains.js', import.meta.url);
+  const { up } = await import(file.href);
+  const cases = db.collection('clinicalCases');
+  const revision = (...uids: string[]) => ({
+    series: uids.map(seriesUid => ({ seriesUid }))
+  });
+  await db.collection('series').insertMany([
+    { seriesUid: '1', domain: 'a' },
+    { seriesUid: '2', domain: 'b' }
+  ]);
+  const revisions = [revision('1', '2'), revision('2')];
+  await cases.insertMany([
+    { caseId: 'stale', revisions, domains: ['b', 'obsolete'] },
+    { caseId: 'correct', revisions, domains: ['b', 'a'] },
+    { caseId: 'unresolved', revisions: [revision('1', '3')], domains: ['a'] }
+  ]);
+  await assert.rejects(up(db), /case unresolved/);
+  await db.collection('series').insertOne({ seriesUid: '3', domain: 'b' });
+  await up(db);
+  await up(db);
+  const getCase = (caseId: string) =>
+    cases.findOne({ caseId }, { projection: { _id: 0 } });
+  assert.deepEqual(await getCase('stale'), {
+    caseId: 'stale',
+    revisions,
+    domains: ['a', 'b']
+  });
+  assert.deepEqual((await getCase('correct'))?.domains, ['b', 'a']);
+  assert.deepEqual((await getCase('unresolved'))?.domains, ['a', 'b']);
+});

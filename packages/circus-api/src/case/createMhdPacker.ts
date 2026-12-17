@@ -80,7 +80,7 @@ export interface MhdPacker {
   prepare: (
     targets: CaseExportTarget[],
     fullOriginalVolume: boolean,
-    authorize?: (caseData: ModelEntries['clinicalCase']) => Promise<void>
+    authorize?: (caseData: ModelEntries['clinicalCase']) => void
   ) => Promise<PreparedExport>;
   /**
    * Packs the cases into an archive.
@@ -169,7 +169,7 @@ const createMhdPacker: FunctionService<
     for (const { caseId, revisionIndex } of targets) {
       const caseData = await models.clinicalCase.findById(caseId);
       if (!caseData) throw badRequest('Some cases do not exist.');
-      await authorize?.(caseData);
+      authorize?.(caseData);
       const revision =
         revisionIndex === undefined
           ? caseData.revisions.at(-1)

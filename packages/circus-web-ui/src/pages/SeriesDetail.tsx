@@ -17,6 +17,7 @@ const SeriesDetail: FC = () => {
   const { uid: seriesUid } = useParams({ from: '/app/series/$uid' });
   const { data: series } = useSuspenseQuery(seriesQuery(seriesUid));
   const [expanded, setExpanded] = useState(false);
+  const ranges = mr.initialize(series.images);
 
   return (
     <div className={classnames(styles.page, expanded && styles.expanded)}>
@@ -43,14 +44,15 @@ const SeriesDetail: FC = () => {
       </header>
       <div className={styles.columns}>
         <SeriesPreview
-          key={seriesUid}
-          series={series}
+          key={seriesUid + ':' + series.images}
+          seriesUid={seriesUid}
+          ranges={ranges}
           expanded={expanded}
           onToggleExpanded={() => setExpanded(value => !value)}
         />
-        <SeriesInfo series={series} />
+        <SeriesInfo series={series} count={mr.length(ranges)} />
+        <Parameters parameters={series.parameters} />
       </div>
-      <Parameters parameters={series.parameters} />
     </div>
   );
 };
@@ -75,12 +77,11 @@ const formatValue = (value: unknown): string => {
 const mm = (value: unknown) =>
   value != null && value !== '' ? formatValue(value) + ' mm' : null;
 
-const SeriesInfo: FC<{ series: Series }> = props => {
-  const { series } = props;
+const SeriesInfo: FC<{ series: Series; count: number }> = props => {
+  const { series, count } = props;
   const { parameters, images } = series;
   const { pixelSpacingX, pixelSpacingY, SliceThickness, SpacingBetweenSlices } =
     parameters;
-  const count = mr.length(mr.initialize(images));
 
   return (
     <div className={styles.info}>

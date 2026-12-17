@@ -5,6 +5,8 @@
 
 :global(.page-container):has(.expanded) {
   max-width: none;
+  flex: 1 0 0;
+  min-height: 0;
 }
 
 .page {
@@ -40,12 +42,23 @@
 .columns {
   display: grid;
   grid-template-columns: min(49%, 512px) minmax(0, 1fr);
-  gap: clamp(20px, 2.5vw, 36px);
+  column-gap: clamp(20px, 2.5vw, 36px);
   align-items: start;
 }
 
 .preview {
   min-width: 0;
+}
+
+.range {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 6px 10px;
+  margin-bottom: 6px;
+  background: var(--surface);
+  font-size: 15px;
 }
 
 .toolbar {
@@ -194,6 +207,7 @@
 }
 
 .parameters {
+  grid-column: 1 / -1;
   margin-top: 24px;
   border: 1px solid var(--rule);
   border-radius: 4px;
@@ -212,14 +226,26 @@
 }
 
 .expanded {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
   .columns {
-    grid-template-columns: minmax(0, 1fr);
+    display: block;
+    flex: 1 0 0;
+    min-height: 0;
+  }
+  .preview {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
   }
   .stage {
     aspect-ratio: auto;
-    height: max(280px, 100dvh - 212px);
+    flex: 1;
+    min-height: 280px;
   }
   .info {
+    margin-top: 32px;
     display: grid;
     gap: 32px;
     grid-template-columns: repeat(2, minmax(0, 1fr));

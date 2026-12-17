@@ -1,5 +1,5 @@
 import React, { type FC, useEffect, useLayoutEffect, useState } from 'react';
-import type { Series } from '@utrad-ical/circus-api-schema';
+import type * as mr from 'multi-integer-range';
 import * as rs from '@utrad-ical/circus-rs';
 import { useVolumeLoaders } from '@utrad-ical/circus-ui-kit';
 import Alert from '#components/Alert.tsx';
@@ -9,6 +9,7 @@ import ImageViewer, {
 } from '#components/ImageViewer.tsx';
 import LoadingIndicator from '#components/LoadingIndicator.tsx';
 import Button from '#components/Button.tsx';
+import Select from '#components/Select.tsx';
 import useLoginUser from '#utils/useLoginUser.ts';
 import styles from './SeriesDetail.module.css';
 
@@ -54,23 +55,53 @@ function fit(viewer: rs.Viewer) {
   );
 }
 
-const SeriesPreview: FC<{
-  series: Series;
+type PreviewProps = {
+  seriesUid: string;
   expanded: boolean;
   onToggleExpanded: () => void;
-}> = props => {
-  const { series, expanded, onToggleExpanded } = props;
-  const { seriesUid, images } = series;
-  const [start, end = start] = images.split('-').map(Number);
-  const entries = images
-    ? [
-        {
-          seriesUid,
-          partialVolumeDescriptor: { start, end, delta: 1 },
-          estimateWindowType: 'center' as const
-        }
-      ]
-    : [];
+};
+
+const SeriesPreview: FC<PreviewProps & { ranges: mr.MIR }> = props => {
+  const { ranges, ...preview } = props;
+  const [index, setIndex] = useState(0);
+  const range = ranges[index];
+  if (!range) return null;
+  return (
+    <div className={styles.preview}>
+      {ranges.length > 1 && (
+        <div className={styles.range}>
+          Preview range
+          <Select
+            size="small"
+            numericalValue
+            value={index}
+            onChange={setIndex}
+            options={Object.fromEntries(
+              ranges.map(([start, end], i) => [
+                i,
+                start === end
+                  ? `#${start} (1 image)`
+                  : `#${start}–${end} (${end - start + 1} images)`
+              ])
+            )}
+          />
+        </div>
+      )}
+      <RangePreview key={index} range={range} {...preview} />
+    </div>
+  );
+};
+
+const RangePreview: FC<PreviewProps & { range: mr.Range }> = props => {
+  const { seriesUid, expanded, onToggleExpanded, range } = props;
+  const [start, end] = range;
+  const entries = [
+    {
+      seriesUid,
+      partialVolumeDescriptor: { start, end, delta: 1 },
+      estimateWindowType: 'center' as const
+    }
+  ];
   const [volumeLoader] = useVolumeLoaders(entries, 'worker') ?? [];
   const [preview, setPreview] = useState<{
     composition: rs.Composition;
@@ -154,7 +185,7 @@ const SeriesPreview: FC<{
   const toggleLabel = expanded ? 'Restore preview size' : 'Expand preview';
 
   return (
-    <div className={styles.preview}>
+    <>
       <div className={styles.toolbar} role="group" aria-label="Image controls">
         {tools.map(([name, label]) => (
           <Button
@@ -212,7 +243,7 @@ const SeriesPreview: FC<{
             if (state?.type === 'mpr' || state?.type === '2d') setState(state);
           }}
         />
-        {!composition && !volumeError && images && <LoadingIndicator />}
+        {!composition && !volumeError && <LoadingIndicator />}
       </div>
       <div className={styles.readout}>
         {imageIndex !== undefined && (
@@ -235,7 +266,7 @@ const SeriesPreview: FC<{
         )}
       </div>
       {volumeError && <Alert variant="danger">{volumeError}</Alert>}
-    </div>
+    </>
   );
 };
 

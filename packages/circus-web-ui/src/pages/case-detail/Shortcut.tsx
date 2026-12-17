@@ -9,14 +9,16 @@ export const Shortcut = (props: { children: string | number }) => (
 export const ShortcutTooltip = (props: {
   label: string;
   shortcut: string;
+  hint?: string;
   children: ReactNode;
 }) => {
-  const { label, shortcut, children } = props;
+  const { label, shortcut, hint, children } = props;
   return (
     <Tooltip
       content={
         <>
           {label} <Shortcut>{shortcut}</Shortcut>
+          {hint && <small className={styles.hint}>{hint}</small>}
         </>
       }
       delay={200}

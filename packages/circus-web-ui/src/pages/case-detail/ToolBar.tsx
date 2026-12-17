@@ -119,8 +119,8 @@ const ToolBar: React.FC<{
   modifierKeyBehaviors: ModifierKeyBehaviors;
   planeFigureOption: PlaneFigureOption;
   layoutEnabled: boolean;
-  brushEnabled: boolean;
-  wandEnabled: boolean;
+  voxelDisabledReason?: string;
+  wandDisabledReason?: string;
   windowEnabled: boolean;
   windowPresets?: Project['windowPresets'];
   currentWindow: ViewWindow;
@@ -140,8 +140,8 @@ const ToolBar: React.FC<{
     modifierKeyBehaviors,
     planeFigureOption,
     layoutEnabled,
-    brushEnabled,
-    wandEnabled,
+    voxelDisabledReason,
+    wandDisabledReason,
     windowEnabled,
     windowPresets = [],
     currentWindow,
@@ -170,7 +170,7 @@ const ToolBar: React.FC<{
   ];
 
   const handleLineWidth = (widen: boolean) => () => {
-    if (!brushEnabled || disabled) return;
+    if (voxelDisabledReason || disabled) return;
     const pos = widthOptions.findIndex(
       lineWidth => lineWidth === String(toolOptions.lineWidth)
     );
@@ -290,7 +290,8 @@ const ToolBar: React.FC<{
           changeTool={onChangeTool}
           active={active}
           shortcut="B"
-          disabled={!brushEnabled || disabled}
+          disabled={disabled}
+          disabledReason={voxelDisabledReason}
         />
         <ToolButton
           name="eraser"
@@ -298,11 +299,12 @@ const ToolBar: React.FC<{
           changeTool={onChangeTool}
           active={active}
           shortcut="E"
-          disabled={!brushEnabled || disabled}
+          disabled={disabled}
+          disabledReason={voxelDisabledReason}
         />
         <DropdownButton
           id="line-width-dropdown"
-          disabled={!brushEnabled || disabled}
+          disabled={!!voxelDisabledReason || disabled}
           title={
             <span className={styles.lineWidth}>{toolOptions.lineWidth}</span>
           }
@@ -335,7 +337,8 @@ const ToolBar: React.FC<{
           changeTool={onChangeTool}
           active={active}
           shortcut="Shift+B"
-          disabled={!brushEnabled || disabled}
+          disabled={disabled}
+          disabledReason={voxelDisabledReason}
         />
         <ToolButton
           name="bucketEraser"
@@ -343,7 +346,8 @@ const ToolBar: React.FC<{
           changeTool={onChangeTool}
           active={active}
           shortcut="Shift+E"
-          disabled={!brushEnabled || disabled}
+          disabled={disabled}
+          disabledReason={voxelDisabledReason}
         />
         <ToolButton
           name="wand"
@@ -351,7 +355,8 @@ const ToolBar: React.FC<{
           changeTool={onChangeTool}
           active={active}
           shortcut="M"
-          disabled={!brushEnabled || !wandEnabled || disabled}
+          disabled={disabled}
+          disabledReason={wandDisabledReason}
         />
         <ToolButton
           name="wandEraser"
@@ -359,7 +364,8 @@ const ToolBar: React.FC<{
           changeTool={onChangeTool}
           active={active}
           shortcut="Shift+M"
-          disabled={!brushEnabled || !wandEnabled || disabled}
+          disabled={disabled}
+          disabledReason={wandDisabledReason}
         />
         &thinsp;
         <DropdownButton
@@ -551,21 +557,26 @@ const ToolButton: React.FC<{
   changeTool: any;
   shortcut: string;
   disabled?: boolean;
+  disabledReason?: string;
   children?: React.ReactNode;
   dialogLabel?: string;
 }> = props => {
-  const { name, icon, active, changeTool, disabled, shortcut, children } =
+  const { name, icon, active, changeTool, disabledReason, shortcut, children } =
     props;
+  const disabled = props.disabled || !!disabledReason;
 
   const handleClick = () => !disabled && changeTool(name);
   useKeyboardShortcut(shortcut, handleClick);
 
   const style = active === name ? 'primary' : 'default';
   const iconSpan = <Icon icon={icon} />;
-  const label = name[0].toUpperCase() + name.slice(1);
+  const label = (name[0].toUpperCase() + name.slice(1)).replace(
+    /([a-z])([A-Z])/g,
+    '$1 $2'
+  );
 
   return (
-    <ShortcutTooltip label={label} shortcut={shortcut}>
+    <ShortcutTooltip label={label} shortcut={shortcut} hint={disabledReason}>
       {children ? (
         <SplitButton
           title={iconSpan}

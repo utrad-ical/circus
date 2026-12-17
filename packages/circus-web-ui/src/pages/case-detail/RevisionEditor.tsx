@@ -282,10 +282,6 @@ const RevisionEditor: React.FC<{
   const activeSeriesMetadata =
     compositions[editingData.activeSeriesIndex].metadata;
 
-  const wandEnabled =
-    !volumeLoadingErrors[editingData.activeSeriesIndex] &&
-    volumeLoadingProgresses[editingData.activeSeriesIndex] === 1;
-
   const windowEnabled = !(
     metaLoadedAll &&
     compositions.every(comp => comp.metadata!.pixelFormat === 'rgba8')
@@ -365,6 +361,22 @@ const RevisionEditor: React.FC<{
     activeToolName,
     setActiveTool
   ]);
+
+  const voxelDisabledReason = activeLabelIsVoxel
+    ? undefined
+    : 'Select a voxel label to use this tool.';
+  const volume = loading[editingData.activeSeriesIndex];
+  const wandDisabledReason =
+    voxelDisabledReason ??
+    (volume?.error
+      ? 'Volume unavailable.'
+      : volume?.progress === 1
+        ? undefined
+        : `Loading volume… ${Math.floor((volume?.progress ?? 0) * 100)}%`);
+  // ImageViewer defaults to Pager while the selected Wand is unavailable.
+  const [paging, setPaging] = useState(false);
+  const suspendWand =
+    activeTool instanceof rs.WandTool && (!!wandDisabledReason || paging);
 
   const handleChangeLayoutKind = (kind: c.LayoutKind) => {
     updateEditingData(d => {
@@ -852,6 +864,26 @@ const RevisionEditor: React.FC<{
     ]
   );
 
+  const holdPager = (event: React.MouseEvent | React.TouchEvent) => {
+    if (suspendWand && event.target instanceof HTMLCanvasElement) {
+      setPaging(true);
+    }
+  };
+
+  useEffect(() => {
+    if (!paging) return;
+    // Let Pager finish the drag and release pointer lock before restoring Wand.
+    const controller = new AbortController();
+    const finish = () => requestAnimationFrame(() => setPaging(false));
+    for (const type of ['mouseup', 'touchend', 'touchcancel', 'blur']) {
+      window.addEventListener(type, finish, {
+        capture: type !== 'blur',
+        signal: controller.signal
+      });
+    }
+    return () => controller.abort();
+  }, [paging]);
+
   const handleChangeActiveLayoutKey = (id?: string | number) => {
     if (!id || editingData.activeLayoutKey === id) return;
     const key = typeof id === 'string' ? id : editingData.layoutItems[id].key;
@@ -1045,9 +1077,13 @@ const RevisionEditor: React.FC<{
           </Collapser>
         )}
       </SideContainer>
-      <div className={styles.main}>
+      <div
+        className={styles.main}
+        onMouseDownCapture={holdPager}
+        onTouchStartCapture={holdPager}
+      >
         <ToolBar
-          active={activeToolName}
+          active={suspendWand ? 'pager' : activeToolName}
           onChangeTool={setActiveTool}
           toolOptions={toolOptions}
           setToolOption={setToolOption}
@@ -1056,14 +1092,14 @@ const RevisionEditor: React.FC<{
           modifierKeyBehaviors={modifierKeyBehaviors}
           planeFigureOption={planeFigureOption}
           onChangeLayoutKind={handleChangeLayoutKind}
-          wandEnabled={wandEnabled}
+          voxelDisabledReason={voxelDisabledReason}
+          wandDisabledReason={wandDisabledReason}
           windowEnabled={windowEnabled}
           windowPresets={projectData.windowPresets}
           currentWindow={currentWindow}
           onApplyWindow={handleApplyWindow}
           onDismissWindow={dismissWindow}
           onMagnify={handleMagnify}
-          brushEnabled={editorEnabled}
           layoutEnabled={layoutEnabled}
           disabled={busy}
         />
@@ -1082,7 +1118,7 @@ const RevisionEditor: React.FC<{
             updateEditingData={updateEditingData}
             compositions={compositions}
             stateChanger={stateChanger}
-            tool={activeTool}
+            tool={suspendWand ? undefined : activeTool}
             onCreateViewer={handleCreateViewer}
             onDestroyViewer={handleDestroyViewer}
             initialStateSetter={initialStateSetter}

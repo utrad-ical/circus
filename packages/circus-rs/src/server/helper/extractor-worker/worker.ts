@@ -1,4 +1,6 @@
-import dicomImageExtractor from '../../../dicom/dicomImageExtractor.ts';
+import dicomImageExtractor, {
+  UnsupportedDicomError
+} from '../../../dicom/dicomImageExtractor.ts';
 import { type MessagePort, parentPort } from 'worker_threads';
 
 if (!parentPort) throw new Error('Worker invoked incorrectly');
@@ -11,11 +13,11 @@ parentPort!.on(
     try {
       const result = extract(input);
       port.postMessage(result);
-    } catch (err: any) {
-      // returning a string means an error
-      port.postMessage(
-        typeof err === 'string' ? err : (err.message ?? 'Unknown error')
-      );
+    } catch (err) {
+      port.postMessage({
+        error: err instanceof Error ? err.message : String(err),
+        unsupported: err instanceof UnsupportedDicomError
+      });
     }
   }
 );

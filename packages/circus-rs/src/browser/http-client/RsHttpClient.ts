@@ -43,11 +43,11 @@ export default class RsHttpClient {
       headers.set('Authorization', `Bearer ${this.token}`);
     }
     const response = await fetch(url, { headers, signal: abortSignal });
-    const data = await readResponse(response, responseType);
     if (!response.ok) {
-      throw new RsHttpError(response, data);
+      // Even binary endpoints return JSON on failure.
+      throw new RsHttpError(response, await readResponse(response, 'json'));
     }
-    return data;
+    return readResponse(response, responseType);
   }
 }
 
@@ -55,7 +55,16 @@ class RsHttpError extends Error {
   readonly response: { status: number; data: unknown; headers: Headers };
 
   constructor(response: Response, data: unknown) {
-    super(`Request failed with status code ${response.status}`);
+    // Standalone RS uses message, the embedded API uses error.
+    const body = data as { message?: unknown; error?: unknown } | null;
+    const message = body?.message ?? body?.error;
+    super(
+      response.status === 500
+        ? 'The image server could not load the series.'
+        : typeof message === 'string' && message
+          ? message
+          : `Request failed with status code ${response.status}`
+    );
     this.name = 'RsHttpError';
     this.response = {
       status: response.status,

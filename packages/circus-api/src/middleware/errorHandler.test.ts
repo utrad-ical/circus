@@ -220,7 +220,9 @@ test('correlates embedded RS volume load failures with the HTTP request', async 
   const rsSeriesRoutes = await loader.get('rsSeriesRoutes');
   app.route('/rs/series', rsSeriesRoutes());
   const response = await app.request('/rs/series/1.2.3.4/volume');
-  assert.equal(response.status, 404);
+  assert.equal(response.status, 500);
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  assert.deepEqual(await response.json(), { error: 'Internal server error.' });
   const requestId = response.headers.get('X-Request-Id');
   assert.ok(requestId);
   assert.equal(lines.length, 2);
@@ -228,13 +230,13 @@ test('correlates embedded RS volume load failures with the HTTP request', async 
   assert.partialDeepStrictEqual(failure, {
     component: 'rs',
     requestId,
-    msg: 'Failed to load RS volume'
+    msg: 'Unexpected request error'
   });
   assert.partialDeepStrictEqual(access, {
     component: 'rs',
     requestId,
     route: '/rs/series/:sid/volume',
-    status: 404
+    status: 500
   });
   assert.doesNotMatch(lines.join(''), /Synthetic volume load failure/);
 });

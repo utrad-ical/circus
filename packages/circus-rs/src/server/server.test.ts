@@ -80,6 +80,17 @@ const startTestServer = async (config: any) => {
   const image = await dicomImage();
   for (let i = 1; i <= 20; i++) await series.save(i, image);
 
+  // Change just the photometric interpretation without shifting the DICOM tags.
+  const unsupported = Buffer.from(image);
+  const offset = unsupported.indexOf('MONOCHROME2');
+  assert.ok(offset >= 0);
+  unsupported.write('YBR_FULL   ', offset);
+  const color = await dicomFileRepository.getSeries('1.2.3.4.6');
+  await color.save(1, unsupported);
+  const mixed = await dicomFileRepository.getSeries('1.2.3.4.7');
+  await mixed.save(1, image);
+  await mixed.save(2, unsupported);
+
   // Start app
   const app = await loader.get('rsServer');
   const server = await new Promise<Server>(resolve => {
@@ -128,7 +139,26 @@ describe('without auth', () => {
       assert.equal(res.headers.get('access-control-allow-methods'), 'GET');
     });
 
-    // test.skip('returns 404 for a nonexistent series');
+    test('returns 404 for a nonexistent series', async () => {
+      const response = await request('/series/1.2.3.4.8/metadata');
+      assert.equal(await readStatus(response), status.NOT_FOUND);
+    });
+
+    test('keeps unsupported formats distinct from missing series, including later images', async () => {
+      const client = new RsHttpClient(origin);
+      for (const id of ['1.2.3.4.6', '1.2.3.4.7']) {
+        const res = await request('/series/' + id + '/metadata');
+        assert.equal(res.status, status.NOT_IMPLEMENTED);
+        assert.equal(res.headers.get('cache-control'), 'no-store');
+        assert.partialDeepStrictEqual(await res.json(), {
+          message: 'Unsupported DICOM pixel format (YBR_FULL).'
+        });
+        await assert.rejects(
+          client.request('series/' + id + '/volume', {}, 'arraybuffer'),
+          { message: 'Unsupported DICOM pixel format (YBR_FULL).' }
+        );
+      }
+    });
 
     describe('metadata', () => {
       test('returns no window by default', async () => {

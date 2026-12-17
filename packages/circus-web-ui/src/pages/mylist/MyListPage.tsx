@@ -89,8 +89,8 @@ const ListContents = <T,>(props: Props<T> & { myListId: string }) => {
       {!owned && !shared && <p>View only</p>}
       {hidden > 0 && (
         <Alert>
-          {hidden === 1 ? '1 item is' : `${hidden} items are`} hidden because
-          you do not have access.
+          {hidden === 1 ? '1 item is' : `${hidden} items are`} hidden. Some
+          items may have been deleted or require additional permissions.
         </Alert>
       )}
       <CurrentMyList.Provider value={{ myListId, deselect }}>

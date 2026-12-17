@@ -27,6 +27,8 @@ export interface ViewerEventMap {
     state: ViewState;
   };
   imageReady: void;
+  /** Cancel to replace the default canvas message with application UI. */
+  imageError: { error: Error; message: string };
   compositionChange: Composition;
   toolchanged: { before: Tool | undefined; after: Tool | undefined };
 }
@@ -65,6 +67,7 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
   private boundEventHandler: (event: MouseEvent | TouchEvent) => void;
 
   private imageReady: boolean = false;
+  private imageFailure?: { message: string; show: boolean };
 
   private isDragging: boolean = false;
 
@@ -168,6 +171,24 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
     if (this.canvas.height !== height) this.canvas.height = height;
   }
 
+  // A failed image can clear the view state before mouseup reaches the viewer.
+  private endDrag() {
+    if (!this.isDragging) return;
+    this.isDragging = false;
+    for (const type of [
+      'mousemove',
+      'mouseup',
+      'touchmove',
+      'touchend'
+    ] as const) {
+      document.documentElement.removeEventListener(
+        type,
+        this.boundEventHandler
+      );
+      this.canvas.addEventListener(type, this.boundEventHandler);
+    }
+  }
+
   private canvasEventHandler(originalEvent: MouseEvent | TouchEvent): void {
     // Suppress all event when the viewer is not initialized
     if (!this.composition || !this.viewState) return;
@@ -192,21 +213,7 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
     } else if (this.isDragging) {
       if (eventType === 'mouseup' || eventType === 'touchend') {
         eventType = 'dragend';
-        this.isDragging = false;
-        this.canvas.addEventListener('touchend', this.boundEventHandler);
-        this.canvas.addEventListener('touchmove', this.boundEventHandler);
-        this.canvas.addEventListener('mouseup', this.boundEventHandler);
-        this.canvas.addEventListener('mousemove', this.boundEventHandler);
-        documentElement.removeEventListener(
-          'mousemove',
-          this.boundEventHandler
-        );
-        documentElement.removeEventListener('mouseup', this.boundEventHandler);
-        documentElement.removeEventListener(
-          'touchmove',
-          this.boundEventHandler
-        );
-        documentElement.removeEventListener('touchend', this.boundEventHandler);
+        this.endDrag();
       } else if (eventType === 'mousemove' || eventType === 'touchmove') {
         eventType = 'drag';
         originalEvent.preventDefault();
@@ -254,7 +261,7 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
    */
   public renderAnnotations(): void {
     const comp = this.composition;
-    if (!comp || this.pendingResolution) return;
+    if (!comp || this.imageFailure || this.pendingResolution) return;
 
     const image = this.cachedSourceImage;
     if (image) this.renderImageDataToCanvas(image);
@@ -316,6 +323,7 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
    * boolean indicating whether actual rendering happened (true) or not (false).
    */
   public render(): Promise<boolean> {
+    if (this.imageFailure) return Promise.resolve(false);
     // Wait only if there is another render() in progress
     let waiter: Promise<void> = Promise.resolve();
     if (!this.composition) {
@@ -328,7 +336,8 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
     const current = this.currentRender;
     // A failed draw must not reject the next queued request as well.
     if (current) waiter = waiter.then(() => current.catch(() => {}));
-    const src = this.composition!.imageSource;
+    const composition = this.composition;
+    const src = composition.imageSource;
 
     const p: Promise<boolean> = waiter.then(async () => {
       const viewState = this.requestingViewState || this.viewState;
@@ -365,7 +374,11 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
           if (!this.nextRender) {
             drawResult
               .next()
-              .then(drawResult => handleImageDraw(drawnState, drawResult));
+              .then(drawResult => handleImageDraw(drawnState, drawResult))
+              .catch(error => {
+                if (this.currentRender === p)
+                  this.failImage(composition, error);
+              });
           }
         } else {
           this.cachedSourceImageIsDraft = false;
@@ -418,6 +431,12 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
     // Remember this render() call as the most recent one,
     // possibly overwriting and expiring the previous nextRender
     this.nextRender = p;
+    // Internal callers render without awaiting. Preserve rejection for callers
+    // that explicitly await render(), but ignore obsolete draws.
+    p.catch(error => {
+      if (!this.nextRender || this.nextRender === p)
+        this.failImage(composition, error);
+    });
     return p;
   }
 
@@ -433,7 +452,7 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
    */
   public setState(viewState: ViewState): void {
     const prevRequestingState = this.requestingViewState || this.viewState;
-    if (prevRequestingState === viewState) return;
+    if (this.imageFailure || prevRequestingState === viewState) return;
 
     this.requestingViewState = viewState;
     this.emit('requestingStateChange', {
@@ -470,6 +489,7 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
 
   private detachCurrentComposition(): void {
     if (!this.composition) return;
+    this.endDrag();
     // An outstanding worker reply must never paint over another series.
     this.currentRender = null;
     if (this.pendingResolution) this.setResolution(...this.pendingResolution);
@@ -481,6 +501,7 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
     this.composition.removeEventListener('viewerChange', this.boundRender);
     this.composition.unregisterViewer(this);
     this.composition = undefined;
+    this.imageFailure = undefined;
   }
 
   /**
@@ -510,19 +531,80 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
     if (this.canvas.width && this.canvas.height)
       this.startLoadingIndicator(composition);
 
-    // Wait for image source to be ready
-    composition.imageSource.ready().then(() => {
-      if (this.composition !== composition) return; // ignore stale source
-      this.imageReady = true;
-      this.initializeView();
-    });
+    const source = composition.imageSource;
+    source
+      .ready()
+      .then(() => {
+        if (this.composition !== composition) return;
+        this.imageReady = true;
+        this.initializeView();
+        return source.loaded?.();
+      })
+      .catch(error => this.failImage(composition, error));
     this.composition.addEventListener('viewerChange', this.boundRender);
     this.emit('compositionChange', composition);
   }
 
+  private failImage(composition: Composition, cause: unknown) {
+    if (this.composition !== composition || this.imageFailure || this.disposed)
+      return;
+    const error = cause instanceof Error ? cause : new Error(String(cause));
+    const message = error.message || 'Unable to display the image.';
+    const failure = { message, show: false };
+    this.imageFailure = failure;
+    this.endDrag();
+    this.imageReady = false;
+    this.cancelNextRender();
+    this.currentRender = null;
+    this.abortController.abort();
+    this.viewState = this.requestingViewState = undefined;
+    this.cachedSourceImage = undefined;
+    if (this.pendingResolution) this.setResolution(...this.pendingResolution);
+    this.canvas
+      .getContext('2d')
+      ?.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    failure.show = this.dispatchEvent(
+      new CustomEvent<ViewerEventMap['imageError']>('imageError', {
+        cancelable: true,
+        detail: { error, message }
+      })
+    );
+    if (this.imageFailure === failure) this.drawImageError();
+  }
+
+  private drawImageError() {
+    if (!this.imageFailure?.show) return;
+    const { width, height } = this.canvas;
+    const ctx = this.canvas.getContext('2d');
+    if (!ctx || !width || !height) return;
+    ctx.save();
+    ctx.fillStyle = '#151515';
+    ctx.fillRect(0, 0, width, height);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'white';
+    ctx.font = 'bold 16px sans-serif';
+    const maxWidth = Math.max(1, width - 24);
+    ctx.fillText('Image unavailable', width / 2, height / 2 - 14, maxWidth);
+    ctx.font = '14px sans-serif';
+    ctx.fillStyle = '#ddd';
+    ctx.fillText(
+      this.imageFailure.message,
+      width / 2,
+      height / 2 + 12,
+      maxWidth
+    );
+    ctx.restore();
+  }
+
   private startLoadingIndicator(composition: Composition): void {
     const drawLoadingIndicator = (time: number) => {
-      if (this.viewState || this.disposed || this.composition !== composition)
+      if (
+        this.imageFailure ||
+        this.viewState ||
+        this.disposed ||
+        this.composition !== composition
+      )
         return;
       const ctx = this.canvas.getContext('2d')!;
       this.loadingIndicator(ctx, time);
@@ -577,6 +659,12 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
     if (!width || !height) return;
     const before = this.getResolution();
     if (width === before[0] && height === before[1]) return;
+
+    if (this.imageFailure) {
+      this.setResolution(width, height);
+      this.drawImageError();
+      return;
+    }
 
     // Start from the latest request, which may be ahead of the rendered state
     const prevState = this.getLatestState();

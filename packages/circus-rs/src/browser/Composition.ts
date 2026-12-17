@@ -38,7 +38,11 @@ export default class Composition extends TypedEventTarget<CompositionEventMap> {
   constructor(imageSource: ImageSource) {
     super();
     this.imageSource = imageSource;
-    imageSource.ready().then(() => (this.imageReady = true));
+    // Each attached viewer handles a rejected ready() independently.
+    imageSource.ready().then(
+      () => (this.imageReady = true),
+      () => {}
+    );
   }
 
   /**

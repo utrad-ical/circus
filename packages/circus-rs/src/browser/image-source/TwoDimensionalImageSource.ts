@@ -28,6 +28,7 @@ export default class TwoDimensionalImageSource extends ImageSource {
   public metadata: DicomVolumeMetadata | undefined;
   protected loadSequence: Promise<void> | undefined;
   private volume: DicomVolume | undefined;
+  private readonly transfer: Promise<void>;
   private cache: LRU<Promise<ImageBitmap>>;
   private backCanvas: HTMLCanvasElement;
 
@@ -52,9 +53,12 @@ export default class TwoDimensionalImageSource extends ImageSource {
     this.loadSequence = (async () => {
       this.metadata = await volumeLoader.loadMeta();
       this.volume = volumeLoader.loadController!.getVolume()!;
-      // A failure is reported via the load controller
-      volumeLoader.loadVolume().catch(() => {});
     })();
+    this.transfer = this.loadSequence.then(async () => {
+      await volumeLoader.loadVolume();
+    });
+    // Observe failures through loaded(), even if the viewer is attached later.
+    this.transfer.catch(() => {});
     this.cache = new LRU({ maxSize: maxCacheSize });
 
     const backCanvas = this.initializeBackCanvas();
@@ -101,6 +105,10 @@ export default class TwoDimensionalImageSource extends ImageSource {
 
     const state = sectionTo2dViewState(initialState, sectionDummy);
     return state;
+  }
+
+  public loaded() {
+    return this.transfer;
   }
 
   public async ready(): Promise<void> {

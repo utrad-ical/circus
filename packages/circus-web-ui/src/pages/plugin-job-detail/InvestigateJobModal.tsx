@@ -7,6 +7,8 @@ import { useCsResults } from '@utrad-ical/circus-ui-kit';
 import Icon from '#components/Icon.tsx';
 import { DialogBody, DialogHeader } from '#components/Dialog.tsx';
 import Tabs, { Tab } from '#components/Tabs.tsx';
+import type { Series } from '@utrad-ical/circus-api-schema';
+import SeriesInfoPopover from '#components/SeriesInfoPopover.tsx';
 import type { SeriesEntry } from '#components/SeriesSelector.tsx';
 import TimeDisplay from '#components/TimeDisplay.tsx';
 import UserDisplay from '#components/UserDisplay.tsx';
@@ -14,7 +16,10 @@ import React, { useEffect, useState } from 'react';
 import JobLog from './JobLog.tsx';
 import styles from './InvestigateJobModal.module.css';
 
-const InvestigateJobModal: React.FC<{}> = React.memo(props => {
+const InvestigateJobModal: React.FC<{
+  seriesData: Record<string, Series>;
+}> = React.memo(props => {
+  const { seriesData } = props;
   const { job, loadAttachment } = useCsResults();
   const { results, series, feedbacks } = job;
 
@@ -61,14 +66,9 @@ const InvestigateJobModal: React.FC<{}> = React.memo(props => {
                     <UserDisplay userEmail={job.userEmail} />
                   </td>
                 </tr>
-                <tr>
-                  <th>Series</th>
-                  <td>
-                    <SeriesEntries value={series} />
-                  </td>
-                </tr>
               </tbody>
             </table>
+            <SeriesEntries value={series} seriesData={seriesData} />
           </Tab>
           <Tab eventKey={2} title="Raw Results">
             <pre>{JSON.stringify(results, null, '  ')}</pre>
@@ -128,25 +128,61 @@ const InvestigateJobModal: React.FC<{}> = React.memo(props => {
   );
 });
 
-const SeriesEntries: React.FC<{ value: SeriesEntry[] }> = props => {
-  const { value } = props;
+const formatImages = (pvd: SeriesEntry['partialVolumeDescriptor']) => {
+  if (pvd === 'auto') return 'auto';
+  if (pvd.delta === 1 && pvd.end > pvd.start) return `${pvd.start}–${pvd.end}`;
+  return describePartialVolumeDescriptor(pvd);
+};
+
+const SeriesEntries: React.FC<{
+  value: SeriesEntry[];
+  seriesData: Record<string, Series>;
+}> = props => {
+  const { value, seriesData } = props;
   return (
-    <div className={styles.seriesEntries}>
-      {value.map((s, i) => (
-        <React.Fragment key={i}>
-          <div>#{i}</div>
-          <div>
-            {s.seriesUid} (
-            {s.partialVolumeDescriptor !== 'auto'
-              ? describePartialVolumeDescriptor(s.partialVolumeDescriptor!)
-              : 'auto'}
-            )
-          </div>
-        </React.Fragment>
-      ))}
-    </div>
+    <table
+      className={classnames(
+        table.table,
+        table.hover,
+        table.middle,
+        styles.seriesEntries
+      )}
+    >
+      <thead>
+        <tr>
+          <th>Series</th>
+          <th>Series Date</th>
+          <th>Modality</th>
+          <th className={styles.description}>Series Description</th>
+          <th>Images</th>
+          <th aria-label="Series information" />
+        </tr>
+      </thead>
+      <tbody>
+        {value.map(({ seriesUid, partialVolumeDescriptor: pvd }, i) => {
+          const series = seriesData[seriesUid];
+          return (
+            <tr key={i}>
+              <td>#{i}</td>
+              <td>
+                <TimeDisplay value={series.seriesDate} invalidLabel="—" />
+              </td>
+              <td>{series.modality}</td>
+              <td className={styles.description}>
+                {series.seriesDescription || '—'}
+              </td>
+              <td>{formatImages(pvd)}</td>
+              <td>
+                <SeriesInfoPopover series={series} pvd={pvd} />
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 };
+
 const FeedbackContent: React.FC<{ value: any }> = props => {
   const { value } = props;
   const [show, setShow] = useState(false);

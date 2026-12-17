@@ -1,5 +1,50 @@
 .seriesEntries {
-  display: grid;
-  grid-template-columns: auto auto;
-  gap: 3px;
+  margin-bottom: 0;
+
+  .description {
+    overflow-wrap: anywhere;
+  }
+  @media (width >= 700px) {
+    .description {
+      width: 35%;
+    }
+    > tbody > tr > td:last-child {
+      width: 1%;
+    }
+  }
+
+  @media (width < 700px) {
+    &,
+    > thead,
+    > tbody {
+      display: block;
+    }
+    > :is(thead, tbody) > tr {
+      display: grid;
+      grid-template-columns: 3.5em 1.5fr 4.75em minmax(3.8em, 1fr) 2.25em;
+      align-items: center;
+      border-top: 1px solid var(--border);
+      > :is(th, td) {
+        padding: 5px 3px;
+        border: 0;
+        overflow-wrap: anywhere;
+      }
+      > td:last-child > button {
+        padding-inline: 0;
+        width: 100%;
+      }
+      > th.description {
+        display: none;
+      }
+      > td.description {
+        grid-row: 2;
+        grid-column: 1 / -1;
+        padding-top: 0;
+      }
+    }
+  }
+
+  @media (width < 480px) {
+    font-size: min(0.875em, 3.8vw);
+  }
 }

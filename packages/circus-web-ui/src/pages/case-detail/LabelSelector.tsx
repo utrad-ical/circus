@@ -1,15 +1,8 @@
-import table from '#components/table.module.css';
-import { ActionPopover, PopoverPanel } from '#components/ActionPopover.tsx';
-import CopyToClipboardButton from '#components/CopyToClipboardButton.tsx';
+import SeriesInfoPopover from '#components/SeriesInfoPopover.tsx';
 import LoadingIndicator from '#components/LoadingIndicator.tsx';
-import type {
-  PartialVolumeDescriptor,
-  DicomVolumeMetadata
-} from '@utrad-ical/circus-rs';
-import { describePartialVolumeDescriptor } from '@utrad-ical/circus-rs';
+import type { DicomVolumeMetadata } from '@utrad-ical/circus-rs';
 import classNames from 'classnames';
 import Icon from '#components/Icon.tsx';
-import * as mr from 'multi-integer-range';
 import React, { useMemo, useRef, useState } from 'react';
 import type { Series } from '@utrad-ical/circus-api-schema';
 import { newViewerCellItem, performLayout } from './caseStore.ts';
@@ -198,17 +191,10 @@ const SeriesItem: React.FC<{
           onDoubleClick={ev => ev.stopPropagation()}
           onDragStart={ev => ev.stopPropagation()}
         >
-          <ActionPopover
-            title={<Icon icon="material-info" />}
-            aria-label="Series information"
-            popupLabel="Series information"
-            variant="link"
-          >
-            <SeriesInfo
-              series={seriesInfo}
-              pvd={series.partialVolumeDescriptor}
-            />
-          </ActionPopover>
+          <SeriesInfoPopover
+            series={seriesInfo}
+            pvd={series.partialVolumeDescriptor}
+          />
         </div>
       </span>
       <ul className={styles.caseLabelList}>
@@ -230,76 +216,6 @@ const SeriesItem: React.FC<{
         )}
       </ul>
     </li>
-  );
-};
-
-////////////////////////////////////////////////////////////////////////////////
-
-const SeriesInfo: React.FC<{
-  series: Series;
-  pvd: PartialVolumeDescriptor;
-}> = props => {
-  const { series, pvd } = props;
-
-  const images = mr.initialize(series.images);
-  const noPvd =
-    !pvd ||
-    (mr.min(images) === pvd.start &&
-      mr.max(images) === pvd.end &&
-      pvd.delta === 1);
-
-  const data: { [key: string]: React.ReactChild } = {
-    Modality: series.modality,
-    'Series Description': series.seriesDescription,
-    'Width / Height': `${series.width} / ${series.height}`,
-    Images: (
-      <>
-        {series.images}
-        {noPvd ? (
-          <> (Full)</>
-        ) : (
-          <>
-            {' '}
-            (<b>Partial:</b> {describePartialVolumeDescriptor(pvd)})
-          </>
-        )}
-      </>
-    ),
-    'Series Instance UID': (
-      <>
-        {series.seriesUid}{' '}
-        <CopyToClipboardButton size="xsmall" string={series.seriesUid} />
-      </>
-    ),
-    'Study Instance UID': (
-      <>
-        {series.studyUid}{' '}
-        <CopyToClipboardButton size="xsmall" string={series.studyUid} />
-      </>
-    ),
-    'Series Date': series.seriesDate ?? '',
-    Model: `${series.modelName} (${series.manufacturer})`
-  };
-
-  return (
-    <PopoverPanel
-      heading="Series information"
-      icon="circus-series"
-      className={styles.seriesInfo}
-    >
-      <table
-        className={classNames(table.table, table.condensed, table.striped)}
-      >
-        <tbody>
-          {Object.keys(data).map(k => (
-            <tr key={k}>
-              <th>{k}</th>
-              <td>{data[k]}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </PopoverPanel>
   );
 };
 

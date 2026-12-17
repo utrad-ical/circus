@@ -71,21 +71,13 @@ const useCompositions = (
     partialVolumeDescriptor: PartialVolumeDescriptor;
   }[]
 ) => {
-  const [results, setResults] = useState<
-    {
-      metadata?: DicomVolumeMetadata;
-      composition?: Composition;
-      progress: number;
-      /** Why the volume could not be loaded */
-      error?: string;
-    }[]
-  >(() =>
-    series.map(() => ({
-      metadata: undefined,
-      composition: undefined,
-      progress: 0
-    }))
-  );
+  // Progress updates must not rebuild annotations during a drag.
+  const [compositions, setCompositions] = useState<
+    { metadata?: DicomVolumeMetadata; composition?: Composition }[]
+  >(() => series.map(() => ({})));
+  const [loading, setLoading] = useState<
+    { progress: number; error?: string }[]
+  >(() => series.map(() => ({ progress: 0 })));
 
   const volumeLoaders = useVolumeLoaders(series, 'worker');
 
@@ -101,8 +93,8 @@ const useCompositions = (
       const reportError = (err: unknown) => {
         if (abortController.signal.aborted) return;
         const message = err instanceof Error ? err.message : String(err);
-        setResults(results =>
-          produce(results, draft => {
+        setLoading(prev =>
+          produce(prev, draft => {
             draft[volId].error = message;
           })
         );
@@ -137,16 +129,16 @@ const useCompositions = (
           composition.dispose()
         );
 
-        setResults(results => [
-          ...results.slice(0, volId),
-          { ...results[volId], metadata, composition },
-          ...results.slice(volId + 1)
+        setCompositions(prev => [
+          ...prev.slice(0, volId),
+          { metadata, composition },
+          ...prev.slice(volId + 1)
         ]);
 
         const progressListener: ProgressEventListener = event => {
           const { finished, total } = event.detail;
-          setResults(results =>
-            produce(results, draft => {
+          setLoading(prev =>
+            produce(prev, draft => {
               draft[volId].progress = (finished || 0) / (total || 1);
             })
           );
@@ -163,8 +155,8 @@ const useCompositions = (
           : volumeLoader.loadVolume());
         if (abortController.signal.aborted) return;
 
-        setResults(results =>
-          produce(results, draft => {
+        setLoading(prev =>
+          produce(prev, draft => {
             draft[volId].progress = 1;
           })
         );
@@ -177,16 +169,11 @@ const useCompositions = (
   }, [series, volumeLoaders]);
 
   useEffect(() => {
-    setResults(
-      series.map(() => ({
-        metadata: undefined,
-        composition: undefined,
-        progress: 0
-      }))
-    );
+    setCompositions(series.map(() => ({})));
+    setLoading(series.map(() => ({ progress: 0 })));
   }, [series]);
 
-  return results;
+  return { compositions, loading };
 };
 
 const RevisionEditor: React.FC<{
@@ -209,9 +196,7 @@ const RevisionEditor: React.FC<{
     refreshCounter,
     busy
   } = props;
-  const viewersRef = useRef<{ [key: string]: Viewer }>();
-  viewersRef.current ??= {};
-  const viewers = viewersRef.current;
+  const [viewers, setViewers] = useState<Record<string, Viewer>>({});
 
   const viewWindows = useRef<rs.ViewWindow[]>([]);
   const [currentWindow, setCurrentWindow] = useState<ViewWindow>({
@@ -323,13 +308,13 @@ const RevisionEditor: React.FC<{
   const activeSeries =
     editingData.revision.series[editingData.activeSeriesIndex];
 
-  const compositions = useCompositions(allSeries);
+  const { compositions, loading } = useCompositions(allSeries);
 
   const metaLoadedAll = compositions.every(comp => !!comp.metadata);
   const metadata = compositions.map(entry => entry.metadata);
 
-  const volumeLoadingProgresses = compositions.map(entry => entry.progress);
-  const volumeLoadingErrors = compositions.map(entry => entry.error);
+  const volumeLoadingProgresses = loading.map(entry => entry.progress);
+  const volumeLoadingErrors = loading.map(entry => entry.error);
   const activeSeriesMetadata =
     compositions[editingData.activeSeriesIndex].metadata;
 
@@ -779,21 +764,22 @@ const RevisionEditor: React.FC<{
     [stateChanger]
   );
 
-  const handleCreateViwer = useCallback(
+  const handleCreateViewer = useCallback(
     (viewer: Viewer, id?: string | number) => {
-      viewers[id!] = viewer;
+      setViewers(prev => ({ ...prev, [id!]: viewer }));
     },
-    [viewers]
+    []
   );
 
-  const handleDestroyViewer = useCallback(
-    (viewer: Viewer) => {
-      Object.keys(viewers).forEach(k => {
-        if (viewers[k] === viewer) delete viewers[k];
-      });
-    },
-    [viewers]
-  );
+  const handleDestroyViewer = useCallback((viewer: Viewer) => {
+    setViewers(prev => {
+      const next = { ...prev };
+      for (const key of Object.keys(next)) {
+        if (next[key] === viewer) delete next[key];
+      }
+      return next;
+    });
+  }, []);
 
   const handleReveal = () => {
     setRecommendedDisplay(
@@ -1104,7 +1090,7 @@ const RevisionEditor: React.FC<{
             compositions={compositions}
             stateChanger={stateChanger}
             tool={activeTool}
-            onCreateViewer={handleCreateViwer}
+            onCreateViewer={handleCreateViewer}
             onDestroyViewer={handleDestroyViewer}
             initialStateSetter={initialStateSetter}
             onViewStateChange={handleViewStateChange}

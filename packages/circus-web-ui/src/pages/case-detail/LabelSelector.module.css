@@ -70,3 +70,14 @@
     border-bottom: 3px solid gray;
   }
 }
+
+div.seriesInfo {
+  width: min(32em, 100vw - 2rem);
+  table {
+    margin: 0;
+    font-size: 0.875em;
+  }
+  th {
+    width: 34%;
+  }
+}

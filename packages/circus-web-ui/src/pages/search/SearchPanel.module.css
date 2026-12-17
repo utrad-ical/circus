@@ -18,10 +18,12 @@
   color: color-mix(in oklch, var(--theme) 75%, var(--text));
 }
 
+svg.bookmark,
 .bookmark[aria-pressed='true'] svg {
   fill: #ffcc26;
   stroke: light-dark(#926a00, #ffdc6d);
-  stroke-width: 40;
+  stroke-width: 72;
+  stroke-linejoin: round;
 }
 
 .error {

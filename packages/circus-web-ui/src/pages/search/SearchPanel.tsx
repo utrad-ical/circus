@@ -5,7 +5,12 @@ import {
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useAtomValue } from 'jotai';
 import React, { type FC, useEffect } from 'react';
-import Button from '#components/Button.tsx';
+import {
+  ActionPopover,
+  ConfirmPanel,
+  NameEditor
+} from '#components/ActionPopover.tsx';
+import useLoginUser from '#utils/useLoginUser.ts';
 import Icon from '#components/Icon.tsx';
 import type { UiFields } from '#components/searchCondition/model.ts';
 import SearchConditionBar from '#components/searchCondition/SearchConditionBar.tsx';
@@ -75,22 +80,20 @@ const SearchPanel: FC<{
   const handleChange = (node: SearchNode | null) =>
     goTo(printSearchQuery(node), presetName);
 
-  // Clicking a saved bookmark removes the preset.
-  const handleSavePresetClick = async () => {
-    if (presetName) {
-      if (!(await deletePreset(searchName, presetName))) return;
-      await loginManager.refreshUserInfo(true);
-      goTo(query);
-      return;
-    }
-    // The sort order and page size are saved, too, if not the defaults
-    const saved = await savePreset(
-      searchName,
-      { query, sort, limit },
-      presetOrigin
-    );
+  const presets =
+    useLoginUser().preferences[`${searchName}SearchPresets`] ?? [];
+  const exists = (name: string) => presets.some(p => p.name === name);
+  const defaultName = presetOrigin && exists(presetOrigin) ? presetOrigin : '';
+  const remove = async () => {
+    if (!presetName) return;
+    await deletePreset(searchName, presetName);
     await loginManager.refreshUserInfo(true);
-    if (saved) navigate({ to: presetPath, params: { presetName: saved } });
+    goTo(query);
+  };
+  const save = async (name: string) => {
+    await savePreset(searchName, { name, query, sort, limit });
+    await loginManager.refreshUserInfo(true);
+    navigate({ to: presetPath, params: { presetName: name } });
   };
 
   return (
@@ -104,18 +107,65 @@ const SearchPanel: FC<{
           onChange={handleChange}
           actions={
             <Tooltip content={presetAction} delay={200}>
-              <Button
+              <ActionPopover
+                key={presetName}
                 size="small"
                 variant="link"
-                icon={
-                  presetName ? 'material-bookmark-fill' : 'material-bookmark'
+                align="end"
+                title={
+                  <Icon
+                    icon={
+                      presetName
+                        ? 'material-bookmark-fill'
+                        : 'material-bookmark'
+                    }
+                  />
                 }
                 aria-label={presetAction}
+                popupLabel={presetAction}
                 className={styles.bookmark}
                 pressed={!!presetName}
                 disabled={!presetName && (!query || !!error)}
-                onClick={handleSavePresetClick}
-              />
+              >
+                {presetName ? (
+                  <ConfirmPanel
+                    heading="Remove search preset?"
+                    submitLabel="Remove"
+                    onSubmit={remove}
+                  >
+                    Remove <strong>{presetName}</strong> from your saved
+                    searches?
+                  </ConfirmPanel>
+                ) : (
+                  <NameEditor
+                    heading="Save search preset"
+                    icon="material-bookmark"
+                    value={defaultName}
+                    submitLabel="Save"
+                    validate={name => (name.length ? null : 'Enter a name.')}
+                    note={name =>
+                      exists(name)
+                        ? `The search preset “${name}” will be overwritten.`
+                        : 'A new search preset will be created.'
+                    }
+                    confirmation={name =>
+                      name !== defaultName && exists(name)
+                        ? {
+                            heading: 'Overwrite search preset?',
+                            submitLabel: 'Overwrite',
+                            message: (
+                              <>
+                                Replace the saved search settings for{' '}
+                                <strong>{name}</strong>?
+                              </>
+                            )
+                          }
+                        : undefined
+                    }
+                    onSave={save}
+                  />
+                )}
+              </ActionPopover>
             </Tooltip>
           }
         />

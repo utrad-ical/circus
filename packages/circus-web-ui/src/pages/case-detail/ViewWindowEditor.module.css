@@ -1,0 +1,54 @@
+div.window {
+  width: min(21em, 100vw - 2rem);
+}
+
+.target {
+  display: flex;
+  gap: 0.5em;
+  align-items: center;
+  margin-top: 0.8em;
+  font-weight: normal;
+  color: var(--muted);
+  font-size: 0.875em;
+  select {
+    border: none;
+    color: var(--text);
+    background-color: var(--bg);
+    cursor: pointer;
+  }
+}
+
+.fields {
+  display: flex;
+  gap: 0.75em;
+  font-size: 0.875em;
+  font-weight: bold;
+  input {
+    margin-top: 0.25em;
+    font-weight: normal;
+    font-size: 16px;
+  }
+}
+
+.presets {
+  display: grid;
+  margin-bottom: 0.7em;
+  max-height: min(20rem, 30dvh);
+  overflow: auto;
+  grid-template-columns: minmax(0, 1fr) auto auto 2.2em;
+  gap: 0.3em 0.6em;
+  button {
+    display: grid;
+    grid-template-columns: subgrid;
+    column-gap: inherit;
+    grid-column: 1 / -1;
+    align-items: center;
+    text-align: left;
+    white-space: normal;
+    span {
+      font-size: 0.875em;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+}

@@ -9,7 +9,7 @@ import { useLoginManager } from '#utils/loginManager.ts';
 import { patchMyListItems } from '#utils/myListItems.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
 import { myListMembershipsQuery } from '../queries.ts';
-import { editMyList, type ListSettings } from './MyListEditor.tsx';
+import { MyListEditor, type ListSettings } from './MyListEditor.tsx';
 import { MyListIndicator, indicatorNames } from './MyListIndicator.tsx';
 import DropdownButton from './DropdownButton.tsx';
 import Icon from './Icon.tsx';
@@ -145,11 +145,7 @@ const MyListMenu = (
     }
   });
 
-  const createList = async () => {
-    const settings = await editMyList();
-    if (settings) mutate(settings);
-  };
-
+  const [creating, setCreating] = useState(false);
   return (
     <Tooltip content={label} delay={200}>
       <DropdownButton
@@ -161,6 +157,9 @@ const MyListMenu = (
         aria-label={label}
         className={compact ? styles.compact : styles.star}
         disabled={pending}
+        editor={creating && <MyListEditor onSave={mutate} />}
+        popupLabel={creating ? 'Create new list' : undefined}
+        onClose={() => setCreating(false)}
       >
         <MenuItem header>My Lists</MenuItem>
         {retry ? (
@@ -184,7 +183,11 @@ const MyListMenu = (
           })
         )}
         {lists.length > 0 && <MenuItem divider />}
-        <MenuItem disabled={isPending} onSelect={createList}>
+        <MenuItem
+          disabled={isPending}
+          keepOpen
+          onSelect={() => setCreating(true)}
+        >
           <Icon icon="material-add" /> Create new list
         </MenuItem>
         <SharedLists

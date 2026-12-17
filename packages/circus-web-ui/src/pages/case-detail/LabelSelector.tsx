@@ -1,5 +1,6 @@
 import table from '#components/table.module.css';
-import Button from '#components/Button.tsx';
+import { ActionPopover, PopoverPanel } from '#components/ActionPopover.tsx';
+import CopyToClipboardButton from '#components/CopyToClipboardButton.tsx';
 import LoadingIndicator from '#components/LoadingIndicator.tsx';
 import type {
   PartialVolumeDescriptor,
@@ -8,11 +9,6 @@ import type {
 import { describePartialVolumeDescriptor } from '@utrad-ical/circus-rs';
 import classNames from 'classnames';
 import Icon from '#components/Icon.tsx';
-import Dialog, {
-  DialogBody,
-  DialogFooter,
-  DialogHeader
-} from '#components/Dialog.tsx';
 import * as mr from 'multi-integer-range';
 import React, { useMemo, useRef, useState } from 'react';
 import type { Series } from '@utrad-ical/circus-api-schema';
@@ -50,44 +46,24 @@ const LabelSelector: React.FC<{
   const activeLabel =
     activeLabelIndex >= 0 ? activeSeries.labels[activeLabelIndex] : null;
   const activeSeriesMetadata = metadata[activeSeriesIndex];
-  // Shown outside the draggable series items
-  const [infoSeriesIndex, setInfoSeriesIndex] = useState<number | null>(null);
-  const infoSeries =
-    infoSeriesIndex !== null ? revision.series[infoSeriesIndex] : undefined;
-
   return (
-    <>
-      <ul className={styles.seriesList}>
-        {revision.series.map((series, seriesIndex) => (
-          <SeriesItem
-            key={`${seriesIndex}:${series.seriesUid}`}
-            volumeLoadingProgress={volumeLoadingProgresses[seriesIndex]}
-            volumeLoadingError={volumeLoadingErrors[seriesIndex]}
-            editingData={editingData}
-            updateEditingData={updateEditingData}
-            seriesIndex={seriesIndex}
-            activeLabel={activeLabel}
-            disabled={disabled}
-            multipleSeriesShown={multipleSeriesShown}
-            metadata={activeSeriesMetadata}
-            onShowInfo={() => setInfoSeriesIndex(seriesIndex)}
-          />
-        ))}
-      </ul>
-      <Dialog
-        open={infoSeriesIndex !== null}
-        onClose={() => setInfoSeriesIndex(null)}
-        size="large"
-      >
-        {infoSeries && (
-          <SeriesInfo
-            series={seriesData[infoSeries.seriesUid]}
-            pvd={infoSeries.partialVolumeDescriptor}
-            onClose={() => setInfoSeriesIndex(null)}
-          />
-        )}
-      </Dialog>
-    </>
+    <ul className={styles.seriesList}>
+      {revision.series.map((series, seriesIndex) => (
+        <SeriesItem
+          key={`${seriesIndex}:${series.seriesUid}`}
+          volumeLoadingProgress={volumeLoadingProgresses[seriesIndex]}
+          volumeLoadingError={volumeLoadingErrors[seriesIndex]}
+          editingData={editingData}
+          updateEditingData={updateEditingData}
+          seriesIndex={seriesIndex}
+          activeLabel={activeLabel}
+          disabled={disabled}
+          multipleSeriesShown={multipleSeriesShown}
+          metadata={activeSeriesMetadata}
+          seriesInfo={seriesData[series.seriesUid]}
+        />
+      ))}
+    </ul>
   );
 };
 
@@ -105,7 +81,7 @@ const SeriesItem: React.FC<{
   disabled?: boolean;
   multipleSeriesShown: boolean;
   metadata: DicomVolumeMetadata | undefined;
-  onShowInfo: () => void;
+  seriesInfo: Series;
 }> = props => {
   const {
     seriesIndex,
@@ -117,7 +93,7 @@ const SeriesItem: React.FC<{
     disabled,
     multipleSeriesShown,
     metadata,
-    onShowInfo
+    seriesInfo
   } = props;
   const series = editingData.revision.series[seriesIndex];
 
@@ -212,8 +188,22 @@ const SeriesItem: React.FC<{
             </span>
           )}
         </div>
-        <div onClick={ev => ev.stopPropagation()}>
-          <Button variant="link" icon="material-info" onClick={onShowInfo} />
+        <div
+          onClick={ev => ev.stopPropagation()}
+          onDoubleClick={ev => ev.stopPropagation()}
+          onDragStart={ev => ev.stopPropagation()}
+        >
+          <ActionPopover
+            title={<Icon icon="material-info" />}
+            aria-label="Series information"
+            popupLabel="Series information"
+            variant="link"
+          >
+            <SeriesInfo
+              series={seriesInfo}
+              pvd={series.partialVolumeDescriptor}
+            />
+          </ActionPopover>
         </div>
       </span>
       {volumeLoadingError && (
@@ -249,9 +239,8 @@ const SeriesItem: React.FC<{
 const SeriesInfo: React.FC<{
   series: Series;
   pvd: PartialVolumeDescriptor;
-  onClose: () => void;
 }> = props => {
-  const { series, pvd, onClose } = props;
+  const { series, pvd } = props;
 
   const images = mr.initialize(series.images);
   const noPvd =
@@ -277,33 +266,41 @@ const SeriesInfo: React.FC<{
         )}
       </>
     ),
-    'Series Instance UID': series.seriesUid,
-    'Study Instance UID': series.studyUid,
+    'Series Instance UID': (
+      <>
+        {series.seriesUid}{' '}
+        <CopyToClipboardButton size="xsmall" string={series.seriesUid} />
+      </>
+    ),
+    'Study Instance UID': (
+      <>
+        {series.studyUid}{' '}
+        <CopyToClipboardButton size="xsmall" string={series.studyUid} />
+      </>
+    ),
     'Series Date': series.seriesDate ?? '',
     Model: `${series.modelName} (${series.manufacturer})`
   };
 
   return (
-    <>
-      <DialogHeader>Series Information</DialogHeader>
-      <DialogBody>
-        <table className={classNames(table.table, table.striped)}>
-          <tbody>
-            {Object.keys(data).map(k => (
-              <tr key={k}>
-                <th>{k}</th>
-                <td>{data[k]}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </DialogBody>
-      <DialogFooter>
-        <Button variant="primary" onClick={onClose}>
-          OK
-        </Button>
-      </DialogFooter>
-    </>
+    <PopoverPanel
+      heading="Series information"
+      icon="circus-series"
+      className={styles.seriesInfo}
+    >
+      <table
+        className={classNames(table.table, table.condensed, table.striped)}
+      >
+        <tbody>
+          {Object.keys(data).map(k => (
+            <tr key={k}>
+              <th>{k}</th>
+              <td>{data[k]}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </PopoverPanel>
   );
 };
 

@@ -62,7 +62,7 @@ import SideContainer from './SideContainer.tsx';
 import type { ViewOptions } from './ToolBar.tsx';
 import ToolBar, { zDimmedThresholdOptions } from './ToolBar.tsx';
 import ViewerGrid from './ViewerGrid.tsx';
-import type { ViewWindow } from './ViewWindowEditor.tsx';
+import type { ChangeWindow } from './ViewWindowEditor.tsx';
 import styles from './RevisionEditor.module.css';
 
 const useCompositions = (
@@ -199,7 +199,7 @@ const RevisionEditor: React.FC<{
   const [viewers, setViewers] = useState<Record<string, Viewer>>({});
 
   const viewWindows = useRef<rs.ViewWindow[]>([]);
-  const [currentWindow, setCurrentWindow] = useState<ViewWindow>({
+  const [currentWindow, setCurrentWindow] = useState<rs.ViewWindow>({
     level: 0,
     width: 0
   });
@@ -709,33 +709,6 @@ const RevisionEditor: React.FC<{
     });
   };
 
-  const handleApplyWindow = useCallback(
-    (window: rs.ViewWindow) => {
-      const targetKeys =
-        viewOptions.windowPropagationScope === 'viewer'
-          ? editingData.activeLayoutKey
-          : viewOptions.windowPropagationScope === 'series'
-            ? editingData.layoutItems
-                .filter(
-                  item => item.seriesIndex === editingData.activeSeriesIndex
-                )
-                .map(item => item.key)
-            : editingData.layoutItems.map(item => item.key);
-      if (!targetKeys) return;
-      stateChanger((state, viewer, id) => {
-        if (targetKeys.indexOf(id as string) < 0) return state;
-        return { ...state, window };
-      });
-    },
-    [
-      stateChanger,
-      editingData.activeLayoutKey,
-      editingData.activeSeriesIndex,
-      editingData.layoutItems,
-      viewOptions.windowPropagationScope
-    ]
-  );
-
   const handleMagnify = useCallback(
     (magnitude: number) =>
       stateChanger(state => {
@@ -831,6 +804,53 @@ const RevisionEditor: React.FC<{
         500
       ),
     [stateChanger, editingData.layoutItems]
+  );
+
+  // Store only the window, so cancelling a preview preserves any other view changes.
+  const originalWindows = useRef(new Map<Viewer, rs.ViewWindow | undefined>());
+  const restoreWindow = useCallback(
+    (state: rs.MprViewState | rs.TwoDimensionalViewState, viewer: Viewer) => {
+      const originals = originalWindows.current;
+      if (!originals.has(viewer)) return state;
+      const window = originals.get(viewer);
+      originals.delete(viewer);
+      if (window) return { ...state, window };
+      return state.type === '2d' ? { ...state, window: undefined } : state;
+    },
+    []
+  );
+  const dismissWindow = useCallback(
+    (restore: boolean) => {
+      if (!originalWindows.current.size) return;
+      if (restore) stateChanger(restoreWindow);
+      originalWindows.current.clear();
+    },
+    [restoreWindow, stateChanger]
+  );
+
+  const handleApplyWindow = useCallback<ChangeWindow>(
+    (window, scope, preview = false) => {
+      propagateWindowState.cancel();
+      const originals = originalWindows.current;
+      const { activeLayoutKey, activeSeriesIndex, layoutItems } = editingData;
+      stateChanger((state, viewer, id) => {
+        const target =
+          scope === 'viewer'
+            ? id === activeLayoutKey
+            : scope === 'series'
+              ? layoutItems.some(
+                  item =>
+                    item.key === id && item.seriesIndex === activeSeriesIndex
+                )
+              : true;
+        if (!target) return restoreWindow(state, viewer);
+        if (preview && !originals.has(viewer))
+          originals.set(viewer, state.window);
+        return { ...state, window };
+      });
+      if (!preview) originals.clear();
+    },
+    [editingData, propagateWindowState, restoreWindow, stateChanger]
   );
 
   const handleViewStateChange = useCallback(
@@ -1078,6 +1098,7 @@ const RevisionEditor: React.FC<{
           windowPresets={projectData.windowPresets}
           currentWindow={currentWindow}
           onApplyWindow={handleApplyWindow}
+          onDismissWindow={dismissWindow}
           onMagnify={handleMagnify}
           brushEnabled={editorEnabled}
           layoutEnabled={layoutEnabled}

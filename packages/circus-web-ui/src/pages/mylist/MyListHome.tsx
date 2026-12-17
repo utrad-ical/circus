@@ -5,9 +5,8 @@ import type {
   MyListResourceType
 } from '@utrad-ical/circus-api-schema';
 import Alert from '#components/Alert.tsx';
-import Button from '#components/Button.tsx';
-import { editMyList } from '#components/MyListEditor.tsx';
-import { confirm } from '#components/dialogs.tsx';
+import { ActionPopover } from '#components/ActionPopover.tsx';
+import { MyListEditor, type ListSettings } from '#components/MyListEditor.tsx';
 import Icon from '#components/Icon.tsx';
 import MyListArray from './MyListArray.tsx';
 import React, { type FC } from 'react';
@@ -43,9 +42,7 @@ const MyListHome: FC<{
     }
   };
 
-  const handleCreateNew = async () => {
-    const settings = await editMyList();
-    if (!settings) return;
+  const handleCreateNew = async (settings: ListSettings) => {
     await api<unknown, MyListCreate>('/mylists', {
       method: 'post',
       data: { ...settings, resourceType, public: false }
@@ -60,13 +57,8 @@ const MyListHome: FC<{
     loginmanager.refreshUserInfo(true);
   };
 
-  const handleEdit = async (myListId: string) => {
-    const list = lists.find(list => myListId === list.myListId)!;
-    const settings = await editMyList(list);
-    if (
-      !settings ||
-      (settings.name === list.name && settings.indicator === list.indicator)
-    )
+  const handleEdit = async (list: MyList, settings: ListSettings) => {
+    if (settings.name === list.name && settings.indicator === list.indicator)
       return;
     await api<unknown, MyListPatch>(`/mylists/${list.myListId}`, {
       method: 'patch',
@@ -82,14 +74,7 @@ const MyListHome: FC<{
     loginmanager.refreshUserInfo(true);
   };
 
-  const handleDelete = async (myListId: string) => {
-    const list = lists.find(list => myListId === list.myListId)!;
-    const ans = await confirm(
-      <>
-        Delete <b>{list.name}</b>? This cannot be undone.
-      </>
-    );
-    if (!ans) return;
+  const handleDelete = async (list: MyList) => {
     await api(`/mylists/${list.myListId}`, { method: 'delete' });
     showMessage(
       <>
@@ -107,15 +92,23 @@ const MyListHome: FC<{
         value={lists}
         toUrl={toUrl}
         onShareClick={handleShare}
-        onEditClick={handleEdit}
-        onDeleteClick={handleDelete}
+        onEdit={handleEdit}
+        onDelete={handleDelete}
       />
       {lists.length === 0 && (
         <Alert variant="info">You haven’t created a list here yet.</Alert>
       )}
-      <Button variant="primary" icon="material-add" onClick={handleCreateNew}>
-        Create new my list
-      </Button>
+      <ActionPopover
+        variant="primary"
+        title={
+          <>
+            <Icon icon="material-add" /> Create new my list
+          </>
+        }
+        popupLabel="Create new list"
+      >
+        <MyListEditor onSave={handleCreateNew} />
+      </ActionPopover>
     </>
   );
 

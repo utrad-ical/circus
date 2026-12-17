@@ -1,6 +1,7 @@
 import classnames from 'classnames';
 import React, { type FC, type MouseEvent, type ReactNode } from 'react';
 import Button, { type ButtonSize, type ButtonVariant } from './Button.tsx';
+import { ActionPopover } from './ActionPopover.tsx';
 import DropdownButton from './DropdownButton.tsx';
 import styles from './SplitButton.module.css';
 
@@ -11,6 +12,7 @@ import styles from './SplitButton.module.css';
 const SplitButton: FC<{
   title: ReactNode;
   children: ReactNode;
+  dialogLabel?: string;
   onClick?: (ev: MouseEvent) => void;
   onSelect?: (eventKey: any, event: MouseEvent) => void;
   variant?: ButtonVariant;
@@ -23,6 +25,7 @@ const SplitButton: FC<{
   const {
     title,
     children,
+    dialogLabel,
     onClick,
     onSelect,
     variant,
@@ -42,16 +45,31 @@ const SplitButton: FC<{
       >
         {title}
       </Button>
-      <DropdownButton
-        title={null}
-        variant={variant}
-        size={size}
-        align={align}
-        disabled={disabled}
-        onSelect={onSelect}
-      >
-        {children}
-      </DropdownButton>
+      {dialogLabel ? (
+        <ActionPopover
+          title={null}
+          aria-label={dialogLabel}
+          popupLabel={dialogLabel}
+          noCaret={false}
+          variant={variant}
+          size={size}
+          align={align}
+          disabled={disabled}
+        >
+          {children}
+        </ActionPopover>
+      ) : (
+        <DropdownButton
+          title={null}
+          variant={variant}
+          size={size}
+          align={align}
+          disabled={disabled}
+          onSelect={onSelect}
+        >
+          {children}
+        </DropdownButton>
+      )}
     </span>
   );
 };

@@ -36,6 +36,7 @@ import { caseQuery, seriesQuery } from '../../queries.ts';
 import RevisionEditor from './RevisionEditor.tsx';
 import RevisionSelector from './RevisionSelector.tsx';
 import SaveModal from './SaveModal.tsx';
+import { ShortcutTooltip } from './Shortcut.tsx';
 import TagEditor from './TagEditor.tsx';
 import caseStoreReducer, * as c from './caseStore.ts';
 import type {
@@ -355,29 +356,37 @@ const MenuBar: React.FC<{
       </div>
       <div className={styles.right}>
         {unsavedAlertMessage}
-        <Button
-          icon="material-skip_previous"
-          disabled={!c.canUndo(caseStore) || busy}
-          onClick={() => onCommand('undo')}
-        />
-        <Button
-          icon="material-skip_next"
-          disabled={!c.canRedo(caseStore) || busy}
-          onClick={() => onCommand('redo')}
-        />
+        <ShortcutTooltip label="Undo" shortcut="Ctrl+Z">
+          <Button
+            aria-label="Undo"
+            icon="material-skip_previous"
+            disabled={!c.canUndo(caseStore) || busy}
+            onClick={() => onCommand('undo')}
+          />
+        </ShortcutTooltip>
+        <ShortcutTooltip label="Redo" shortcut="Ctrl+Shift+Z">
+          <Button
+            aria-label="Redo"
+            icon="material-skip_next"
+            disabled={!c.canRedo(caseStore) || busy}
+            onClick={() => onCommand('redo')}
+          />
+        </ShortcutTooltip>
         &ensp;
-        <Button
-          variant="primary"
-          onClick={() => onCommand('save')}
-          disabled={
-            busy ||
-            !caseStore.caseAttributesAreValid ||
-            caseStore.labelsWithInvalidAttributes.length > 0
-          }
-          icon="material-download_2"
-        >
-          Save
-        </Button>
+        <ShortcutTooltip label="Save" shortcut="Ctrl+S">
+          <Button
+            variant="primary"
+            onClick={() => onCommand('save')}
+            disabled={
+              busy ||
+              !caseStore.caseAttributesAreValid ||
+              caseStore.labelsWithInvalidAttributes.length > 0
+            }
+            icon="material-download_2"
+          >
+            Save
+          </Button>
+        </ShortcutTooltip>
         <DropdownButton
           id="submenu"
           variant="link"

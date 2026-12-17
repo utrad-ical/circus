@@ -29,6 +29,12 @@
   }
 }
 
+.title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

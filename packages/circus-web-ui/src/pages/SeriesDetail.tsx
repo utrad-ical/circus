@@ -7,6 +7,7 @@ import classnames from 'classnames';
 import button from '#components/Button.module.css';
 import CopyToClipboardButton from '#components/CopyToClipboardButton.tsx';
 import Icon from '#components/Icon.tsx';
+import MyListStar from '#components/MyListStar.tsx';
 import PatientInfoBox from '#components/PatientInfoBox.tsx';
 import TimeDisplay from '#components/TimeDisplay.tsx';
 import { seriesQuery } from '../queries.ts';
@@ -23,9 +24,12 @@ const SeriesDetail: FC = () => {
   return (
     <div className={classnames(styles.page, expanded && styles.expanded)}>
       <header className={styles.heading}>
-        <h1>
-          <Icon icon="circus-series" /> Series Detail
-        </h1>
+        <div className={styles.title}>
+          <h1>
+            <Icon icon="circus-series" /> Series Detail
+          </h1>
+          <MyListStar resourceType="series" resourceId={seriesUid} />
+        </div>
         <div className={styles.actions}>
           <Link to="/browse/case" search={related} className={button.button}>
             <Icon icon="circus-case-search" /> Related Cases

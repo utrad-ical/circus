@@ -1,3 +1,4 @@
+import { myListResourceType } from '@utrad-ical/circus-api-schema';
 import { httpError } from '../../middleware/errorHandler.ts';
 import status from 'http-status';
 import type { Models } from '../../interface.ts';
@@ -35,6 +36,27 @@ export const handleSearch: RouteMiddleware<typeof routes.getMyLists> = ({
 }) => {
   return async (ctx, json) => {
     return json(await findMyListsOf(models, ctx.var.user.userEmail));
+  };
+};
+
+export const handleGetMemberships: RouteMiddleware<
+  typeof routes.getMyListMemberships
+> = ({ models }) => {
+  return async (ctx, json) => {
+    const { resourceType, resourceId } = ctx.req.param();
+    if (!myListResourceType.safeParse(resourceType).success)
+      throw httpError(400, 'Invalid resource type.');
+    const lists = await models.myList.aggregate([
+      {
+        $match: {
+          ownerEmail: ctx.var.user.userEmail,
+          resourceType,
+          'items.resourceId': resourceId
+        }
+      },
+      { $project: { _id: 0, myListId: 1 } }
+    ]);
+    return json(lists.map(list => list.myListId));
   };
 };
 

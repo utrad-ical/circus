@@ -1,13 +1,12 @@
 import type {
   MyListItemsPatch,
-  MyListItemsPatched,
   MyListResourceType
 } from '@utrad-ical/circus-api-schema';
 import Button from '#components/Button.tsx';
 import { useQueryClient } from '@tanstack/react-query';
 import React from 'react';
 import { showMessage } from '#utils/messages.ts';
-import { api } from '#utils/api.ts';
+import { patchMyListItems } from '#utils/myListItems.ts';
 import { type ListState, useSelection } from '#utils/searchList.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
 import DropdownButton from './DropdownButton.tsx';
@@ -30,14 +29,10 @@ const MyListDropdown: React.FC<{
     operation: MyListItemsPatch['operation'],
     myListId: string
   ) => {
-    const res = await api<MyListItemsPatched, MyListItemsPatch>(
-      `mylists/${myListId}/items`,
-      {
-        method: 'patch',
-        data: { operation, resourceIds }
-      }
-    );
-    const changedCount = res.changedCount;
+    const { changedCount } = await patchMyListItems(queryClient, myListId, {
+      operation,
+      resourceIds
+    });
     const message = `${changedCount}${
       changedCount === 1 ? ' item was' : ' items were'
     } ${operation === 'add' ? 'added to the list.' : 'removed from the list.'}`;
@@ -46,12 +41,6 @@ const MyListDropdown: React.FC<{
     // Removed from the list shown, they are no longer there to select
     if (operation === 'remove' && list.endPoint.endsWith(listEnd))
       deselect(resourceIds);
-    await queryClient.invalidateQueries({
-      predicate: query => {
-        const [endPoint] = query.queryKey;
-        return typeof endPoint === 'string' && endPoint.endsWith(listEnd);
-      }
-    });
   };
 
   const myLists = user.myLists.filter(

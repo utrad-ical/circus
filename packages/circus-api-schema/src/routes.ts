@@ -69,6 +69,8 @@ export const caseTagsPatch = z
 
 export const myLists = z.array(userMyList);
 
+export const myListMemberships = z.array(userMyList.shape.myListId);
+
 export const myListCreate = z.strictObject({
   name: z.string().min(1).max(64),
   resourceType: myListResourceType,

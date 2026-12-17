@@ -58,6 +58,7 @@ import materialSelectCheckBox from '@material-symbols/svg-600/outlined/select_ch
 import materialSell from '@material-symbols/svg-600/outlined/sell.svg?icon';
 import materialSkipNext from '@material-symbols/svg-600/outlined/skip_next.svg?icon';
 import materialSkipPrevious from '@material-symbols/svg-600/outlined/skip_previous.svg?icon';
+import materialStarFill from '@material-symbols/svg-600/outlined/star-fill.svg?icon';
 import materialStop from '@material-symbols/svg-600/outlined/stop.svg?icon';
 import materialSwapHoriz from '@material-symbols/svg-600/outlined/swap_horiz.svg?icon';
 import materialSwapVert from '@material-symbols/svg-600/outlined/swap_vert.svg?icon';
@@ -207,6 +208,7 @@ const icons: { [name: string]: SvgIconData } = {
   'material-sell': materialSell,
   'material-skip_next': materialSkipNext,
   'material-skip_previous': materialSkipPrevious,
+  'material-star-fill': materialStarFill,
   'material-stop': materialStop,
   'material-swap_horiz': materialSwapHoriz,
   'material-swap_vert': materialSwapVert,

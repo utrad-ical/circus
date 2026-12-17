@@ -1,0 +1,25 @@
+.star {
+  padding: 0 6px;
+}
+
+.star[aria-expanded='true'] ~ [role='tooltip'] {
+  display: none;
+}
+
+.star + [role='menu'] {
+  max-height: min(24rem, 65dvh);
+  max-width: min(22rem, 100vw - 16px);
+  overflow-wrap: anywhere;
+}
+
+.star svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 72;
+  stroke-linejoin: round;
+}
+
+.star .saved {
+  fill: #ffcc26;
+  stroke: light-dark(#926a00, #ffdc6d);
+}

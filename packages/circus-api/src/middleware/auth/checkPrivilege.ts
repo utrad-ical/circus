@@ -1,6 +1,7 @@
 import { httpError } from '../errorHandler.ts';
 import type { RouteDefinition } from '../../defineRoute.ts';
 import status from 'http-status';
+import { getAccessibleCaseDomains } from '../../privilegeUtils.ts';
 import type { Models } from '../../interface.ts';
 import type { CircusMiddleware } from '../../typings/middlewares.ts';
 
@@ -80,6 +81,14 @@ const checkPrivilege: (
           `You do not have "${requiredProjectPrivilege.join(
             ','
           )}" privilege of this project.`
+        );
+      }
+      if (caseId) {
+        const { clinicalCase, userPrivileges } = ctx.var;
+        clinicalCase.domains = await getAccessibleCaseDomains(
+          models,
+          userPrivileges,
+          clinicalCase.revisions
         );
       }
     }

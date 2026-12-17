@@ -1,5 +1,6 @@
 import { httpError } from '../../middleware/errorHandler.ts';
 import status from 'http-status';
+import { getAccessibleCaseDomains } from '../../privilegeUtils.ts';
 import loadMyList from '../../mylist/loadMyList.ts';
 import type { PreparedExport } from '../../case/createMhdPacker.ts';
 import { ValidationError } from '../../createValidator.ts';
@@ -87,7 +88,13 @@ export const handlePostRevision: RouteMiddleware<
       creator: ctx.var.user.userEmail
     };
 
+    const domains = await getAccessibleCaseDomains(
+      models,
+      ctx.var.userPrivileges,
+      [rev]
+    );
     await models.clinicalCase.modifyOne(aCase.caseId, {
+      domains: [...new Set([...aCase.domains, ...domains])],
       latestRevision: rev,
       revisions: [...aCase.revisions, rev]
     });
@@ -134,14 +141,6 @@ export const handleSearch: RouteMiddleware<
         )
         .map(p => p.projectId);
 
-    const accessibleProjectFilter = {
-      projectId: { $in: accessibleProjectIds }
-    };
-
-    const filter = {
-      $and: [customFilter, accessibleProjectFilter /* domainFilter */]
-    };
-
     const myListId = ctx.req.param('myListId');
     if (myListId) {
       const { list, readable } = await loadMyList(ctx, models, myListId);
@@ -154,13 +153,37 @@ export const handleSearch: RouteMiddleware<
         throw httpError(status.BAD_REQUEST, 'This my list is not for cases');
     }
 
+    const referencedUids = {
+      $reduce: {
+        input: '$revisions',
+        initialValue: [],
+        in: { $setUnion: ['$$value', '$$this.series.seriesUid'] }
+      }
+    };
     const baseStage: object[] = [
+      { $match: { projectId: { $in: accessibleProjectIds } } },
       {
         $lookup: {
           from: 'series',
           localField: 'revisions.series.seriesUid',
           foreignField: 'seriesUid',
           as: 'seriesDetail'
+        }
+      },
+      // Check all revisions before unwinding to the first series for patient info.
+      {
+        $match: {
+          $expr: {
+            $and: [
+              {
+                $setIsSubset: [
+                  '$seriesDetail.domain',
+                  { $literal: ctx.var.userPrivileges.domains }
+                ]
+              },
+              { $setEquals: ['$seriesDetail.seriesUid', referencedUids] }
+            ]
+          }
         }
       },
       { $unwind: { path: '$seriesDetail', includeArrayIndex: 'volId' } },
@@ -209,7 +232,7 @@ export const handleSearch: RouteMiddleware<
     return json(
       await performAggregationSearch(
         startModel,
-        filter,
+        customFilter,
         ctx,
         lookupStages,
         [
@@ -230,6 +253,7 @@ export const handleSearch: RouteMiddleware<
 };
 
 export const handleGetExportMhd: RouteMiddleware<typeof routes.exportMhd> = ({
+  models,
   mhdPacker,
   progressManager,
   validator
@@ -258,20 +282,23 @@ export const handleGetExportMhd: RouteMiddleware<typeof routes.exportMhd> = ({
       const caseIds: string[] = Array.from(new Set(query.caseIds));
       prepared = await mhdPacker.prepare(
         caseIds.map(caseId => ({ caseId, revisionIndex: query.revisionIndex })),
-        !!query.fullOriginalVolume
-      );
-      const { accessibleProjects } = ctx.var.userPrivileges;
-      for (const { caseData } of prepared.cases) {
-        const project = accessibleProjects.find(
-          p => p.projectId === caseData.projectId
-        );
-        if (!project || !project.roles.includes('read')) {
-          throw httpError(
-            status.FORBIDDEN,
-            'You do not have enough read privilege for some cases.'
+        !!query.fullOriginalVolume,
+        async caseData => {
+          const project = ctx.var.userPrivileges.accessibleProjects.find(
+            p => p.projectId === caseData.projectId
+          );
+          if (!project?.roles.includes('read'))
+            throw httpError(
+              status.FORBIDDEN,
+              'You do not have enough read privilege for some cases.'
+            );
+          await getAccessibleCaseDomains(
+            models,
+            ctx.var.userPrivileges,
+            caseData.revisions
           );
         }
-      }
+      );
     } catch (err: any) {
       reporter?.fail(
         err.expose || err instanceof ValidationError
@@ -317,16 +344,22 @@ export const handlePatchTags: RouteMiddleware<typeof routes.patchTags> = ({
     const writableProjectIds = ctx.var.userPrivileges.accessibleProjects
       .filter(p => p.roles.indexOf('write') >= 0)
       .map(p => p.projectId);
-    for (const caseId of caseIds) {
-      const aCase = await models.clinicalCase.findById(caseId);
-      if (!aCase) throw httpError(status.NOT_FOUND, 'Some case does not exist');
-      if (writableProjectIds.indexOf(aCase.projectId) < 0) {
-        throw httpError(
-          status.FORBIDDEN,
-          'You do not have write access to some of the specified cases.'
-        );
-      }
-    }
+    const cases = await models.clinicalCase.aggregate([
+      { $match: { caseId: { $in: caseIds } } },
+      { $project: { projectId: 1, 'revisions.series.seriesUid': 1 } }
+    ]);
+    if (cases.length !== new Set(caseIds).size)
+      throw httpError(status.NOT_FOUND, 'Some case does not exist');
+    if (cases.some(c => !writableProjectIds.includes(c.projectId)))
+      throw httpError(
+        status.FORBIDDEN,
+        'You do not have write access to some of the specified cases.'
+      );
+    await getAccessibleCaseDomains(
+      models,
+      ctx.var.userPrivileges,
+      cases.flatMap(c => c.revisions)
+    );
     const updateOp =
       operation === 'add'
         ? { $addToSet: { tags: { $each: tags } } }

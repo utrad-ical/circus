@@ -1,3 +1,4 @@
+import Alert from '#components/Alert.tsx';
 import Button from '#components/Button.tsx';
 import type {
   PartialVolumeDescriptor,
@@ -72,7 +73,11 @@ const useCompositions = (
 ) => {
   // Progress updates must not rebuild annotations during a drag.
   const [compositions, setCompositions] = useState<
-    { metadata?: DicomVolumeMetadata; composition?: Composition }[]
+    {
+      metadata?: DicomVolumeMetadata;
+      composition?: Composition;
+      onImageError?: (message: string) => void;
+    }[]
   >(() => series.map(() => ({})));
   const [loading, setLoading] = useState<
     { progress: number; error?: string }[]
@@ -111,10 +116,7 @@ const useCompositions = (
                 maxCacheSize: 10
               });
             default:
-              return new rs.WebGlRawVolumeMprImageSource({
-                volumeLoader,
-                onRenderError: reportError
-              });
+              return new rs.WebGlRawVolumeMprImageSource({ volumeLoader });
           }
         })();
 
@@ -130,7 +132,7 @@ const useCompositions = (
 
         setCompositions(prev => [
           ...prev.slice(0, volId),
-          { metadata, composition },
+          { metadata, composition, onImageError: reportError },
           ...prev.slice(volId + 1)
         ]);
 
@@ -149,9 +151,8 @@ const useCompositions = (
           { signal: abortController.signal }
         );
 
-        await (src instanceof rs.WebGlRawVolumeMprImageSource
-          ? src.loaded()
-          : volumeLoader.loadVolume());
+        // Track transfers even for series not shown in the current grid.
+        await src.loaded();
         if (abortController.signal.aborted) return;
 
         setLoading(prev =>
@@ -282,6 +283,7 @@ const RevisionEditor: React.FC<{
     compositions[editingData.activeSeriesIndex].metadata;
 
   const wandEnabled =
+    !volumeLoadingErrors[editingData.activeSeriesIndex] &&
     volumeLoadingProgresses[editingData.activeSeriesIndex] === 1;
 
   const windowEnabled = !(
@@ -1065,6 +1067,15 @@ const RevisionEditor: React.FC<{
           layoutEnabled={layoutEnabled}
           disabled={busy}
         />
+        {volumeLoadingErrors.map(
+          (message, index) =>
+            message && (
+              <Alert key={index} variant="danger" className={styles.imageError}>
+                <Icon icon="material-warning" />{' '}
+                <strong>Series #{index} unavailable</strong> · {message}
+              </Alert>
+            )
+        )}
         {activeSeriesMetadata && (
           <ViewerGrid
             editingData={editingData}

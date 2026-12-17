@@ -99,6 +99,13 @@
   place-items: center;
 }
 
+.previewError {
+  position: relative;
+  margin: 12px;
+  border-radius: 5px;
+  overflow-wrap: anywhere;
+}
+
 .viewer {
   position: absolute;
   inset: 0;

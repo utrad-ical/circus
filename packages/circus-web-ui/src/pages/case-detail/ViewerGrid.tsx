@@ -51,7 +51,10 @@ export interface ViewerDef {
 interface ViewerGridContextValue {
   editingData: EditingData;
   updateEditingData: EditingDataUpdater;
-  compositions: { composition?: Composition }[];
+  compositions: {
+    composition?: Composition;
+    onImageError?: (message: string) => void;
+  }[];
   tool: Tool;
   stateChanger: StateChanger<MprViewState | TwoDimensionalViewState>;
   onCreateViewer: (viewer: Viewer, id?: string | number) => void;
@@ -314,6 +317,7 @@ const Content: React.FC<{ value: ViewerDef }> = props => {
       key={key}
       className={styles.imageViewer}
       composition={composition}
+      onImageError={compositions[seriesIndex].onImageError}
       tool={celestialRotateMode ? celestialRotate : tool}
       initialStateSetter={combinedInitialStateSetter}
       stateChanger={localStateChanger}
@@ -338,7 +342,10 @@ const orientationInitialStateSetters: {
 const ViewerGrid: React.FC<{
   editingData: EditingData;
   updateEditingData: EditingDataUpdater;
-  compositions: { composition?: Composition }[];
+  compositions: {
+    composition?: Composition;
+    onImageError?: (message: string) => void;
+  }[];
   tool?: Tool;
   stateChanger: StateChanger<MprViewState | TwoDimensionalViewState>;
   onCreateViewer: (viewer: Viewer, id?: string | number) => void;

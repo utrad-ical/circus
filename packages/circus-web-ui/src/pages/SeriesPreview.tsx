@@ -3,6 +3,7 @@ import type * as mr from 'multi-integer-range';
 import * as rs from '@utrad-ical/circus-rs';
 import { useVolumeLoaders } from '@utrad-ical/circus-ui-kit';
 import Alert from '#components/Alert.tsx';
+import Icon from '#components/Icon.tsx';
 import ImageViewer, {
   createViewerScrollbar,
   setOrthogonalOrientation
@@ -133,10 +134,7 @@ const RangePreview: FC<PreviewProps & { range: mr.Range }> = props => {
               volumeLoader,
               maxCacheSize: 10
             })
-          : new rs.WebGlRawVolumeMprImageSource({
-              volumeLoader,
-              onRenderError: err => setVolumeError(err.message)
-            });
+          : new rs.WebGlRawVolumeMprImageSource({ volumeLoader });
 
       await src.ready();
       if (abortController.signal.aborted) {
@@ -145,9 +143,6 @@ const RangePreview: FC<PreviewProps & { range: mr.Range }> = props => {
       }
       composition = new rs.Composition(src);
       setPreview({ composition, meta });
-      await (src instanceof rs.WebGlRawVolumeMprImageSource
-        ? src.loaded()
-        : volumeLoader.loadVolume());
     })().catch(err => {
       // The message from the image server can be shown to the user
       if (!abortController.signal.aborted) setVolumeError(err.message);
@@ -238,12 +233,24 @@ const RangePreview: FC<PreviewProps & { range: mr.Range }> = props => {
           composition={composition}
           tool={rs.toolFactory(tool)}
           onCreateViewer={setViewer}
+          onImageError={message => {
+            setState(undefined);
+            setVolumeError(message);
+          }}
           onViewStateChange={viewer => {
             const state = viewer.getState();
             if (state?.type === 'mpr' || state?.type === '2d') setState(state);
           }}
         />
-        {!composition && !volumeError && <LoadingIndicator />}
+        {volumeError ? (
+          <Alert variant="danger" className={styles.previewError}>
+            <Icon icon="material-warning" />{' '}
+            <strong>Preview unavailable</strong>
+            <div>{volumeError}</div>
+          </Alert>
+        ) : (
+          !composition && <LoadingIndicator />
+        )}
       </div>
       <div className={styles.readout}>
         {imageIndex !== undefined && (
@@ -265,7 +272,6 @@ const RangePreview: FC<PreviewProps & { range: mr.Range }> = props => {
           </>
         )}
       </div>
-      {volumeError && <Alert variant="danger">{volumeError}</Alert>}
     </>
   );
 };

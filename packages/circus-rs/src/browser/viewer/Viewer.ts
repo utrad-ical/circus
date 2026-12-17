@@ -194,10 +194,23 @@ export default class Viewer extends TypedEventTarget<ViewerEventMap> {
     if (!this.composition || !this.viewState) return;
 
     let eventType = originalEvent.type;
+    const startsDrag = eventType === 'mousedown' || eventType === 'touchstart';
+    if (startsDrag || eventType === 'wheel') {
+      // Tools can suppress the default focus change and block keyboard shortcuts.
+      const active = this.canvas.ownerDocument.activeElement;
+      if (
+        active instanceof HTMLInputElement ||
+        active instanceof HTMLTextAreaElement
+      ) {
+        active.blur();
+        // A blur handler can unmount the viewer.
+        if (!this.composition || !this.viewState || this.disposed) return;
+      }
+    }
     const documentElement = document.documentElement as HTMLElement;
 
     // Emulate "drag and drop" events by swapping the event type
-    if (eventType === 'mousedown' || eventType === 'touchstart') {
+    if (startsDrag) {
       eventType = 'dragstart';
       this.isDragging = true;
 

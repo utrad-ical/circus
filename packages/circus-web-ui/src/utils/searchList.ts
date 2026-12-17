@@ -162,9 +162,9 @@ export const useSelection = <T = unknown>(listName: string) => {
           : entries
       ),
     /** Changes the selected items, as after editing them */
-    changeItems: (change: (item: T) => T) =>
+    changeItems: (change: (item: T, id: string) => T) =>
       update(entries =>
-        entries.map(e => ({ id: e.id, item: change(e.item as T) }))
+        entries.map(e => ({ id: e.id, item: change(e.item as T, e.id) }))
       ),
     clear: () => update(entries => (entries.length ? [] : entries))
   };

@@ -271,11 +271,7 @@ const SeriesSearchResults: FC<{
     >
       {selected.length > 0 && (
         <>
-          <MyListDropdown
-            resourceType="series"
-            resourceIds={selected}
-            list={list}
-          />
+          <MyListDropdown resourceType="series" list={list} />
         </>
       )}
     </SearchResultsView>

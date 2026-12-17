@@ -165,11 +165,7 @@ const PluginSearchResults: FC<{
     >
       {selected.length > 0 && (
         <>
-          <MyListDropdown
-            resourceType="pluginJobs"
-            resourceIds={selected}
-            list={list}
-          />
+          <MyListDropdown resourceType="pluginJobs" list={list} />
         </>
       )}
     </SearchResultsView>

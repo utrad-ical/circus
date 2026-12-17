@@ -13,6 +13,19 @@ const resources = {
   pluginJobs: ['plugin-jobs', 'jobId']
 } as const;
 
+export const updateMembership = <T extends { myListIds: string[] }>(
+  item: T,
+  myListId: string,
+  operation: MyListItemsPatch['operation']
+): T => {
+  const add = operation === 'add';
+  if (item.myListIds.includes(myListId) === add) return item;
+  const myListIds = add
+    ? [...item.myListIds, myListId]
+    : item.myListIds.filter(id => id !== myListId);
+  return { ...item, myListIds };
+};
+
 export const patchMyListItems = async (
   client: QueryClient,
   resourceType: MyListResourceType,
@@ -39,10 +52,7 @@ export const patchMyListItems = async (
         ...page,
         items: page.items.map(item => {
           if (!ids.has(item[key])) return item;
-          const lists = new Set(item.myListIds);
-          if (data.operation === 'add') lists.add(myListId);
-          else lists.delete(myListId);
-          return { ...item, myListIds: [...lists] };
+          return updateMembership(item, myListId, data.operation);
         })
       };
     }

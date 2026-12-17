@@ -58,6 +58,11 @@ export interface CollectionAccessor<T = any> {
     id: string | number,
     updates: Partial<WithDates<T>>
   ) => Promise<any>;
+  modifyFields: <K extends keyof T & string>(
+    id: string | number,
+    field: K,
+    updates: T[K] extends Record<string, unknown> ? Partial<T[K]> : never
+  ) => Promise<void>;
   unsafe_updateMany: (filter: any, update: any) => Promise<any>;
   newSequentialId: () => Promise<number>;
   collectionName: () => string;
@@ -294,6 +299,40 @@ const createCollectionAccessor = <T = any>(
     return updated;
   };
 
+  /** Set individual members of an embedded document, preserving its siblings. */
+  const modifyFields: CollectionAccessor<T>['modifyFields'] = async (
+    id,
+    field,
+    updates
+  ) => {
+    const keys = Object.keys(updates);
+    if (
+      field === primaryKey ||
+      [field, ...keys].some(k => !k || k.includes('.') || k.startsWith('$'))
+    ) {
+      throw new TypeError('Invalid field for a partial update.');
+    }
+
+    // Validate before writing: replacing the document on error could undo
+    // another request's update to an unrelated field.
+    const original = await findByIdOrFail(id);
+    const updatedAt = new Date();
+    await validator.validate(dbEntrySchema, {
+      ...original,
+      [field]: { ...original[field], ...updates },
+      updatedAt
+    });
+    const changes = Object.fromEntries(
+      Object.entries(updates).map(([k, value]) => [field + '.' + k, value])
+    );
+    const result = await collection.updateOne(
+      { [primaryKey]: id } as mongo.Filter<WithDates<T>>,
+      { $set: { ...changes, updatedAt } } as mongo.UpdateFilter<WithDates<T>>,
+      sessionOpts
+    );
+    if (!result.matchedCount) throw404();
+  };
+
   const unsafe_updateMany = async (filter: any, update: any) => {
     // This does not perform any validation, use with caution!
     const res = await collection.updateMany(filter, update, { ...sessionOpts });
@@ -347,6 +386,7 @@ const createCollectionAccessor = <T = any>(
     aggregate,
     insertMany,
     modifyOne,
+    modifyFields,
     unsafe_updateMany,
     newSequentialId,
     collectionName: () => collectionName

@@ -13,7 +13,7 @@
 }
 
 button.action,
-.tools button {
+.tools button:not([popover] button) {
   border: none;
   padding-inline: 0.45em;
   color: color-mix(in oklch, var(--theme) 75%, var(--text));
@@ -28,7 +28,7 @@ button.action {
   display: inline-flex;
   margin-inline-start: auto;
   gap: 0.2em;
-  button {
+  button:not([popover] button) {
     border-radius: 4px;
     &:enabled:hover,
     &:focus-visible {

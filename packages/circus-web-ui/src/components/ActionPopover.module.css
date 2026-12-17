@@ -1,0 +1,58 @@
+.popup {
+  border-radius: 5px;
+  overflow: auto;
+  max-height: min(54rem, 90dvh);
+}
+
+.panel {
+  --accent-color: var(--theme);
+  width: min(19em, 100vw - 2rem);
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: normal;
+  color: var(--text);
+  text-align: left;
+  white-space: normal;
+  cursor: auto;
+  &.warning {
+    --accent-color: var(--warning);
+  }
+  &.danger {
+    --accent-color: var(--danger);
+  }
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.55em 0.8em;
+  background-color: color-mix(in oklch, var(--accent-color) 12%, var(--bg));
+  font-weight: bold;
+  > svg {
+    color: var(--accent-color);
+  }
+  button {
+    margin-left: auto;
+  }
+}
+
+.body {
+  padding: 0.8em;
+  small {
+    display: block;
+    margin-top: 0.45em;
+    color: var(--muted);
+    &.error {
+      color: var(--danger);
+    }
+  }
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.4em;
+  padding: 0 0.8em 0.8em;
+}

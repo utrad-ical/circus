@@ -21,3 +21,7 @@
   text-align: center;
   pointer-events: none;
 }
+
+.target:has([popover='auto']:popover-open) > .tooltip {
+  visibility: hidden;
+}

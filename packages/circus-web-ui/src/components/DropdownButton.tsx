@@ -22,10 +22,12 @@ const enabledItems = (menu: HTMLElement | null) =>
  */
 const DropdownButton: FC<
   PopoverButtonProps & {
+    editor?: React.ReactNode;
+    onClose?: () => void;
     onSelect?: (eventKey: any, event: MouseEvent) => void;
   }
 > = props => {
-  const { onSelect, ...rest } = props;
+  const { onSelect, editor, ...rest } = props;
   const menuRef = useRef<HTMLElement>(null);
 
   const context = useMemo(
@@ -64,16 +66,20 @@ const DropdownButton: FC<
   return (
     <PopoverButton
       {...rest}
-      popupRole="menu"
+      popupRole={editor ? 'dialog' : 'menu'}
       popupAs="ul"
       popupClassName={styles.menu}
       popupRef={menuRef}
       onOpen={handleOpen}
-      onPopupKeyDown={handleKeyDown}
+      onPopupKeyDown={editor ? undefined : handleKeyDown}
     >
-      <MenuContext.Provider value={context}>
-        {rest.children}
-      </MenuContext.Provider>
+      {editor ? (
+        <li>{editor}</li>
+      ) : (
+        <MenuContext.Provider value={context}>
+          {rest.children}
+        </MenuContext.Provider>
+      )}
     </PopoverButton>
   );
 };

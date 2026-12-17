@@ -1,7 +1,7 @@
 import type { UserPreferences } from '@utrad-ical/circus-api-schema';
 import React, { type FC } from 'react';
 import Button from '#components/Button.tsx';
-import { prompt } from '#components/dialogs.tsx';
+import { ActionPopover, NameEditor } from '#components/ActionPopover.tsx';
 import Icon from '#components/Icon.tsx';
 import { defaultLimit } from '#components/ResultsView.tsx';
 import {
@@ -35,27 +35,6 @@ const SearchPresetsEditor: FC<{
     onChange({ ...value, [key]: change(value[key] ?? []) });
   };
 
-  const handleRename = async (
-    name: PresetSearchName,
-    presets: SearchPreset[],
-    preset: SearchPreset
-  ) => {
-    const newName = await prompt('New name of the preset', preset.name, {
-      title: 'Rename',
-      icon: 'material-edit_square',
-      validator: v =>
-        !v.trim()
-          ? 'Enter a name.'
-          : v !== preset.name && presets.some(p => p.name === v)
-            ? 'Another preset has this name.'
-            : null
-    });
-    if (!newName || newName === preset.name) return;
-    update(name, presets =>
-      presets.map(p => (p === preset ? { ...p, name: newName } : p))
-    );
-  };
-
   return (
     <div className={styles.root}>
       {kinds.map(kind => {
@@ -82,13 +61,37 @@ const SearchPresetsEditor: FC<{
                       {preset.limit ?? defaultLimit} items
                     </span>
                     <span className={styles.tools}>
-                      <Button
+                      <ActionPopover
                         size="xsmall"
-                        icon="material-edit_square"
-                        onClick={() => handleRename(kind.name, presets, preset)}
+                        title={
+                          <>
+                            <Icon icon="material-edit_square" /> Rename
+                          </>
+                        }
+                        popupLabel="Rename search preset"
+                        align="end"
                       >
-                        Rename
-                      </Button>
+                        <NameEditor
+                          heading="Rename search preset"
+                          value={preset.name}
+                          validate={v =>
+                            !v.trim()
+                              ? 'Enter a name.'
+                              : v !== preset.name &&
+                                  presets.some(p => p.name === v)
+                                ? 'Another preset has this name.'
+                                : null
+                          }
+                          onSave={name => {
+                            if (name !== preset.name)
+                              update(kind.name, presets =>
+                                presets.map(p =>
+                                  p === preset ? { ...p, name } : p
+                                )
+                              );
+                          }}
+                        />
+                      </ActionPopover>
                       <Button
                         size="xsmall"
                         icon="material-delete"

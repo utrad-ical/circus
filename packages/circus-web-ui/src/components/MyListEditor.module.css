@@ -19,7 +19,7 @@
     display: grid;
     position: relative;
     place-items: center;
-    width: 44px;
+    width: min(44px, 12vw);
     height: 40px;
     font-size: 1.25em;
     border: 1px solid var(--border);

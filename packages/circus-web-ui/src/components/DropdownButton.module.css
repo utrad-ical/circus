@@ -3,3 +3,9 @@
   --popup-padding: 4px 0;
   list-style: none;
 }
+
+.menu[role='dialog'] {
+  --popup-padding: 0;
+  max-height: 90dvh;
+  border-radius: 5px;
+}

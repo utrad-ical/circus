@@ -3,7 +3,7 @@ import Input from '#components/Input.tsx';
 import Alert from '#components/Alert.tsx';
 import Panel, { PanelList, PanelListItem } from '#components/Panel.tsx';
 import Button from '#components/Button.tsx';
-import { confirm } from '#components/dialogs.tsx';
+import { ActionPopover, ConfirmPanel } from '#components/ActionPopover.tsx';
 import Icon from '#components/Icon.tsx';
 import TimeDisplay from '#components/TimeDisplay.tsx';
 import React, { useState } from 'react';
@@ -53,13 +53,6 @@ const TokenManagement: React.FC<{}> = props => {
   };
 
   const handleRemove = async (tokenId: string) => {
-    if (
-      !(await confirm(
-        'Do you really want to remove this token? This cannot be undone.'
-      ))
-    )
-      return;
-
     await api(`/tokens/${tokenId}`, { method: 'delete' });
     reload();
   };
@@ -95,13 +88,25 @@ const TokenManagement: React.FC<{}> = props => {
                   <AccessToken accessToken={accessTokens[token.tokenId]} />
                 )}
               </div>
-              <Button
+              <ActionPopover
+                title={
+                  <>
+                    <Icon icon="material-close" /> Remove
+                  </>
+                }
                 variant="danger"
-                icon="material-close"
-                onClick={() => handleRemove(token.tokenId)}
+                align="end"
+                popupLabel="Remove access token"
               >
-                Remove
-              </Button>
+                <ConfirmPanel
+                  heading="Remove access token?"
+                  submitLabel="Remove"
+                  onSubmit={() => handleRemove(token.tokenId)}
+                >
+                  Apps using <strong>{token.description}</strong> will lose
+                  access. This cannot be undone.
+                </ConfirmPanel>
+              </ActionPopover>
             </PanelListItem>
           ))}
           {Array.isArray(data) && data.length === 0 && (

@@ -1,3 +1,5 @@
+import { ActionPopover, ConfirmPanel } from '#components/ActionPopover.tsx';
+import { MyListEditor, type ListSettings } from '#components/MyListEditor.tsx';
 import Button from '#components/Button.tsx';
 import { MyListFolder } from '#components/MyListIndicator.tsx';
 import React, { type FC } from 'react';
@@ -9,10 +11,10 @@ const MyListArray: FC<{
   value: (MyList & { owner?: string })[];
   toUrl: (myListId: string) => string;
   onShareClick?: (list: MyList) => void;
-  onEditClick?: (myListId: string) => void;
-  onDeleteClick?: (myListId: string) => void;
+  onEdit?: (list: MyList, settings: ListSettings) => void;
+  onDelete?: (list: MyList) => void;
 }> = props => {
-  const { value, toUrl, onEditClick, onDeleteClick, onShareClick } = props;
+  const { value, toUrl, onEdit, onDelete, onShareClick } = props;
 
   return (
     <ul className={styles.root}>
@@ -34,13 +36,17 @@ const MyListArray: FC<{
           </Link>
           {!list.owner && (
             <div className={styles.menu}>
-              <Button
+              <ActionPopover
                 size="xsmall"
                 variant="primary"
-                onClick={() => onEditClick?.(list.myListId)}
+                title="Edit"
+                popupLabel="Edit list"
               >
-                Edit
-              </Button>
+                <MyListEditor
+                  list={list}
+                  onSave={settings => onEdit?.(list, settings)}
+                />
+              </ActionPopover>
               <Button
                 size="xsmall"
                 icon="circus-share"
@@ -48,13 +54,21 @@ const MyListArray: FC<{
               >
                 Share
               </Button>
-              <Button
+              <ActionPopover
                 size="xsmall"
                 variant="danger"
-                onClick={() => onDeleteClick?.(list.myListId)}
+                title="Delete"
+                popupLabel="Delete list"
               >
-                Delete
-              </Button>
+                <ConfirmPanel
+                  heading="Delete list?"
+                  submitLabel="Delete"
+                  onSubmit={() => onDelete?.(list)}
+                >
+                  Delete <strong>{list.name}</strong>? This cannot be undone.
+                  The items in the list will be kept.
+                </ConfirmPanel>
+              </ActionPopover>
             </div>
           )}
         </li>

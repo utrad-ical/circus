@@ -2,6 +2,7 @@ import { defineRoute, defineRouteGroup, route } from '../../defineRoute.ts';
 import {
   handleDelete,
   handleGet,
+  handleGetMemberships,
   handlePatchItems,
   handlePatchList,
   handlePost,
@@ -12,6 +13,7 @@ import {
   myListCreated,
   myListItemsPatch,
   myListItemsPatched,
+  myListMemberships,
   myListPatch,
   myLists,
   myListWithItems
@@ -22,6 +24,14 @@ export const getMyLists = defineRoute({
   path: '/mylists',
   description: "Returns the current user's my lists.",
   response: myLists
+});
+
+export const getMyListMemberships = defineRoute({
+  verb: 'get',
+  path: '/mylists/containing/:resourceType/:resourceId',
+  description:
+    "Returns the IDs of the current user's lists containing the resource.",
+  response: myListMemberships
 });
 
 export const getMyList = defineRoute({
@@ -71,6 +81,7 @@ export default defineRouteGroup({
   description: 'Manages my lists.',
   routes: [
     route(getMyLists, handleSearch),
+    route(getMyListMemberships, handleGetMemberships),
     route(getMyList, handleGet),
     route(postMyList, handlePost),
     route(patchMyList, handlePatchList),

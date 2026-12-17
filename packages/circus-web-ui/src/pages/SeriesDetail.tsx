@@ -1,198 +1,190 @@
-import classnames from 'classnames';
-import table from '#components/table.module.css';
-import Alert from '#components/Alert.tsx';
-import Panel, { PanelHeader, PanelBody } from '#components/Panel.tsx';
-import Button from '#components/Button.tsx';
-import Icon from '#components/Icon.tsx';
-import React, { useState, useEffect, useMemo } from 'react';
-import { useSuspenseQuery } from '@tanstack/react-query';
-import ImageViewer from '#components/ImageViewer.tsx';
-import * as rs from '@utrad-ical/circus-rs';
-import { toolFactory } from '@utrad-ical/circus-rs';
-import styles from './SeriesDetail.module.css';
+import React, { type FC, type ReactNode, useState } from 'react';
 import { Link, useParams } from '@tanstack/react-router';
-import type { SeriesEntryWithHints } from '@utrad-ical/circus-ui-kit';
-import { useVolumeLoaders } from '@utrad-ical/circus-ui-kit';
+import { useSuspenseQuery } from '@tanstack/react-query';
+import type { Series } from '@utrad-ical/circus-api-schema';
+import * as mr from 'multi-integer-range';
+import classnames from 'classnames';
+import button from '#components/Button.module.css';
+import CopyToClipboardButton from '#components/CopyToClipboardButton.tsx';
+import Icon from '#components/Icon.tsx';
+import MyListStar from '#components/MyListStar.tsx';
+import PatientInfoBox from '#components/PatientInfoBox.tsx';
+import TimeDisplay from '#components/TimeDisplay.tsx';
 import { seriesQuery } from '../queries.ts';
+import SeriesPreview from './SeriesPreview.tsx';
+import styles from './SeriesDetail.module.css';
 
-const SeriesDetail: React.FC<{}> = props => {
+const SeriesDetail: FC = () => {
   const { uid: seriesUid } = useParams({ from: '/app/series/$uid' });
-  const [composition, setComposition] = useState<rs.Composition | null>(null);
-  const pagerTool = useMemo(() => toolFactory('pager'), []);
+  const { data: series } = useSuspenseQuery(seriesQuery(seriesUid));
+  const [expanded, setExpanded] = useState(false);
+  const ranges = mr.initialize(series.images);
+  const related = { q: `seriesUid:${seriesUid}` };
 
-  const { data: seriesData } = useSuspenseQuery(seriesQuery(seriesUid));
-
-  const [seriesEntries, setSeriesEntries] = useState<SeriesEntryWithHints[]>(
-    []
-  );
-  const [volumeLoader] = useVolumeLoaders(seriesEntries, 'worker') ?? [null];
-  const [volumeError, setVolumeError] = useState<string>();
-
-  useEffect(() => {
-    const { seriesUid, images } = seriesData;
-    if (images) {
-      const [start, end] = images.split('-').map((i: string) => Number(i)) as [
-        number,
-        number
-      ];
-      setSeriesEntries([
-        {
-          seriesUid,
-          partialVolumeDescriptor: { start, end: end ?? start, delta: 1 },
-          estimateWindowType: 'center'
-        }
-      ]);
-    } else {
-      setSeriesEntries([]);
-    }
-  }, [seriesData]);
-
-  useEffect(() => {
-    if (!volumeLoader) return;
-
-    const abortController = new AbortController();
-
-    let composition: rs.Composition | undefined = undefined;
-    setVolumeError(undefined);
-    (async () => {
-      const { mode } = await volumeLoader.loadMeta();
-      if (abortController.signal.aborted) return;
-
-      const src =
-        mode === '2d'
-          ? new rs.TwoDimensionalImageSource({
-              volumeLoader,
-              maxCacheSize: 10
-            })
-          : new rs.WebGlRawVolumeMprImageSource({
-              volumeLoader,
-              onRenderError: err => setVolumeError(err.message)
-            });
-
-      await src.ready();
-      if (abortController.signal.aborted) {
-        src.dispose();
-        return;
-      }
-      composition = new rs.Composition(src);
-      setComposition(composition);
-      await (src instanceof rs.WebGlRawVolumeMprImageSource
-        ? src.loaded()
-        : volumeLoader.loadVolume());
-    })().catch(err => {
-      // The message from the image server can be shown to the user
-      if (!abortController.signal.aborted) setVolumeError(err.message);
-    });
-
-    return () => {
-      abortController.abort();
-      if (composition) composition.dispose();
-    };
-  }, [volumeLoader]);
-
-  const keys = [
-    'modality',
-    'bodyPart',
-    'width',
-    'height',
-    'images',
-    'manufacturer',
-    'modelName',
-    'seriesDate',
-    'updateTime',
-    'domain',
-    'seriesUid',
-    'studyUid'
-  ];
   return (
-    <div>
-      <h1>
-        <Icon icon="circus-series" /> Series Detail
-      </h1>
+    <div className={classnames(styles.page, expanded && styles.expanded)}>
+      <header className={styles.heading}>
+        <div className={styles.title}>
+          <h1>
+            <Icon icon="circus-series" /> Series Detail
+          </h1>
+          <MyListStar resourceType="series" resourceId={seriesUid} />
+        </div>
+        <div className={styles.actions}>
+          <Link to="/browse/case" search={related} className={button.button}>
+            <Icon icon="circus-case-search" /> Related Cases
+          </Link>
+          <Link
+            to="/browse/plugin-jobs"
+            search={related}
+            className={button.button}
+          >
+            <Icon icon="circus-job-search" /> Related Jobs
+          </Link>
+          <Link
+            to="/new-case/$seriesUid"
+            params={{ seriesUid }}
+            className={classnames(button.button, button.primary)}
+          >
+            <Icon icon="circus-case" /> New Case
+          </Link>
+          <Link
+            to="/new-job/$seriesUid"
+            params={{ seriesUid }}
+            className={classnames(button.button, button.primary)}
+          >
+            <Icon icon="circus-job" /> New Job
+          </Link>
+        </div>
+      </header>
       <div className={styles.columns}>
-        <div>
-          <ImageViewer
-            className={styles.viewer}
-            id="series-detail"
-            composition={composition ?? undefined}
-            tool={pagerTool}
-          />
-          {volumeError && (
-            <Alert variant="danger" className={styles.viewerError}>
-              {volumeError}
-            </Alert>
-          )}
-        </div>
-        <div>
-          <div className={styles.menu}>
-            <Link to="/new-case/$seriesUid" params={{ seriesUid }}>
-              <Button icon="circus-case" variant="primary">
-                New Case
-              </Button>
-            </Link>
-            &ensp;
-            <Link to="/new-job/$seriesUid" params={{ seriesUid }}>
-              <Button icon="circus-job" variant="primary">
-                New Job
-              </Button>
-            </Link>
-          </div>
-          {typeof seriesData.patientInfo === 'object' ? (
-            <Table
-              data={seriesData.patientInfo}
-              title="Patient Info"
-              defaultExpanded
-            />
-          ) : (
-            <Panel>
-              <PanelHeader>Patient Info</PanelHeader>
-              <PanelBody>Personal information is masked.</PanelBody>
-            </Panel>
-          )}
-          <Table
-            data={seriesData}
-            keys={keys}
-            title="Series Detail"
-            defaultExpanded
-          />
-          <Table data={seriesData.parameters} title="Parameters" />
-        </div>
+        <SeriesPreview
+          key={seriesUid + ':' + series.images}
+          seriesUid={seriesUid}
+          ranges={ranges}
+          expanded={expanded}
+          onToggleExpanded={() => setExpanded(value => !value)}
+        />
+        <SeriesInfo series={series} count={mr.length(ranges)} />
+        <Parameters parameters={series.parameters} />
       </div>
     </div>
   );
 };
 
-export default SeriesDetail;
-
-const print = (data: any) => {
-  if (typeof data === 'object') return JSON.stringify(data);
-  return data;
-};
-
-const Table: React.FC<{
-  data: { [key: string]: any };
-  title: string;
-  defaultExpanded?: boolean;
-  keys?: string[];
-}> = props => {
-  const keys = Array.isArray(props.keys) ? props.keys : Object.keys(props.data);
+const Field: FC<{ label: string; children: ReactNode }> = props => {
+  const { label, children } = props;
+  if (children == null || children === '') return null;
   return (
-    <Panel collapsible defaultExpanded={props.defaultExpanded}>
-      <PanelHeader>{props.title}</PanelHeader>
-      <table className={classnames(table.table, table.condensed)}>
-        <tbody>
-          {keys.map(k => {
-            return (
-              <tr key={k}>
-                <th>{k}</th>
-                <td style={{ wordBreak: 'break-all' }}>
-                  {print(props.data[k])}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </Panel>
+    <div>
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </div>
   );
 };
+
+const formatValue = (value: unknown): string => {
+  if (value == null || value === '') return '—';
+  if (Array.isArray(value)) return value.map(formatValue).join(', ');
+  return typeof value === 'object' ? JSON.stringify(value) : String(value);
+};
+
+const mm = (value: unknown) =>
+  value != null && value !== '' ? formatValue(value) + ' mm' : null;
+
+const SeriesInfo: FC<{ series: Series; count: number }> = props => {
+  const { series, count } = props;
+  const { parameters, images } = series;
+  const { pixelSpacingX, pixelSpacingY, SliceThickness, SpacingBetweenSlices } =
+    parameters;
+
+  return (
+    <div className={styles.info}>
+      <section>
+        <h2 className={styles.description}>
+          {series.modality && <span>{series.modality}</span>}
+          {series.seriesDescription || 'No series description'}
+        </h2>
+        <div className={styles.patient}>
+          <Icon icon="material-person" size="lg" />
+          <PatientInfoBox value={series.patientInfo} />
+        </div>
+        <dl className={styles.fields}>
+          <Field label="Series date">
+            <TimeDisplay value={series.seriesDate} invalidLabel="—" />
+          </Field>
+          <Field label="Body part">{series.bodyPart}</Field>
+          <Field label="Images">
+            {count} <span className={styles.secondary}>(#{images})</span>
+          </Field>
+          <Field label="Dimensions">
+            {series.width} × {series.height} px
+          </Field>
+          <Field label="Pixel spacing">
+            {pixelSpacingX != null && pixelSpacingY != null
+              ? `${pixelSpacingX} × ${pixelSpacingY} mm`
+              : null}
+          </Field>
+          <Field label="Slice thickness">{mm(SliceThickness)}</Field>
+          <Field label="Slice spacing">{mm(SpacingBetweenSlices)}</Field>
+          <Field label="Series UID">
+            <CopyableValue value={series.seriesUid} />
+          </Field>
+          <Field label="Study UID">
+            <CopyableValue value={series.studyUid} />
+          </Field>
+        </dl>
+      </section>
+      <section>
+        <h3>Acquisition</h3>
+        <dl className={styles.fields}>
+          <Field label="Manufacturer">{series.manufacturer || '—'}</Field>
+          <Field label="Model">{series.modelName}</Field>
+          <Field label="Station">{series.stationName}</Field>
+        </dl>
+        <h3>Series record</h3>
+        <dl className={styles.fields}>
+          <Field label="Domain">{series.domain}</Field>
+          <Field label="Imported">
+            <TimeDisplay value={series.createdAt} invalidLabel="—" />
+          </Field>
+          <Field label="Updated">
+            <TimeDisplay value={series.updatedAt} invalidLabel="—" />
+          </Field>
+        </dl>
+      </section>
+    </div>
+  );
+};
+
+const CopyableValue: FC<{ value: string }> = props => {
+  const { value } = props;
+  return (
+    <div className={styles.copyable}>
+      <span>{value}</span>
+      <CopyToClipboardButton size="xsmall" string={value} />
+    </div>
+  );
+};
+
+const Parameters: FC<{ parameters: Series['parameters'] }> = props => {
+  const { parameters } = props;
+  const entries = Object.entries(parameters);
+  if (!entries.length) return null;
+  return (
+    <details className={styles.parameters}>
+      <summary>
+        Parameters <span className={styles.secondary}>({entries.length})</span>
+      </summary>
+      <dl className={styles.fields}>
+        {entries.map(([key, value]) => (
+          <Field key={key} label={key}>
+            <CopyableValue value={formatValue(value)} />
+          </Field>
+        ))}
+      </dl>
+    </details>
+  );
+};
+
+export default SeriesDetail;

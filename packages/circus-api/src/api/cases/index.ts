@@ -97,6 +97,7 @@ export const handlePostRevision: RouteMiddleware<
 
 const caseFilter = mongoFilter({
   ...fieldsOf(clinicalCaseDoc, ['projectId', 'caseId', 'tags']),
+  'revisions.series.seriesUid': seriesDoc.shape.seriesUid,
   ...fieldsOf(seriesDoc, [
     'patientInfo.patientId',
     'patientInfo.patientName',

@@ -5,6 +5,7 @@ import type {
   CaseDetail,
   GlobalPrivileges,
   Group,
+  MyListResourceType,
   PermanentToken,
   Plugin,
   PluginJob,
@@ -24,6 +25,16 @@ export const seriesQuery = (seriesUid: string) =>
   queryOptions({
     queryKey: ['series', seriesUid],
     queryFn: ({ signal }) => get<Series>(`series/${seriesUid}`, signal)
+  });
+
+export const myListMembershipsQuery = (
+  resourceType: MyListResourceType,
+  resourceId: string
+) =>
+  queryOptions({
+    queryKey: ['my-list-memberships', resourceType, resourceId],
+    queryFn: ({ signal }) =>
+      get<string[]>(`mylists/containing/${resourceType}/${resourceId}`, signal)
   });
 
 /** A case with all its revisions */

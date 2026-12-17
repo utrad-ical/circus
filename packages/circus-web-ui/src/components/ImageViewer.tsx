@@ -1,3 +1,4 @@
+import type { UserPreferences } from '@utrad-ical/circus-api-schema';
 import * as rs from '@utrad-ical/circus-rs';
 import type { OrientationString } from '@utrad-ical/circus-rs';
 import {
@@ -10,6 +11,18 @@ import { setImmediate } from '@utrad-ical/circus-rs';
 import classnames from 'classnames';
 import React, { useEffect, useRef, useState } from 'react';
 import useEffectEvent from '#utils/useEffectEvent.ts';
+
+export const createViewerScrollbar = (
+  viewer: rs.Viewer,
+  settings: UserPreferences['scrollBarsInfo']
+) => {
+  if (!settings?.visibility || settings.visibility === 'none') return;
+  return new rs.Scrollbar(viewer, {
+    size: settings.size === 'large' ? 30 : 20,
+    position: settings.position,
+    visibility: settings.visibility
+  });
+};
 
 export const setOrthogonalOrientation = (orientation: OrientationString) => {
   return (viewer: rs.Viewer, initialViewState: rs.MprViewState) => {

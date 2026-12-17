@@ -86,6 +86,7 @@ export const caseUiFields = (
     options: options(tags)
   },
   { key: 'caseId', label: 'Case ID', category: 'Case', kind: 'text' },
+  { key: 'seriesUid', label: 'Series UID', category: 'Case', kind: 'text' },
   date('createdAt', 'Created', 'Case'),
   date('updatedAt', 'Updated', 'Case'),
   ...patientFields

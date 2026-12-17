@@ -19,6 +19,19 @@ test('lists all my lists', async () => {
   assert.equal(res.data instanceof Array, true);
 });
 
+test('returns only owned lists containing the specified resource', async () => {
+  // Dave has a list containing the same series.
+  const res = await ax.bob.get(
+    'api/mylists/containing/series/111.222.333.444.888'
+  );
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.data, ['01ex36wt9c94s93j0rmk98nsj0']);
+  const other = await ax.bob.get(
+    'api/mylists/containing/series/111.222.333.444.666'
+  );
+  assert.deepEqual(other.data, []);
+});
+
 describe('get one my list', () => {
   test("returns the user's own list", async () => {
     const res = await ax.bob.get('api/mylists/01ewetw0chv8v5vxdtjdf6x9rk');

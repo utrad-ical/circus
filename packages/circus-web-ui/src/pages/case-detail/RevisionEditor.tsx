@@ -17,7 +17,10 @@ import { useVolumeLoaders } from '@utrad-ical/circus-ui-kit';
 import classNames from 'classnames';
 import Collapser from '#components/Collapser.tsx';
 import Icon from '#components/Icon.tsx';
-import { createStateChanger } from '#components/ImageViewer.tsx';
+import {
+  createStateChanger,
+  createViewerScrollbar
+} from '#components/ImageViewer.tsx';
 import JsonSchemaEditor from '#components/JsonSchemaEditor.tsx';
 import { produce } from 'immer';
 import { debounce } from 'lodash-es';
@@ -597,23 +600,9 @@ const RevisionEditor: React.FC<{
           });
       }
 
-      if (
-        viewOptions.scrollbar &&
-        viewOptions.scrollbar.visibility &&
-        viewOptions.scrollbar.visibility !== 'none'
-      ) {
-        Object.keys(viewers).forEach(key => {
-          composition.addAnnotation(
-            new rs.Scrollbar(viewers[key], {
-              color: undefined,
-              size: viewOptions.scrollbar!.size === 'large' ? 30 : 20,
-              position: viewOptions.scrollbar!.position,
-              visibility: viewOptions.scrollbar!.visibility as
-                | 'always'
-                | 'hover'
-            })
-          );
-        });
+      for (const viewer of Object.values(viewers)) {
+        const scrollbar = createViewerScrollbar(viewer, viewOptions.scrollbar);
+        if (scrollbar) composition.addAnnotation(scrollbar);
       }
 
       composition.annotations.forEach(antn => {

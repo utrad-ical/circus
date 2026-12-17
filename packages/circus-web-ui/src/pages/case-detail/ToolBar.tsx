@@ -8,22 +8,23 @@ import type { InterpolationMode } from '@utrad-ical/circus-rs';
 import Icon from '#components/Icon.tsx';
 import DropdownButton from '#components/DropdownButton.tsx';
 import MenuItem, { type MenuItemProps } from '#components/MenuItem.tsx';
-import Dialog from '#components/Dialog.tsx';
-import Tooltip from '#components/Tooltip.tsx';
+import { Shortcut, ShortcutTooltip } from './Shortcut.tsx';
 import SplitButton from '#components/SplitButton.tsx';
 import type {
   ToolOptions,
   ToolOptionSetter
 } from '#pages/case-detail/useToolbar.ts';
-import React, { useState } from 'react';
+import React from 'react';
 import useKeyboardShortcut from '#utils/useKeyboardShortcut.ts';
 import NumberInput from '#components/NumberInput.tsx';
 import type { Project, UserPreferences } from '@utrad-ical/circus-api-schema';
 
-type WindowPreset = Project['windowPresets'][number];
 import type { LayoutKind } from './caseStore.ts';
-import type { ViewWindow } from './ViewWindowEditor.tsx';
-import ViewWindowEditor from './ViewWindowEditor.tsx';
+import type { ViewWindow } from '@utrad-ical/circus-rs';
+import ViewWindowEditor, {
+  WindowShortcut,
+  type ChangeWindow
+} from './ViewWindowEditor.tsx';
 import styles from './ToolBar.module.css';
 
 export interface ViewOptions {
@@ -73,15 +74,6 @@ export const zDimmedThresholdOptions: {
   { key: 'hide', caption: 'None', value: 0 },
   { key: 'show', caption: '± 2', value: 3 },
   { key: 'infinity', caption: '∞', value: Infinity }
-];
-
-export const windowPropagationScopeOptions: {
-  key: NonNullable<UserPreferences['windowPropagationScope']>;
-  caption: string;
-}[] = [
-  { key: 'all', caption: 'All' },
-  { key: 'series', caption: 'Per series' },
-  { key: 'viewer', caption: 'Per viewer' }
 ];
 
 const layoutOptions: {
@@ -136,7 +128,8 @@ const ToolBar: React.FC<{
   windowPresets?: Project['windowPresets'];
   currentWindow: ViewWindow;
   onChangeTool: (toolName: string) => void;
-  onApplyWindow: (window: any) => void;
+  onApplyWindow: ChangeWindow;
+  onDismissWindow: (restore: boolean) => void;
   onMagnify: (magnitude: number) => void;
   disabled?: boolean;
 }> = React.memo(props => {
@@ -159,13 +152,14 @@ const ToolBar: React.FC<{
     currentWindow,
     onChangeTool,
     onApplyWindow,
+    onDismissWindow,
     onMagnify,
     disabled
   } = props;
 
   const widthOptions = ['1', '3', '5', '7'];
   const wandModeOptions = { '3d': '3D', '2d': '2D' };
-  const [windowDialogOpen, setWindowDialogOpen] = useState(false);
+  const scope = viewOptions.windowPropagationScope ?? 'all';
 
   const instantZoomLevels: {
     label: string;
@@ -242,25 +236,6 @@ const ToolBar: React.FC<{
     });
   };
 
-  const handleToggleWindowPropagationScope = (selection: any) => {
-    onChangeViewOptions({
-      ...viewOptions,
-      windowPropagationScope: selection as NonNullable<
-        UserPreferences['windowPropagationScope']
-      >
-    });
-  };
-
-  const handleApplyWindow = async (selection: any) => {
-    if ('level' in selection && 'width' in selection) {
-      const window = selection as WindowPreset;
-      onApplyWindow({ level: window.level, width: window.width });
-      setWindowDialogOpen(false);
-    } else {
-      setWindowDialogOpen(true);
-    }
-  };
-
   return (
     <>
       <div className={styles.toolBar}>
@@ -305,47 +280,29 @@ const ToolBar: React.FC<{
           active={active}
           shortcut="W"
           disabled={!windowEnabled || disabled}
+          dialogLabel="Window settings"
         >
-          {windowPresets.map((p: WindowPreset, i: number) =>
-            i < 9 ? (
-              <MenuItemWithShortcut
-                key={i + 1}
-                eventKey={i + 1}
-                shortcut={String(i + 1)}
-                onClick={() => handleApplyWindow(p)}
-              >
-                <b>{p.label}</b> {`(L: ${p.level} / W: ${p.width})`}
-              </MenuItemWithShortcut>
-            ) : (
-              <MenuItem
-                key={i + 1}
-                eventKey={i + 1}
-                onClick={() => handleApplyWindow(p)}
-              >
-                <b>{p.label}</b> {`(L: ${p.level} / W: ${p.width})`}
-              </MenuItem>
-            )
-          )}
-          <MenuItem key={99999} eventKey={99999} onClick={handleApplyWindow}>
-            Manual
-          </MenuItem>
-          <MenuItem divider />
-          <MenuItem header>Target</MenuItem>
-          {windowPropagationScopeOptions.map(l => {
-            return (
-              <MenuItem
-                key={l.key}
-                eventKey={l.key}
-                onSelect={handleToggleWindowPropagationScope}
-              >
-                <CheckMark
-                  checked={viewOptions.windowPropagationScope === l.key}
-                />
-                {l.caption}
-              </MenuItem>
-            );
-          })}
+          <ViewWindowEditor
+            initialValue={currentWindow}
+            presets={windowPresets}
+            scope={scope}
+            onScopeChange={windowPropagationScope =>
+              onChangeViewOptions({ ...viewOptions, windowPropagationScope })
+            }
+            onApply={onApplyWindow}
+            onDismiss={onDismissWindow}
+          />
         </ToolButton>
+        {windowPresets.slice(0, 9).map((preset, i) => (
+          <WindowShortcut
+            key={i}
+            shortcut={String(i + 1)}
+            disabled={!windowEnabled || disabled}
+            preset={preset}
+            scope={scope}
+            onApply={onApplyWindow}
+          />
+        ))}
         &thinsp;
         <ToolButton
           name="brush"
@@ -384,8 +341,11 @@ const ToolBar: React.FC<{
             );
           })}
           <MenuItem header>
-            <div className={styles.shortcutBox}>
-              <kbd>Q</kbd>: Wider,&nbsp;<kbd>A</kbd>: Narrower
+            <div className={styles.widthHint}>
+              Wider <Shortcut>Q</Shortcut>
+            </div>
+            <div className={styles.widthHint}>
+              Narrower <Shortcut>A</Shortcut>
             </div>
           </MenuItem>
         </DropdownButton>
@@ -518,11 +478,15 @@ const ToolBar: React.FC<{
           <MenuItem header>Shape resizing behavior</MenuItem>
           <MenuItem onClick={handleToggleLockMaintainAspectRatio}>
             <CheckMark checked={modifierKeyBehaviors.lockMaintainAspectRatio} />
-            Lock Shift + Drag to maintain aspect ratio
+            <span>
+              Lock <Shortcut>Shift</Shortcut> + Drag to maintain aspect ratio
+            </span>
           </MenuItem>
           <MenuItem onClick={handleToggleLockFixCenterOfGravity}>
             <CheckMark checked={modifierKeyBehaviors.lockFixCenterOfGravity} />
-            Lock Ctrl + Drag to fix center of gravity
+            <span>
+              Lock <Shortcut>Ctrl</Shortcut> + Drag to fix center of gravity
+            </span>
           </MenuItem>
           <MenuItem header>Number of slices for 2D shape</MenuItem>
           {zDimmedThresholdOptions.map(l => {
@@ -586,16 +550,6 @@ const ToolBar: React.FC<{
           </span>
         )}
       </div>
-      <Dialog
-        open={windowDialogOpen}
-        onClose={() => setWindowDialogOpen(false)}
-      >
-        <ViewWindowEditor
-          initialValue={currentWindow}
-          onHide={() => setWindowDialogOpen(false)}
-          onOkClick={handleApplyWindow}
-        />
-      </Dialog>
     </>
   );
 });
@@ -613,9 +567,10 @@ const ToolButton: React.FC<{
   icon: string;
   active: string;
   changeTool: any;
-  shortcut?: string;
+  shortcut: string;
   disabled?: boolean;
   children?: React.ReactNode;
+  dialogLabel?: string;
 }> = props => {
   const { name, icon, active, changeTool, disabled, shortcut, children } =
     props;
@@ -625,14 +580,14 @@ const ToolButton: React.FC<{
 
   const style = active === name ? 'primary' : 'default';
   const iconSpan = <Icon icon={icon} />;
-  const toolTip =
-    name[0].toUpperCase() + name.slice(1) + (shortcut ? ` (${shortcut})` : '');
+  const label = name[0].toUpperCase() + name.slice(1);
 
   return (
-    <Tooltip content={toolTip} delay={200}>
+    <ShortcutTooltip label={label} shortcut={shortcut}>
       {children ? (
         <SplitButton
           title={iconSpan}
+          dialogLabel={props.dialogLabel}
           variant={style}
           onClick={handleClick}
           disabled={disabled}
@@ -644,7 +599,7 @@ const ToolButton: React.FC<{
           {iconSpan}
         </Button>
       )}
-    </Tooltip>
+    </ShortcutTooltip>
   );
 };
 
@@ -655,10 +610,12 @@ const MenuItemWithShortcut: React.FC<
   useKeyboardShortcut(shortcut, props.onClick || (() => {}));
   return (
     <MenuItem {...rest}>
-      <div className={styles.shortcutBox}>
-        <span>{children}</span>
-        {shortcut && <kbd>{shortcut}</kbd>}
-      </div>
+      {children}
+      {shortcut && (
+        <span className={styles.menuShortcut}>
+          <Shortcut>{shortcut}</Shortcut>
+        </span>
+      )}
     </MenuItem>
   );
 };

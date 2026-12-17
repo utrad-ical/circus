@@ -1,7 +1,7 @@
 .toolBar {
   flex: none;
   background-color: #333;
-  button:not([role='menuitem']) {
+  button:not([role='menuitem'], [role='dialog'] button) {
     height: 40px;
     min-height: 0;
     padding: 0 7px;
@@ -11,8 +11,8 @@
     font-size: 60%;
   }
   .checkmark {
-    display: inline-block;
-    width: 25px;
+    flex: none;
+    width: 1.25em;
   }
 }
 
@@ -55,13 +55,15 @@
   }
 }
 
-.shortcutBox {
-  flex: 1;
+.menuShortcut {
+  margin-left: auto;
+  padding-left: 0.75em;
+}
+
+.widthHint {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  kbd {
-    background-color: inherit;
-    color: inherit;
-    border: none;
-  }
+  gap: 1em;
+  padding-block: 0.15em;
 }

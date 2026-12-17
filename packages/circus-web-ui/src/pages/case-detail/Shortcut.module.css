@@ -1,0 +1,11 @@
+.key {
+  display: inline-block;
+  min-width: 1.55em;
+  padding: 0 0.3em;
+  border-radius: 3px;
+  border: 1px solid color-mix(in oklch, currentColor 55%, transparent);
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.35;
+  white-space: nowrap;
+}

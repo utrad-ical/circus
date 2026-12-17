@@ -1,7 +1,8 @@
 import Button, { type ButtonProps } from '#components/Button.tsx';
 import { ColorPalette } from '#components/ColorPicker.tsx';
 import Dialog from '#components/Dialog.tsx';
-import { alert, prompt } from '#components/dialogs.tsx';
+import { ActionPopover, NameEditor } from '#components/ActionPopover.tsx';
+import { alert } from '#components/dialogs.tsx';
 import Slider from '#components/Slider.tsx';
 import generateUniqueId from '#utils/generateUniqueId.ts';
 import type { Viewer } from '@utrad-ical/circus-rs';
@@ -18,6 +19,7 @@ import useLoginUser from '#utils/useLoginUser.ts';
 import { defaultLabelColors } from '../../labelColors.ts';
 import * as c from './caseStore.ts';
 import createCurrentLabelsUpdator from './createCurrentLabelsUpdator.ts';
+import { ShortcutTooltip } from './Shortcut.tsx';
 import styles from './LabelMenu.module.css';
 import type {
   InternalLabel,
@@ -35,12 +37,7 @@ import ProcessorDropdown from './processors/ProcessorDropdown.tsx';
 import ProcessorModal from './processors/ProcessorModal.tsx';
 import type { EditingData, EditingDataUpdater } from './revisionData.ts';
 
-type LabelCommand =
-  | 'rename'
-  | 'remove'
-  | 'convertType'
-  | 'reveal'
-  | 'toggleHideAllLabels';
+type LabelCommand = 'remove' | 'convertType' | 'reveal' | 'toggleHideAllLabels';
 
 type ProcessorState = {
   type: null | ProcessorType;
@@ -135,18 +132,9 @@ const LabelMenu: React.FC<{
     setProcessorState({ type: null, showModal: false, progress: null });
   };
 
-  const handleCommand = async (command: LabelCommand) => {
+  const handleCommand = (command: LabelCommand) => {
     if (disabled) return;
     switch (command) {
-      case 'rename': {
-        if (!activeLabel) return;
-        const newName = await prompt('Label name', activeLabel.name || '');
-        if (newName === null || activeLabel.name === newName) return;
-        updateCurrentLabels((labels: InternalLabel[]) => {
-          labels[activeLabelIndex].name = newName;
-        });
-        break;
-      }
       case 'remove': {
         updateEditingData(editingData => {
           const series = editingData.revision.series[activeSeriesIndex];
@@ -340,17 +328,33 @@ const LabelMenu: React.FC<{
           onClick={() => handleCommand('convertType')}
         />
       )}
-      <Button
+      <ActionPopover
+        key={activeLabel?.temporaryKey}
         size="xsmall"
-        title="Rename"
-        icon="material-title"
+        title={<Icon icon="material-title" />}
+        buttonTitle="Rename"
+        aria-label="Rename"
+        popupLabel="Rename label"
         disabled={!activeLabel || disabled}
-        onClick={() => handleCommand('rename')}
-      />
+      >
+        {activeLabel && (
+          <NameEditor
+            heading="Label name"
+            icon="material-title"
+            value={activeLabel.name || ''}
+            onSave={name => {
+              if (activeLabel.name === name || disabled) return;
+              updateCurrentLabels(labels => {
+                labels[activeLabelIndex].name = name;
+              });
+            }}
+          />
+        )}
+      </ActionPopover>
       <ShortcutIconButton
         shortcut="R"
         size="xsmall"
-        title="Reveal in Viewer (R)"
+        aria-label="Reveal in Viewer"
         icon="material-location_on"
         disabled={!activeLabel || disabled}
         onClick={() => handleCommand('reveal')}
@@ -492,9 +496,13 @@ const AppearancePopover: React.FC<{
 };
 
 const ShortcutIconButton: React.FC<
-  { shortcut: string } & ButtonProps
+  { shortcut: string; 'aria-label': string } & ButtonProps
 > = props => {
   const { shortcut, ...rest } = props;
   useKeyboardShortcut(shortcut, props.onClick ?? (() => {}));
-  return <Button {...rest} />;
+  return (
+    <ShortcutTooltip label={rest['aria-label']} shortcut={shortcut}>
+      <Button {...rest} />
+    </ShortcutTooltip>
+  );
 };

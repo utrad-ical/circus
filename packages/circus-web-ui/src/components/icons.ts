@@ -21,6 +21,7 @@ import materialChecklist from '@material-symbols/svg-600/outlined/checklist.svg?
 import materialChevronLeft from '@material-symbols/svg-600/outlined/chevron_left.svg?icon';
 import materialChevronRight from '@material-symbols/svg-600/outlined/chevron_right.svg?icon';
 import materialClose from '@material-symbols/svg-600/outlined/close.svg?icon';
+import materialCloseFullscreen from '@material-symbols/svg-600/outlined/close_fullscreen.svg?icon';
 import materialContentCopy from '@material-symbols/svg-600/outlined/content_copy.svg?icon';
 import materialContrast from '@material-symbols/svg-600/outlined/contrast.svg?icon';
 import materialCrown from '@material-symbols/svg-600/outlined/crown.svg?icon';
@@ -31,7 +32,9 @@ import materialDownload2 from '@material-symbols/svg-600/outlined/download_2.svg
 import materialEditSquare from '@material-symbols/svg-600/outlined/edit_square.svg?icon';
 import materialFileExport from '@material-symbols/svg-600/outlined/file_export.svg?icon';
 import materialFilterPlus from '@material-symbols/svg-600/outlined/filter_plus.svg?icon';
+import materialFitScreen from '@material-symbols/svg-600/outlined/fit_screen.svg?icon';
 import materialFolderOpen from '@material-symbols/svg-600/outlined/folder_open.svg?icon';
+import materialFrameReload from '@material-symbols/svg-600/outlined/frame_reload.svg?icon';
 import materialGridView from '@material-symbols/svg-600/outlined/grid_view.svg?icon';
 import materialGroups from '@material-symbols/svg-600/outlined/groups.svg?icon';
 import materialInfo from '@material-symbols/svg-600/outlined/info.svg?icon';
@@ -167,6 +170,7 @@ const icons: { [name: string]: SvgIconData } = {
   'material-chevron_left': materialChevronLeft,
   'material-chevron_right': materialChevronRight,
   'material-close': materialClose,
+  'material-close_fullscreen': materialCloseFullscreen,
   'material-content_copy': materialContentCopy,
   'material-contrast': materialContrast,
   'material-crown': materialCrown,
@@ -176,7 +180,9 @@ const icons: { [name: string]: SvgIconData } = {
   'material-edit_square': materialEditSquare,
   'material-file_export': materialFileExport,
   'material-filter_plus': materialFilterPlus,
+  'material-fit_screen': materialFitScreen,
   'material-folder_open': materialFolderOpen,
+  'material-frame_reload': materialFrameReload,
   'material-grid_view': materialGridView,
   'material-groups': materialGroups,
   'material-info': materialInfo,

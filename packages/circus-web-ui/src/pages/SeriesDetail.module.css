@@ -1,27 +1,247 @@
+:global(.page-container):has(.page) {
+  width: 100%;
+  max-width: 1170px;
+}
+
+:global(.page-container):has(.expanded) {
+  max-width: none;
+}
+
+.page {
+  --rule: color-mix(in oklch, var(--border) 60%, var(--bg));
+  --secondary: color-mix(in oklch, var(--muted) 75%, var(--text));
+  padding-block: 16px 32px;
+  overflow-wrap: anywhere;
+}
+
+.page .heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+
+  h1 {
+    margin: 0;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  a {
+    text-decoration: none;
+  }
+}
+
 .columns {
   display: grid;
-  gap: 0 30px;
-  @media (min-width: 1200px) {
-    grid-template-columns: 1fr 1fr;
+  grid-template-columns: min(49%, 512px) minmax(0, 1fr);
+  gap: clamp(20px, 2.5vw, 36px);
+  align-items: start;
+}
+
+.preview {
+  min-width: 0;
+}
+
+.toolbar {
+  display: flex;
+  container-type: inline-size;
+  margin-bottom: 6px;
+
+  button {
+    padding: 0 clamp(2px, 5cqi - 12px, 0.5em);
+    min-height: 36px;
+    font-size: 17px;
   }
-  > * {
-    min-width: 0;
+  button + button {
+    margin-left: -1px;
   }
+  > button:last-child {
+    margin-left: auto;
+  }
+}
+
+.planes {
+  display: flex;
+  margin-inline: 8px;
+}
+
+.stage {
+  background: black;
+  color: white;
+  position: relative;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
 }
 
 .viewer {
-  background: black;
-  width: 512px;
-  height: 512px;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+
+  canvas {
+    display: block;
+  }
 }
 
-.viewerError {
-  box-sizing: border-box;
-  width: 512px;
-  margin-top: 10px;
+.readout {
+  display: flex;
+  align-items: center;
+  background: #242a2c;
+  min-height: 34px;
+  padding: 6px 12px;
+  border-radius: 0 0 5px 5px;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  color: #c3cccf;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+
+  b {
+    color: white;
+  }
+  span + span:last-child {
+    margin-left: auto;
+  }
 }
 
-.menu {
-  text-align: right;
-  margin-bottom: 1em;
+.info {
+  font-size: 15px;
+  min-width: 0;
+
+  h3 {
+    margin: 16px 0 6px;
+    border-bottom: 1px solid var(--rule);
+    padding-bottom: 8px;
+    font-size: 16px;
+    font-weight: bold;
+  }
+}
+
+.description {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  font-size: 21px;
+  line-height: 1.3;
+  font-weight: bold;
+
+  span {
+    padding: 3px 9px;
+    background: color-mix(in oklch, var(--theme) 14%, var(--bg));
+    color: color-mix(in oklch, var(--theme) 70%, var(--text));
+    font-size: 16px;
+    border-radius: 4px;
+    flex: none;
+  }
+}
+
+.patient {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  background: var(--surface);
+  border-radius: 4px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+
+  svg {
+    color: var(--secondary);
+  }
+}
+
+.fields {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  > div {
+    display: grid;
+    grid-template-columns: min(39%, 150px) minmax(0, 1fr);
+    gap: 12px;
+    align-items: baseline;
+    padding-block: 3px;
+  }
+  dt {
+    color: var(--secondary);
+    font-weight: normal;
+  }
+  dd {
+    margin: 0;
+  }
+}
+
+.secondary {
+  color: var(--secondary);
+}
+
+.copyable {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.info .copyable {
+  font-family: monospace;
+  font-size: 0.93em;
+}
+
+.parameters {
+  margin-top: 24px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  summary {
+    background: var(--surface);
+    cursor: pointer;
+    padding: 10px 14px;
+    font-weight: bold;
+  }
+  .fields > div {
+    grid-template-columns: min(44%, 330px) minmax(0, 1fr);
+    padding: 6px 14px;
+    font-size: 14px;
+    border-top: 1px solid var(--rule);
+  }
+}
+
+.expanded {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stage {
+    aspect-ratio: auto;
+    height: max(280px, 100dvh - 212px);
+  }
+  .info {
+    display: grid;
+    gap: 32px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    h3:first-child {
+      margin-top: 0;
+    }
+  }
+}
+
+@media (width < 800px) {
+  .columns,
+  .expanded .info {
+    display: block;
+  }
+  .page:not(.expanded) .preview {
+    max-width: 512px;
+    margin-inline: auto;
+  }
+  .info {
+    margin-top: 20px;
+  }
+  .expanded .info h3:first-child {
+    margin-top: 16px;
+  }
 }

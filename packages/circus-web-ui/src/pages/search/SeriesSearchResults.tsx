@@ -1,6 +1,6 @@
 import type { Series } from '@utrad-ical/circus-api-schema';
 import { Link } from '@tanstack/react-router';
-import { ResultActions } from './ResultRow.tsx';
+import { ResultActions, resultLinkProps } from './ResultRow.tsx';
 import styles from './SearchResults.module.css';
 import { confirm, modal } from '#components/dialogs.tsx';
 import type {
@@ -14,6 +14,7 @@ import Icon from '#components/Icon.tsx';
 import MenuItem from '#components/MenuItem.tsx';
 import MyListDropdown from '#components/MyListDropdown.tsx';
 import SearchResultsView from '#components/SearchResultsView.tsx';
+import Tooltip from '#components/Tooltip.tsx';
 import { searchPages } from '#utils/searchPresets.ts';
 import * as mr from 'multi-integer-range';
 import React, { type FC } from 'react';
@@ -124,22 +125,50 @@ const Operation: DataGridRenderer<Series> = props => {
   );
 };
 
+const formatRanges = (ranges: mr.MIR) => {
+  const format = ([start, end]: mr.Range) =>
+    start === end ? String(start) : `${start}–${end}`;
+  if (ranges.length <= 6) return ranges.map(format).join(', ');
+  return [...ranges.slice(0, 5).map(format), '…', format(ranges.at(-1)!)].join(
+    ', '
+  );
+};
+
 const images: DataGridColumnDefinition<Series> = {
   caption: 'Images',
   key: 'images',
   className: styles.images,
-  width: '6.5em',
+  width: 'minmax(5em, max-content)',
   renderer: ({ value }) => {
-    const range = mr.initialize(value.images);
-    const count = mr.length(range);
-    const min = mr.min(range);
-    const max = mr.max(range);
-    return min === 1 && max === count ? (
-      <>{count}</>
-    ) : (
-      <>
-        {count} ({min}-{max})
-      </>
+    const ranges = mr.initialize(value.images);
+    const count = mr.length(ranges);
+    const split = ranges.length > 1;
+    if (!count || (!split && mr.min(ranges) === 1))
+      return <span className={styles.imageCount}>{count}</span>;
+
+    const label = split ? 'Non-consecutive image numbers' : 'Image numbers';
+    const numbers = formatRanges(ranges);
+    return (
+      <Tooltip
+        delay={200}
+        content={
+          <>
+            {label}
+            <br />
+            {numbers}
+          </>
+        }
+      >
+        <span className={styles.imageCount}>
+          {count}
+          <span role="img" aria-label={`${label}: ${numbers}`}>
+            <Icon
+              icon={split ? 'circus-nonconsecutive' : 'material-info'}
+              className={split ? styles.nonconsecutive : styles.info}
+            />
+          </span>
+        </span>
+      </Tooltip>
     );
   }
 };
@@ -159,6 +188,7 @@ const SeriesLink = (props: RowLinkProps<Series>) => {
       className={className}
       to="/series/$uid"
       params={{ uid: value.seriesUid }}
+      {...resultLinkProps()}
     >
       {children}
     </Link>

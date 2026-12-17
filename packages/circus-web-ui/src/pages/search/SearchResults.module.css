@@ -31,6 +31,24 @@
 .images {
   font-variant-numeric: tabular-nums;
 }
+.imageCount {
+  display: inline-grid;
+  grid-template-columns: auto 1.25em;
+  align-items: center;
+  column-gap: 0.25em;
+  vertical-align: middle;
+}
+.nonconsecutive {
+  color: var(--warning);
+}
+.info {
+  color: var(--muted);
+}
+@media (width >= 960px) {
+  .series .images {
+    text-align: end;
+  }
+}
 
 .name {
   display: flex;
@@ -165,8 +183,14 @@
   .series .images {
     grid-area: images;
     font-size: 90%;
+  }
+  .series .imageCount {
+    display: inline-flex;
     &::after {
-      content: ' images';
+      content: 'images';
+    }
+    > span {
+      order: 1;
     }
   }
   .times {

@@ -70,6 +70,12 @@
     outline-offset: -2px;
   }
 }
+a.body {
+  user-select: text;
+  .caption {
+    user-select: none;
+  }
+}
 button.body {
   appearance: none;
   border: 0;

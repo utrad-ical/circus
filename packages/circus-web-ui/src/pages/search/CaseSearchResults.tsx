@@ -2,7 +2,12 @@ import type {
   CaseSearchItem,
   CaseTagsPatch
 } from '@utrad-ical/circus-api-schema';
-import { ResultActions, ResultName, useRememberResults } from './ResultRow.tsx';
+import {
+  ResultActions,
+  resultLinkProps,
+  ResultName,
+  useRememberResults
+} from './ResultRow.tsx';
 import styles from './SearchResults.module.css';
 import Button from '#components/Button.tsx';
 import { confirm } from '#components/dialogs.tsx';
@@ -54,7 +59,7 @@ const CaseLink = (props: RowLinkProps<CaseSearchItem>) => {
       className={className}
       to="/case/$caseId"
       params={{ caseId: value.caseId }}
-      onClick={remember}
+      {...resultLinkProps(remember)}
     >
       {children}
     </Link>

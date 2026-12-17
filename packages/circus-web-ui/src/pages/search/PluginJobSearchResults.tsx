@@ -14,7 +14,12 @@ import SearchResultsView from '#components/SearchResultsView.tsx';
 import { searchPages } from '#utils/searchPresets.ts';
 import React, { type FC } from 'react';
 import { Link } from '@tanstack/react-router';
-import { ResultActions, ResultName, useRememberResults } from './ResultRow.tsx';
+import {
+  ResultActions,
+  resultLinkProps,
+  ResultName,
+  useRememberResults
+} from './ResultRow.tsx';
 import styles from './SearchResults.module.css';
 import {
   Executer,
@@ -65,7 +70,7 @@ const JobLink = (props: RowLinkProps<PluginJobSearchItem>) => {
       className={className}
       to="/plugin-job/$jobId"
       params={{ jobId: value.jobId }}
-      onClick={remember}
+      {...resultLinkProps(remember)}
     >
       {children}
     </Link>

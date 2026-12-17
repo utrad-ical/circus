@@ -80,10 +80,10 @@ describe('global privilege checker', () => {
 });
 
 describe('project privilege checker', () => {
-  test('allows case access with the required project privilege', async () => {
+  test('allows case access with project and domain privileges', async () => {
     const resource =
       'case/faeb503e97f918c882453fd2d789f50f4250267740a0b3fbcc85a529f2d7715b';
-    userEmail = 'bob@example.com';
+    userEmail = 'dave@example.com';
     const res = await ax.get(resource);
     assert.equal(res.data, 'Protected Area');
   });

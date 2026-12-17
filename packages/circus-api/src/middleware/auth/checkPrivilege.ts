@@ -1,6 +1,7 @@
 import { httpError } from '../errorHandler.ts';
 import type { RouteDefinition } from '../../defineRoute.ts';
 import status from 'http-status';
+import { assertCaseDomainAccess } from '../../privilegeUtils.ts';
 import type { Models } from '../../interface.ts';
 import type { CircusMiddleware } from '../../typings/middlewares.ts';
 
@@ -82,6 +83,11 @@ const checkPrivilege: (
           )}" privilege of this project.`
         );
       }
+      if (caseId)
+        assertCaseDomainAccess(
+          ctx.var.userPrivileges,
+          ctx.var.clinicalCase.domains
+        );
     }
 
     if (requiredPluginPrivilege) {

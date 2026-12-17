@@ -18,7 +18,7 @@ import {
 import httpStatus from 'http-status';
 import * as mr from 'multi-integer-range';
 import type { ProgressReporter } from '../createProgressManager.ts';
-import type { Models } from '../interface.ts';
+import type { ModelEntries, Models } from '../interface.ts';
 import type Storage from '../storage/Storage.ts';
 import createArchiveWriter, {
   type ArchiveFormat,
@@ -79,7 +79,8 @@ export interface MhdPacker {
    */
   prepare: (
     targets: CaseExportTarget[],
-    fullOriginalVolume: boolean
+    fullOriginalVolume: boolean,
+    authorize?: (caseData: ModelEntries['clinicalCase']) => void
   ) => Promise<PreparedExport>;
   /**
    * Packs the cases into an archive.
@@ -158,12 +159,17 @@ const createMhdPacker: FunctionService<
     };
   };
 
-  const prepare: MhdPacker['prepare'] = async (targets, fullOriginalVolume) => {
+  const prepare: MhdPacker['prepare'] = async (
+    targets,
+    fullOriginalVolume,
+    authorize
+  ) => {
     const cases: PreparedCase[] = [];
     let totalSlices = 0;
     for (const { caseId, revisionIndex } of targets) {
       const caseData = await models.clinicalCase.findById(caseId);
       if (!caseData) throw badRequest('Some cases do not exist.');
+      authorize?.(caseData);
       const revision =
         revisionIndex === undefined
           ? caseData.revisions.at(-1)

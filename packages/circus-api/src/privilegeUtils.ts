@@ -110,6 +110,43 @@ export const assertSeriesDomainAccess = (
   }
 };
 
+export const assertCaseDomainAccess = (
+  userPrivileges: UserPrivilegeInfo,
+  domains: string[]
+) => {
+  if (
+    !domains?.length ||
+    !domains.every(d => userPrivileges.domains.includes(d))
+  )
+    throw httpError(
+      status.FORBIDDEN,
+      'You cannot access all domains of this case.'
+    );
+};
+
+export const getAccessibleRevisionDomains = async (
+  models: Models,
+  userPrivileges: UserPrivilegeInfo,
+  entries: { seriesUid: string }[]
+) => {
+  const uids = new Set(entries.map(s => s.seriesUid));
+  const series = await models.series.aggregate([
+    {
+      $match: {
+        seriesUid: { $in: [...uids] },
+        domain: { $in: userPrivileges.domains }
+      }
+    },
+    { $project: { _id: 0, domain: 1 } }
+  ]);
+  if (!uids.size || series.length !== uids.size)
+    throw httpError(
+      status.FORBIDDEN,
+      'You cannot access all series in this case.'
+    );
+  return [...new Set<string>(series.map(s => s.domain))];
+};
+
 /**
  * Check domain and image range for each series.
  * Each series will be locked so that the relevant series will no be

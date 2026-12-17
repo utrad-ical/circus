@@ -25,21 +25,37 @@ after(async () => await apiTest.tearDown());
 const cid = 'faeb503e97f918c882453fd2d789f50f4250267740a0b3fbcc85a529f2d7715b';
 
 describe('search', () => {
-  test('returns all matching cases without a filter', async () => {
+  test('excludes inaccessible domains from both the results and the count', async () => {
     const res = await ax.bob.request({
       url: 'api/cases',
       method: 'get'
     });
     assert.equal(res.status, 200);
-    assert.equal(res.data.items.length, 4);
+    assert.equal(res.data.items.length, 3);
+    assert.equal(res.data.totalItems, 3);
+    assert.ok(!res.data.items.some((item: any) => item.caseId === cid));
     assert.equal(
       res.data.items.some((item: any) => item.revisions),
       false
     );
   });
 
+  test('denies access when the case has no cached domains', async t => {
+    const cases = apiTest.database.db.collection('clinicalCases');
+    const filter = { caseId: cid };
+    t.after(async () => {
+      await cases.updateOne(filter, { $set: { domains: ['sirius.org'] } });
+    });
+    await cases.updateOne(filter, { $set: { domains: [] } });
+    const res = await ax.dave.get('api/cases', {
+      params: { filter: JSON.stringify(filter) }
+    });
+    assert.equal(res.data.totalItems, 0);
+    assert.equal((await ax.dave.get(`api/cases/${cid}`)).status, 403);
+  });
+
   test('filters cases by patient name', async () => {
-    const res = await ax.carol.get('api/cases', {
+    const res = await ax.dave.get('api/cases', {
       params: {
         filter: JSON.stringify({ 'patientInfo.patientName': 'Anzu' })
       }
@@ -50,7 +66,7 @@ describe('search', () => {
   });
 
   test('filters cases by a regular expression on patient name', async () => {
-    const res = await ax.carol.get('api/cases', {
+    const res = await ax.dave.get('api/cases', {
       params: {
         filter: JSON.stringify({ 'patientInfo.patientName': { $regex: '^An' } })
       }
@@ -65,19 +81,19 @@ describe('search', () => {
       JSON.stringify(
         compileSearchQuery(parseSearchQuery(text), caseSearchFields)
       );
-    const res = await ax.bob.get('api/cases', {
+    const res = await ax.dave.get('api/cases', {
       params: { filter: toFilter('tag:happy') }
     });
     assert.equal(res.status, 200);
     assert.equal(res.data.items.length, 1);
     assert.deepEqual(res.data.items[0].tags, ['happy']);
-    const res2 = await ax.carol.get('api/cases', {
+    const res2 = await ax.dave.get('api/cases', {
       params: { filter: toFilter('patientName:An*') }
     });
     assert.equal(res2.status, 200);
     assert.equal(res2.data.items.length, 1);
     assert.equal(res2.data.items[0].patientInfo.patientName, 'Anzu');
-    const related = await ax.bob.get('api/cases', {
+    const related = await ax.dave.get('api/cases', {
       params: { filter: toFilter('seriesUid:111.222.333.444.666') }
     });
     assert.equal(related.status, 200);
@@ -102,18 +118,11 @@ describe('search', () => {
   });
 
   test('omits patient information without the viewPersonalInfo privilege', async () => {
-    // Bob has no `viewPersonalInfo` privilege for the default project,
-    // so the results from this project will be excluded.
+    // Bob can read these cases but cannot see patient info in the project.
     const res = await ax.bob.get('api/cases', {
       params: {
         filter: JSON.stringify({
-          $and: [
-            {
-              caseId:
-                'faeb503e97f918c882453fd2d789f50f4250267740a0b3fbcc85a529f2d7715b'
-            },
-            { 'patientInfo.patientName': 'Anzu' }
-          ]
+          'patientInfo.patientName': 'Koume'
         })
       }
     });
@@ -284,8 +293,27 @@ describe('create', () => {
 });
 
 describe('get one case', () => {
+  test('requires domain access even with project privileges', async () => {
+    const url = `api/cases/${cid}`;
+    assert.equal((await ax.bob.get(url)).status, 403);
+    assert.equal((await ax.bob.put(`${url}/tags`, [])).status, 403);
+    assert.equal((await ax.bob.request({ url, method: 'delete' })).status, 403);
+    const visible =
+      'gfdrjivu4w8p57nv95p7n485n3p891ygy6543wedfuyt67oiulkjhtrw312wergr';
+    const batch = await ax.bob.patch('api/cases/tags', {
+      operation: 'add',
+      caseIds: [visible, cid],
+      tags: ['blocked']
+    });
+    assert.equal(batch.status, 403);
+    assert.ok(
+      !(await ax.bob.get(`api/cases/${visible}`)).data.tags.includes('blocked')
+    );
+    assert.deepEqual((await ax.dave.get(url)).data.tags, ['happy']);
+  });
+
   test('returns details for a single case', async () => {
-    const res = await ax.bob.request({
+    const res = await ax.dave.request({
       url: `api/cases/${cid}`,
       method: 'get'
     });
@@ -294,7 +322,7 @@ describe('get one case', () => {
   });
 
   test('returns 404 for a nonexistent case', async () => {
-    const res = await ax.bob.request({
+    const res = await ax.dave.request({
       url: 'api/cases/thiscaseisinvalid'
     });
     assert.equal(res.status, 404);
@@ -308,8 +336,26 @@ describe('get one case', () => {
 });
 
 describe('add revision', () => {
+  test('rejects a newly referenced series in an inaccessible domain', async () => {
+    const caseId =
+      'gfdrjivu4w8p57nv95p7n485n3p891ygy6543wedfuyt67oiulkjhtrw312wergr';
+    const res = await ax.bob.post(`api/cases/${caseId}/revision`, {
+      description: 'Change series',
+      attributes: {},
+      status: 'draft',
+      series: [
+        {
+          seriesUid: '111.222.333.444.666',
+          partialVolumeDescriptor: { start: 1, end: 1, delta: 1 },
+          labels: []
+        }
+      ]
+    });
+    assert.equal(res.status, 403);
+  });
+
   test('adds a revision', async () => {
-    const res = await ax.bob.request({
+    const res = await ax.dave.request({
       url: `api/cases/${cid}/revision`,
       method: 'post',
       data: {
@@ -326,12 +372,25 @@ describe('add revision', () => {
       }
     });
     assert.equal(res.status, 201);
-    const res2 = await ax.bob.get(`api/cases/${cid}`);
-    assert.equal(res2.data.revisions[1].creator, 'bob@example.com');
+    const res2 = await ax.dave.get(`api/cases/${cid}`);
+    assert.equal(res2.data.revisions[1].creator, 'dave@example.com');
+    const saved = await apiTest.database.db
+      .collection('clinicalCases')
+      .findOne({ caseId: cid });
+    assert.deepEqual(
+      new Set(saved!.domains),
+      new Set(['sirius.org', 'vega.org'])
+    );
+    // Bob can access the latest series but not the one in the first revision.
+    assert.equal((await ax.bob.get(`api/cases/${cid}`)).status, 403);
+    const search = await ax.bob.get('api/cases', {
+      params: { filter: JSON.stringify({ caseId: cid }) }
+    });
+    assert.equal(search.data.totalItems, 0);
   });
 
   test('adds a revision with labels', async () => {
-    const res = await ax.bob.request({
+    const res = await ax.dave.request({
       url: `api/cases/${cid}/revision`,
       method: 'post',
       data: {
@@ -429,7 +488,7 @@ describe('add revision', () => {
   });
 
   test('rejects a voxel payload labeled as a rectangle', async () => {
-    const res = await ax.bob.request({
+    const res = await ax.dave.request({
       url: `api/cases/${cid}/revision`,
       method: 'post',
       data: {
@@ -480,7 +539,7 @@ describe('add revision', () => {
     );
     try {
       const post = (attributes: object, labelAttributes: object) =>
-        ax.bob.post(`api/cases/${cid}/revision`, {
+        ax.dave.post(`api/cases/${cid}/revision`, {
           description: 'Attributes',
           attributes,
           status: 'draft',
@@ -531,7 +590,7 @@ describe('add revision', () => {
 
   test('rejects revisions with missing series or invalid voxel data', async () => {
     const post = (series: any) =>
-      ax.bob.post(`api/cases/${cid}/revision`, {
+      ax.dave.post(`api/cases/${cid}/revision`, {
         description: 'Invalid',
         attributes: {},
         status: 'draft',
@@ -568,7 +627,7 @@ describe('add revision', () => {
   });
 
   test('rejects a revision that references nonexistent voxel data', async () => {
-    const res = await ax.bob.request({
+    const res = await ax.dave.request({
       url: `api/cases/${cid}/revision`,
       method: 'post',
       data: {
@@ -613,20 +672,20 @@ describe('add revision', () => {
 
 describe('put tags', () => {
   test('changes tags', async () => {
-    const res = await ax.bob.put(`api/cases/${cid}/tags`, [
+    const res = await ax.dave.put(`api/cases/${cid}/tags`, [
       'XXX',
       'YYY',
       'ZZZ'
     ]);
     assert.equal(res.status, 204);
-    const { data } = await ax.bob.get(`api/cases/${cid}`);
+    const { data } = await ax.dave.get(`api/cases/${cid}`);
     assert.deepEqual(data.tags, ['XXX', 'YYY', 'ZZZ']);
   });
 
   test('rejects invalid tags', async () => {
-    const res = await ax.bob.put(`api/cases/${cid}/tags`, [123, 444]);
+    const res = await ax.dave.put(`api/cases/${cid}/tags`, [123, 444]);
     assert.equal(res.status, 400);
-    const res2 = await ax.bob.put(`api/cases/${cid}/tags`, { some: 'data' });
+    const res2 = await ax.dave.put(`api/cases/${cid}/tags`, { some: 'data' });
     assert.equal(res2.status, 400);
   });
 
@@ -654,6 +713,24 @@ describe('search by mylist', () => {
       res.data.items.some((item: any) => item.revisions),
       false
     );
+  });
+
+  test('filters the items of a shared list by series domain', async t => {
+    const lists = apiTest.database.db.collection<{
+      myListId: string;
+      items: { resourceId: string; createdAt: Date }[];
+    }>('myLists');
+    const item = { resourceId: cid, createdAt: new Date() };
+    await lists.updateOne({ myListId }, { $push: { items: item } });
+    t.after(async () => {
+      await lists.updateOne(
+        { myListId },
+        { $pull: { items: { resourceId: cid } } }
+      );
+    });
+    const url = `api/cases/list/${myListId}`;
+    assert.equal((await ax.dave.get(url)).data.totalItems, 3);
+    assert.equal((await ax.carol.get(url)).data.totalItems, 2);
   });
 
   test('returns 404 for a nonexistent my list', async () => {
@@ -688,40 +765,40 @@ describe('patch tags', () => {
   });
 
   test('adds tags', async () => {
-    const res = await ax.bob.patch('api/cases/tags', {
+    const res = await ax.dave.patch('api/cases/tags', {
       operation: 'add',
       caseIds: [cid],
       tags: ['ufo', 'party']
     });
     assert.equal(res.status, 204);
-    const res2 = await ax.bob.get(`api/cases/${cid}`);
+    const res2 = await ax.dave.get(`api/cases/${cid}`);
     assert.deepEqual(res2.data.tags, ['happy', 'ufo', 'party']);
   });
 
   test('removes tags', async () => {
-    const res = await ax.bob.patch('api/cases/tags', {
+    const res = await ax.dave.patch('api/cases/tags', {
       operation: 'remove',
       caseIds: [cid],
       tags: ['happy']
     });
     assert.equal(res.status, 204);
-    const res2 = await ax.bob.get(`api/cases/${cid}`);
+    const res2 = await ax.dave.get(`api/cases/${cid}`);
     assert.deepEqual(res2.data.tags, []);
   });
 
   test('sets tags', async () => {
-    const res = await ax.bob.patch('api/cases/tags', {
+    const res = await ax.dave.patch('api/cases/tags', {
       operation: 'set',
       caseIds: [cid],
       tags: ['check']
     });
     assert.equal(res.status, 204);
-    const res2 = await ax.bob.get(`api/cases/${cid}`);
+    const res2 = await ax.dave.get(`api/cases/${cid}`);
     assert.deepEqual(res2.data.tags, ['check']);
   });
 
   test('returns 400 when the tag operation is missing', async () => {
-    const res = await ax.bob.patch('api/cases/tags', {
+    const res = await ax.dave.patch('api/cases/tags', {
       caseIds: [cid],
       tags: ['check']
     });
@@ -729,7 +806,7 @@ describe('patch tags', () => {
   });
 
   test('returns 404 for a nonexistent case', async () => {
-    const res = await ax.bob.patch('api/cases/tags', {
+    const res = await ax.dave.patch('api/cases/tags', {
       operation: 'remove',
       caseIds: ['thisCaseDoesNotExist'],
       tags: ['check']
@@ -842,7 +919,7 @@ describe('export-mhd', () => {
       latestRevision: revision,
       revisions: [revision],
       tags: [],
-      domains: [],
+      domains: ['sirius.org'],
       createdAt: new Date(),
       updatedAt: new Date()
     };
@@ -872,7 +949,7 @@ describe('export-mhd', () => {
     await apiTest.dicomFileRepository.deleteSeries(seriesUid);
   });
 
-  const download = (params: TestQueryParams, user: keyof typeof ax = 'bob') =>
+  const download = (params: TestQueryParams, user: keyof typeof ax = 'dave') =>
     ax[user].get('api/cases/export-mhd', {
       params,
       responseType: 'arraybuffer'
@@ -911,9 +988,9 @@ describe('export-mhd', () => {
   });
 
   test('reports the progress', async () => {
-    const issued = await ax.bob.post('api/progress', {});
+    const issued = await ax.dave.post('api/progress', {});
     const { progressId } = issued.data;
-    const sse = await ax.bob.get(`api/progress/${progressId}`, {
+    const sse = await ax.dave.get(`api/progress/${progressId}`, {
       responseType: 'stream'
     });
     const events = readFromStreamTillEnd(sse.data as Readable);
@@ -926,11 +1003,11 @@ describe('export-mhd', () => {
   });
 
   test('reports an error before the download in the progress', async () => {
-    const issued = await ax.bob.post('api/progress', {});
+    const issued = await ax.dave.post('api/progress', {});
     const { progressId } = issued.data;
     const res = await download({ caseIds: 'export-a,export-b', progressId });
     assert.equal(res.status, 403);
-    const sse = await ax.bob.get(`api/progress/${progressId}`, {
+    const sse = await ax.dave.get(`api/progress/${progressId}`, {
       responseType: 'stream'
     });
     assert.match(
@@ -940,12 +1017,12 @@ describe('export-mhd', () => {
   });
 
   test('reports an invalid query in the progress', async () => {
-    const issued = await ax.bob.post('api/progress', {});
+    const issued = await ax.dave.post('api/progress', {});
     const { progressId } = issued.data;
     const caseIds = Array.from({ length: 101 }, (_, i) => `c${i}`).join(',');
     const res = await download({ caseIds, progressId });
     assert.equal(res.status, 400);
-    const sse = await ax.bob.get(`api/progress/${progressId}`, {
+    const sse = await ax.dave.get(`api/progress/${progressId}`, {
       responseType: 'stream'
     });
     assert.match(
@@ -970,6 +1047,8 @@ describe('export-mhd', () => {
   });
 
   test('rejects users without enough privileges', async () => {
+    const blocked = await download({ caseIds: 'export-a' }, 'bob');
+    assert.equal(blocked.status, 403); // project access but no domain access
     const res1 = await download({ caseIds: 'export-a' }, 'alice');
     assert.equal(res1.status, 403); // no downloadVolume
     const res2 = await download({ caseIds: 'export-a,export-b' });

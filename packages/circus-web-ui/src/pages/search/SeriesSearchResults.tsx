@@ -1,6 +1,6 @@
 import type { Series } from '@utrad-ical/circus-api-schema';
 import { Link } from '@tanstack/react-router';
-import { ResultActions } from './ResultRow.tsx';
+import { ResultActions, resultLinkProps } from './ResultRow.tsx';
 import styles from './SearchResults.module.css';
 import { confirm, modal } from '#components/dialogs.tsx';
 import type {
@@ -159,6 +159,7 @@ const SeriesLink = (props: RowLinkProps<Series>) => {
       className={className}
       to="/series/$uid"
       params={{ uid: value.seriesUid }}
+      {...resultLinkProps()}
     >
       {children}
     </Link>

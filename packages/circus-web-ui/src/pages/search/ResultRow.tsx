@@ -1,4 +1,4 @@
-import React, { type ReactNode, useContext } from 'react';
+import React, { type MouseEvent, type ReactNode, useContext } from 'react';
 import { useSetAtom } from 'jotai';
 import { nextPreviousListAtom } from '#utils/searchList.ts';
 import { ResultIdsContext } from '#components/SearchResultsView.tsx';
@@ -9,6 +9,27 @@ import MenuItem from '#components/MenuItem.tsx';
 import Icon from '#components/Icon.tsx';
 import { useCopyToClipboard } from '#components/CopyToClipboardButton.tsx';
 import styles from './SearchResults.module.css';
+
+export const resultLinkProps = (onOpen?: () => void) => ({
+  draggable: false,
+  onClick(event: MouseEvent<HTMLAnchorElement>) {
+    // Releasing a text selection inside a link also fires a click.
+    const selection = window.getSelection();
+    if (
+      event.detail > 0 &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.shiftKey &&
+      !event.altKey &&
+      selection?.type === 'Range' &&
+      selection.containsNode(event.currentTarget, true)
+    ) {
+      event.preventDefault();
+      return;
+    }
+    onOpen?.();
+  }
+});
 
 export const useRememberResults = () => {
   const ids = useContext(ResultIdsContext);

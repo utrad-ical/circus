@@ -25,6 +25,7 @@ export const seriesSearchFields: SearchFields = {
 /** The fields for searching cases */
 export const caseSearchFields: SearchFields = {
   caseId: { path: 'caseId', type: 'text' },
+  seriesUid: { path: 'revisions.series.seriesUid', type: 'text' },
   projectId: { path: 'projectId', type: 'text' },
   tag: { path: 'tags', type: 'textArray' },
   ...patientFields,

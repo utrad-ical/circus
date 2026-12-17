@@ -18,6 +18,7 @@ const SeriesDetail: FC = () => {
   const { data: series } = useSuspenseQuery(seriesQuery(seriesUid));
   const [expanded, setExpanded] = useState(false);
   const ranges = mr.initialize(series.images);
+  const related = { q: `seriesUid:${seriesUid}` };
 
   return (
     <div className={classnames(styles.page, expanded && styles.expanded)}>
@@ -26,6 +27,16 @@ const SeriesDetail: FC = () => {
           <Icon icon="circus-series" /> Series Detail
         </h1>
         <div className={styles.actions}>
+          <Link to="/browse/case" search={related} className={button.button}>
+            <Icon icon="circus-case-search" /> Related Cases
+          </Link>
+          <Link
+            to="/browse/plugin-jobs"
+            search={related}
+            className={button.button}
+          >
+            <Icon icon="circus-job-search" /> Related Jobs
+          </Link>
           <Link
             to="/new-case/$seriesUid"
             params={{ seriesUid }}

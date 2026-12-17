@@ -77,6 +77,12 @@ describe('search', () => {
     assert.equal(res2.status, 200);
     assert.equal(res2.data.items.length, 1);
     assert.equal(res2.data.items[0].patientInfo.patientName, 'Anzu');
+    const related = await ax.bob.get('api/cases', {
+      params: { filter: toFilter('seriesUid:111.222.333.444.666') }
+    });
+    assert.equal(related.status, 200);
+    assert.equal(related.data.items.length, 1);
+    assert.equal(related.data.items[0].caseId, cid);
   });
 
   test('returns 400 when a user without permission filters by patient information', async () => {

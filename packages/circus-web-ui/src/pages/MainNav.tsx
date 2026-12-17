@@ -8,6 +8,11 @@ import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import type { MyListResourceType } from '@utrad-ical/circus-api-schema';
 import useLoginUser from '#utils/useLoginUser.ts';
 import styles from './MainNav.module.css';
+import searchStyles from './search/SearchPanel.module.css';
+
+const presetIcon = (
+  <Icon icon="material-bookmark-fill" className={searchStyles.bookmark} />
+);
 
 /** A link to a neighbor in the search results, or a disabled label */
 const NeighborLink: FC<{
@@ -140,7 +145,7 @@ const MainNav: FC<{}> = props => {
               <NavSubMenu
                 key={preset.name}
                 nested
-                icon="material-chevron_right"
+                icon={presetIcon}
                 name={preset.name}
                 link={`/browse/series/preset/${encodeURIComponent(
                   preset.name
@@ -171,7 +176,7 @@ const MainNav: FC<{}> = props => {
               <NavSubMenu
                 key={preset.name}
                 nested
-                icon="material-chevron_right"
+                icon={presetIcon}
                 name={preset.name}
                 link={`/browse/case/preset/${encodeURIComponent(preset.name)}`}
               />
@@ -196,7 +201,7 @@ const MainNav: FC<{}> = props => {
               <NavSubMenu
                 key={preset.name}
                 nested
-                icon="material-chevron_right"
+                icon={presetIcon}
                 name={preset.name}
                 link={`/browse/plugin-jobs/preset/${encodeURIComponent(
                   preset.name

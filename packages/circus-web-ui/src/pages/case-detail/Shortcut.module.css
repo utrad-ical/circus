@@ -9,3 +9,9 @@
   line-height: 1.35;
   white-space: nowrap;
 }
+
+.hint {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.9em;
+}

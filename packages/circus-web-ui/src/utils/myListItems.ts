@@ -30,7 +30,8 @@ export const patchMyListItems = async (
   client: QueryClient,
   resourceType: MyListResourceType,
   myListId: string,
-  data: MyListItemsPatch
+  data: MyListItemsPatch,
+  scope: 'owned' | 'shared' = 'owned'
 ) => {
   const result = await api<MyListItemsPatched, MyListItemsPatch>(
     `mylists/${myListId}/items`,
@@ -40,28 +41,33 @@ export const patchMyListItems = async (
   const ids = new Set(data.resourceIds);
   // Update membership on cached pages without repeating the search.
   type Row = { myListIds: string[] } & Record<typeof key, string>;
-  client.setQueriesData<SearchResponse<Row>>(
-    {
-      predicate: ({ queryKey: [endPoint, kind] }) =>
-        kind === 'search' &&
-        (endPoint === path || String(endPoint).startsWith(`${path}/list/`))
-    },
-    page => {
-      if (!page?.items.some(item => ids.has(item[key]))) return;
-      return {
-        ...page,
-        items: page.items.map(item => {
-          if (!ids.has(item[key])) return item;
-          return updateMembership(item, myListId, data.operation);
-        })
-      };
-    }
-  );
+  if (scope === 'owned')
+    client.setQueriesData<SearchResponse<Row>>(
+      {
+        predicate: ({ queryKey: [endPoint, kind] }) =>
+          kind === 'search' &&
+          (endPoint === path || String(endPoint).startsWith(`${path}/list/`))
+      },
+      page => {
+        if (!page?.items.some(item => ids.has(item[key]))) return;
+        return {
+          ...page,
+          items: page.items.map(item => {
+            if (!ids.has(item[key])) return item;
+            return updateMembership(item, myListId, data.operation);
+          })
+        };
+      }
+    );
   await client.invalidateQueries({
-    predicate: ({ queryKey: [endPoint, type, id] }) =>
+    predicate: ({ queryKey: [endPoint, type, id, queryScope] }) =>
       endPoint === 'my-list-memberships'
-        ? type === resourceType && typeof id === 'string' && ids.has(id)
-        : endPoint === `${path}/list/${myListId}`
+        ? queryScope === scope &&
+          type === resourceType &&
+          typeof id === 'string' &&
+          ids.has(id)
+        : (endPoint === 'mylists' && type === myListId) ||
+          endPoint === `${path}/list/${myListId}`
   });
   return result;
 };

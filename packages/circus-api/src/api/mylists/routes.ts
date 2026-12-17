@@ -31,7 +31,7 @@ export const getMyListMemberships = defineRoute({
   verb: 'get',
   path: '/mylists/containing/:resourceType/:resourceId',
   description:
-    "Returns the IDs of the current user's lists containing the resource.",
+    'Returns IDs of lists containing the resource. Defaults to owned lists. Use scope=shared for lists shared with the user as an editor.',
   response: myListMemberships
 });
 
@@ -72,7 +72,7 @@ export const patchMyListItems = defineRoute({
   path: '/mylists/:myListId/items',
   description:
     'Adds items to or removes items from the specified my list. ' +
-    'Available to the owner and the editors.',
+    'Only readable items may be added. Editors can remove readable items and the owner can remove any item.',
   request: myListItemsPatch,
   response: myListItemsPatched
 });

@@ -26,11 +26,23 @@ test('full', async () => {
     loginId: 'bob',
     description: 'Bob'
   });
+  assert.deepEqual(res.data.sharingGroups, [
+    { groupId: 2, groupName: 'powerUser' }
+  ]);
   assert.equal(res.data.myLists.length, 4);
   assert.deepEqual(
     res.data.sharedMyLists.map((l: any) => l.owner),
     ['dave@example.com']
   );
+});
+
+test('admins can choose other groups without becoming members or listing their own lists twice', async () => {
+  const { data } = await apiTest.clients.dave.get('api/login-info/full');
+  assert.ok(
+    data.sharingGroups.some((g: { groupId: number }) => g.groupId === 2)
+  );
+  assert.ok(!data.groups.includes('powerUser'));
+  assert.deepEqual(data.sharedMyLists, []);
 });
 
 test('full: my lists shared with a group', async () => {

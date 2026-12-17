@@ -192,7 +192,10 @@ export const handleSearch: RouteMiddleware<
       );
 
     const domainFilter = {
-      domain: { $in: ctx.var.userPrivileges.domains }
+      'domain.0': { $exists: true },
+      $expr: {
+        $setIsSubset: ['$domain', { $literal: ctx.var.userPrivileges.domains }]
+      }
     };
 
     const extractedPatientInfoFilter = extractPatientIdNameFilter(customFilter);

@@ -28,6 +28,7 @@ export type MenuItemProps = {
   href?: string;
   type?: 'radio' | 'checkbox';
   checked?: boolean;
+  expanded?: boolean;
   children?: ReactNode;
 };
 
@@ -43,6 +44,7 @@ const MenuItem: FC<MenuItemProps> = props => {
     href,
     type,
     checked,
+    expanded,
     children
   } = props;
   const { select } = useContext(MenuContext);
@@ -67,6 +69,7 @@ const MenuItem: FC<MenuItemProps> = props => {
 
   const itemProps = {
     role: type ? `menuitem${type}` : 'menuitem',
+    'aria-expanded': expanded,
     'aria-checked': type ? !!checked : undefined,
     tabIndex: -1,
     className: styles.item,

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { csRoleNames, dbRoleNames } from './group.ts';
+import { csRoleNames, dbRoleNames, groupDoc } from './group.ts';
 import { pluginDoc } from './plugin.ts';
 import { projectDoc } from './project.ts';
 import { userForAdmin } from './user.ts';
@@ -34,6 +34,9 @@ export const loginInfoFull = userForAdmin
   .extend(userPrivileges.shape)
   .extend({
     groups: z.array(z.string()).describe('The names of the groups.'),
+    sharingGroups: z
+      .array(groupDoc.pick({ groupId: true, groupName: true }))
+      .describe('Group choices for sharing lists.'),
     defaultDomain: z.string().nullable(),
     myLists: z.array(userMyList).describe('The my lists of this user.'),
     sharedMyLists: z

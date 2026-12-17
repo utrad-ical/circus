@@ -20,7 +20,13 @@ button.compact {
 }
 
 :is(.star, .compact) + [role='menu'] {
+  width: max-content;
   max-height: min(24rem, 65dvh);
   max-width: min(22rem, 100vw - 16px);
   overflow-wrap: anywhere;
+}
+
+.owner {
+  display: block;
+  color: var(--muted);
 }

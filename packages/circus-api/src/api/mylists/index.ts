@@ -1,13 +1,20 @@
 import {
   myListIndicator,
-  myListResourceType
+  myListResourceType,
+  type MyListResourceType
 } from '@utrad-ical/circus-api-schema';
 import { httpError } from '../../middleware/errorHandler.ts';
 import status from 'http-status';
 import type { Models } from '../../interface.ts';
 
 type MyList = Awaited<ReturnType<Models['myList']['findByIdOrFail']>>;
-import loadMyList from '../../mylist/loadMyList.ts';
+import {
+  assertCaseDomainAccess,
+  assertSeriesDomainAccess,
+  getAccessibleSeriesDomains,
+  type UserPrivilegeInfo
+} from '../../privilegeUtils.ts';
+import loadMyList, { sharedMyListFilter } from '../../mylist/loadMyList.ts';
 import type { RouteMiddleware } from '../../typings/middlewares.ts';
 import generateUniqueId from '../../utils/generateUniqueId.ts';
 import type * as routes from './routes.ts';
@@ -56,10 +63,15 @@ export const handleGetMemberships: RouteMiddleware<
     const { resourceType, resourceId } = ctx.req.param();
     if (!myListResourceType.safeParse(resourceType).success)
       throw httpError(400, 'Invalid resource type.');
+    const { scope = 'owned' } = ctx.var.query;
+    if (scope !== 'owned' && scope !== 'shared')
+      throw httpError(400, 'Invalid list scope.');
     const lists = await models.myList.aggregate([
       {
         $match: {
-          ownerEmail: ctx.var.user.userEmail,
+          ...(scope === 'shared'
+            ? sharedMyListFilter(ctx.var.user)
+            : { ownerEmail: ctx.var.user.userEmail }),
           resourceType,
           'items.resourceId': resourceId
         }
@@ -124,6 +136,18 @@ export const handlePatchList: RouteMiddleware<typeof routes.patchMyList> = ({
           const doc = await models.user.findById(editor.userEmail);
           if (!doc) throw httpError(400, 'Invalid email address is included');
         } else {
+          const existing = list.editors.some(
+            e => e.type === 'group' && e.groupId === editor.groupId
+          );
+          if (existing) continue;
+          if (
+            !ctx.var.userPrivileges.globalPrivileges.includes('manageServer') &&
+            !ctx.var.user.groups.includes(editor.groupId)
+          )
+            throw httpError(
+              403,
+              'You can only share with groups you belong to.'
+            );
           const doc = await models.group.findById(editor.groupId);
           if (!doc) throw httpError(400, 'Invalid group ID is included');
         }
@@ -150,11 +174,42 @@ export const handleDelete: RouteMiddleware<typeof routes.deleteMyList> = ({
   };
 };
 
-const collectionOf = {
-  series: 'series',
-  clinicalCases: 'clinicalCase',
-  pluginJobs: 'pluginJob'
-} as const;
+const checkItemAccess = async (
+  models: Models,
+  privileges: UserPrivilegeInfo,
+  type: MyListResourceType,
+  ids: string[],
+  withLock: boolean
+) => {
+  const inputs: { seriesUid: string }[] = [];
+  for (const id of ids) {
+    if (type === 'series') {
+      const series = await models.series.findByIdOrFail(id, { withLock });
+      assertSeriesDomainAccess(privileges, series.domain);
+    } else if (type === 'clinicalCases') {
+      const doc = await models.clinicalCase.findByIdOrFail(id, { withLock });
+      if (
+        !privileges.accessibleProjects.some(
+          p => p.projectId === doc.projectId && p.roles.includes('read')
+        )
+      )
+        throw httpError(403, 'You cannot read this case.');
+      assertCaseDomainAccess(privileges, doc.domains);
+    } else {
+      const job = await models.pluginJob.findByIdOrFail(id, { withLock });
+      if (
+        !privileges.accessiblePlugins.some(
+          p => p.pluginId === job.pluginId && p.roles.includes('readPlugin')
+        ) ||
+        !job.series.length
+      )
+        throw httpError(403, 'You cannot read this job.');
+      inputs.push(...job.series);
+    }
+  }
+  if (inputs.length)
+    await getAccessibleSeriesDomains(models, privileges, inputs);
+};
 
 export const handlePatchItems: RouteMiddleware<
   typeof routes.patchMyListItems
@@ -164,7 +219,7 @@ export const handlePatchItems: RouteMiddleware<
       async models => {
         const { resourceIds, operation } = ctx.req.valid('json');
         const now = new Date();
-        const { list, editable } = await loadMyList(
+        const { list, editable, isOwner } = await loadMyList(
           ctx,
           models,
           ctx.req.param().myListId,
@@ -173,28 +228,39 @@ export const handlePatchItems: RouteMiddleware<
         if (!editable)
           throw httpError(403, 'You cannot edit the items of this my list.');
 
-        const coll = collectionOf[list.resourceType];
-        const items = [...list.items];
-        let changedCount = 0;
-
-        for (const resourceId of resourceIds) {
-          const index = items.findIndex(item => item.resourceId === resourceId);
-          if (operation === 'add') {
-            await models[coll].findByIdOrFail(resourceId, { withLock: true });
-            if (index < 0) {
-              items.push({ resourceId, createdAt: now });
-              changedCount++;
-            }
-          } else if (index >= 0) {
-            items.splice(index, 1);
-            changedCount++;
+        const ids = new Set(resourceIds);
+        const items = new Map(list.items.map(item => [item.resourceId, item]));
+        if (operation === 'add') {
+          await checkItemAccess(
+            models,
+            ctx.var.userPrivileges,
+            list.resourceType,
+            [...ids],
+            true
+          );
+          for (const resourceId of ids) {
+            if (!items.has(resourceId))
+              items.set(resourceId, { resourceId, createdAt: now });
           }
+        } else {
+          const removing = [...ids].filter(id => items.has(id));
+          if (!isOwner)
+            await checkItemAccess(
+              models,
+              ctx.var.userPrivileges,
+              list.resourceType,
+              removing,
+              false
+            );
+          for (const id of removing) items.delete(id);
         }
-
-        if (items.length > 1000)
+        const changedCount = Math.abs(items.size - list.items.length);
+        if (items.size > 1000)
           throw httpError(400, 'The number of items cannot exceed 1000');
         if (changedCount > 0)
-          await models.myList.modifyOne(list.myListId, { items });
+          await models.myList.modifyOne(list.myListId, {
+            items: [...items.values()]
+          });
         return changedCount;
       }
     );

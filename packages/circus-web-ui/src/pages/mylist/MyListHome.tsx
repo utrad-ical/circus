@@ -11,7 +11,8 @@ import { confirm } from '#components/dialogs.tsx';
 import Icon from '#components/Icon.tsx';
 import MyListArray from './MyListArray.tsx';
 import React, { type FC } from 'react';
-import { Link } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
+import Tabs, { Tab } from '#components/Tabs.tsx';
 import { shareMyList } from './ShareMyList.tsx';
 import { showMessage } from '#utils/messages.ts';
 import { api } from '#utils/api.ts';
@@ -25,7 +26,8 @@ const MyListHome: FC<{
   toUrl: (myListId: string) => string;
 }> = props => {
   const { title, resourceType, toUrl, shared } = props;
-  const user = useLoginUser()!;
+  const navigate = useNavigate();
+  const user = useLoginUser();
   const loginmanager = useLoginManager();
 
   const lists = user.myLists.filter(list => list.resourceType === resourceType);
@@ -33,23 +35,6 @@ const MyListHome: FC<{
   const sharedLists = user.sharedMyLists.filter(
     entry => entry.sharedMyList.resourceType === resourceType
   );
-  if (shared)
-    return (
-      <div>
-        <h1>
-          <Icon icon="material-groups" /> <Link to={toUrl('')}>{title}</Link> /
-          Shared
-        </h1>
-        {sharedLists.length === 0 && <Alert>No lists shared with you.</Alert>}
-        <MyListArray
-          value={sharedLists.map(({ owner, sharedMyList }) => ({
-            ...sharedMyList,
-            owner
-          }))}
-          toUrl={toUrl}
-        />
-      </div>
-    );
 
   const handleShare = async (list: MyList) => {
     if (await shareMyList(list, toUrl(list.myListId))) {
@@ -116,11 +101,8 @@ const MyListHome: FC<{
     loginmanager.refreshUserInfo(true);
   };
 
-  return (
-    <div>
-      <h1>
-        <Icon icon="material-folder_open" /> {title}
-      </h1>
+  const ownedLists = (
+    <>
       <MyListArray
         value={lists}
         toUrl={toUrl}
@@ -134,13 +116,53 @@ const MyListHome: FC<{
       <Button variant="primary" icon="material-add" onClick={handleCreateNew}>
         Create new my list
       </Button>
-      {sharedLists.length > 0 && (
-        <>
-          &ensp;
-          <Link to={toUrl('shared')}>
-            <Icon icon="material-groups" /> Shared ({sharedLists.length})
-          </Link>
-        </>
+    </>
+  );
+
+  return (
+    <div>
+      <h1>
+        <Icon icon="material-folder_open" /> {title}
+      </h1>
+      {shared || sharedLists.length > 0 ? (
+        <Tabs
+          activeKey={shared ? 'shared' : 'mine'}
+          onSelect={key =>
+            navigate({ to: toUrl(key === 'shared' ? 'shared' : '') })
+          }
+        >
+          <Tab
+            eventKey="mine"
+            title={
+              <>
+                <Icon icon="material-person" /> Mine ({lists.length})
+              </>
+            }
+          >
+            {ownedLists}
+          </Tab>
+          <Tab
+            eventKey="shared"
+            title={
+              <>
+                <Icon icon="material-groups" /> Shared ({sharedLists.length})
+              </>
+            }
+          >
+            {sharedLists.length === 0 && (
+              <Alert>No lists shared with you.</Alert>
+            )}
+            <MyListArray
+              value={sharedLists.map(({ owner, sharedMyList }) => ({
+                ...sharedMyList,
+                owner
+              }))}
+              toUrl={toUrl}
+            />
+          </Tab>
+        </Tabs>
+      ) : (
+        ownedLists
       )}
     </div>
   );

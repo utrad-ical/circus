@@ -121,7 +121,9 @@ const createUncachedVolumeProvider: FunctionService<
      * The metadata is kept even if the image fails the verification.
      */
     const loadMetadata = async (imageNo: number) => {
-      await loadSeries(imageNo).catch(() => {});
+      await loadSeries(imageNo).catch(err => {
+        if (!imageMetadata.has(imageNo)) throw err;
+      });
       const metadata = imageMetadata.get(imageNo);
       if (!metadata) throw new Error(`Failed to load image #${imageNo}.`);
       return metadata;

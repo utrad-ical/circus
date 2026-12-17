@@ -172,7 +172,7 @@ const SeriesItem: React.FC<{
       onClick={handleSeriesClick}
       onDoubleClick={handleSeriesDoubleClick}
       onDragStart={handleDragStart}
-      draggable
+      draggable={!!metadata && !volumeLoadingError}
     >
       <span className={styles.seriesHead}>
         <div>
@@ -181,6 +181,11 @@ const SeriesItem: React.FC<{
             <div className={styles.box} style={{ backgroundColor: color }} />
           )}
           Series #{seriesIndex}
+          {volumeLoadingError && (
+            <span className={styles.seriesError} title={volumeLoadingError}>
+              <Icon icon="material-warning" />
+            </span>
+          )}
           {!volumeLoadingError && volumeLoadingProgress < 1 && (
             <span className={styles.seriesLoading}>
               <LoadingIndicator delay={300} /> loading...
@@ -206,12 +211,6 @@ const SeriesItem: React.FC<{
           </ActionPopover>
         </div>
       </span>
-      {volumeLoadingError && (
-        <div className={styles.seriesError}>
-          <Icon icon="material-warning" />
-          <span>{volumeLoadingError}</span>
-        </div>
-      )}
       <ul className={styles.caseLabelList}>
         {series.labels.map((label, labelIndex) => (
           <Label

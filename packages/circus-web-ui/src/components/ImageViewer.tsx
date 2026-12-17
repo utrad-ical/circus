@@ -111,6 +111,7 @@ const ImageViewer: React.FC<{
   id?: string | number;
   onCreateViewer?: (viewer: rs.Viewer, id?: string | number) => void;
   onDestroyViewer?: (viewer: rs.Viewer) => void;
+  onImageError?: (message: string) => void;
   onViewStateChange?: (viewer: rs.Viewer, id?: string | number) => void;
   onMouseUp?: () => void;
   onMouseDown?: (id?: string | number) => void;
@@ -125,6 +126,7 @@ const ImageViewer: React.FC<{
     initialStateSetter,
     onCreateViewer = noop,
     onDestroyViewer = noop,
+    onImageError,
     onViewStateChange = noop,
     onMouseUp = noop,
     onMouseDown = noop,
@@ -138,9 +140,18 @@ const ImageViewer: React.FC<{
   const savedInitialStateSetter = useEffectEvent(initialStateSetter || noop);
   const hasInitialStateSetter = !initialStateSetter;
 
+  const handleImageError = useEffectEvent(
+    (event: CustomEvent<rs.ViewerEventMap['imageError']>) => {
+      if (!onImageError) return;
+      event.preventDefault();
+      onImageError(event.detail.message);
+    }
+  );
+
   // Handle creation of viewer
   useEffect(() => {
     const viewer = new rs.Viewer(containerRef.current!);
+    viewer.addEventListener('imageError', handleImageError);
     onCreateViewer(viewer, id);
     setViewer(viewer);
     viewer.addEventListener('imageReady', () => {

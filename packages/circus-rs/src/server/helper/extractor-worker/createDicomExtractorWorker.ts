@@ -65,15 +65,20 @@ const createDicomExtractorWorker: NoDepFunctionService<
         finish();
         reject(new Error(`DICOM extractor worker exited with code ${code}`));
       };
-      port1.once('message', (result: DicomImageData | string) => {
-        finish();
-        if (typeof result === 'string') {
-          // string result means an error
-          reject(new Error(result));
-        } else {
-          resolve(result);
+      port1.once(
+        'message',
+        (result: DicomImageData | { error: string; unsupported: boolean }) => {
+          finish();
+          if ('error' in result) {
+            const error = new Error(result.error);
+            if (result.unsupported)
+              Object.assign(error, { status: 501, expose: true });
+            reject(error);
+          } else {
+            resolve(result);
+          }
         }
-      });
+      );
       worker.once('error', handleError);
       worker.once('exit', handleExit);
       worker.postMessage({ input, port: port2 }, [port2]);

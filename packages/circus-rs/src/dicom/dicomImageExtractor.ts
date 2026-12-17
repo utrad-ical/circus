@@ -7,6 +7,9 @@ import parser from 'dicom-parser';
 import { convertComplement } from './complementUtil.ts';
 import { invertPixelValue } from './invertPixelValue.ts';
 
+/** A known decoder limitation. Only include format details safe to display. */
+export class UnsupportedDicomError extends Error {}
+
 interface RescaleParams {
   slope: number;
   intercept: number;
@@ -74,10 +77,18 @@ const dicomImageExtractor: (options?: ExtractOptions) => DicomImageExtractor = (
   options = {}
 ) => {
   const { frame = 1, skipExtractPixels = false } = options;
-  if (frame !== 1) throw new Error('Multiframe images are not supported yet.');
+  if (frame !== 1)
+    throw new UnsupportedDicomError(
+      'Multi-frame DICOM images are not supported.'
+    );
 
   return dicomFileBuffer => {
     const dataset = parser.parseDicom(new Uint8Array(dicomFileBuffer));
+
+    if (!skipExtractPixels && Number(dataset.string('x00280008')) > 1)
+      throw new UnsupportedDicomError(
+        'Multi-frame DICOM images are not supported.'
+      );
 
     const transferSyntax = dataset.string('x00020010')!;
     const modality = dataset.string('x00080060')!;
@@ -96,8 +107,16 @@ const dicomImageExtractor: (options?: ExtractOptions) => DicomImageExtractor = (
     const rescale = determineRescale(dataset);
     const pixelFormat = determinePixelFormat(dataset);
 
-    if (pixelFormat === 'unknown')
-      throw new RangeError('Unsupported pixel format detected.');
+    if (pixelFormat === 'unknown') {
+      const format = dataset.string('x00280004');
+      if (!format) throw new Error('Missing Photometric Interpretation.');
+      const description = /^[A-Z0-9_ ]{1,16}$/.test(format)
+        ? ' (' + format + ')'
+        : '';
+      throw new UnsupportedDicomError(
+        'Unsupported DICOM pixel format' + description + '.'
+      );
+    }
 
     const window = determineWindow(dataset);
     const sliceLocation = dataset.floatString('x00201041');
@@ -408,8 +427,15 @@ function extractPixels(
         bitsStored,
         highBit
       );
-    default:
-      throw new Error('Unsupported transfer syntax. Maybe compressed?');
+    default: {
+      if (!transferSyntax) throw new Error('Missing Transfer Syntax UID.');
+      const uid = /^[0-9.]{1,64}$/.test(transferSyntax)
+        ? ' (' + transferSyntax + ')'
+        : '';
+      throw new UnsupportedDicomError(
+        'Unsupported DICOM transfer syntax' + uid + '.'
+      );
+    }
   }
 }
 

@@ -14,6 +14,11 @@
     background-color: #333333;
   }
 
+  .imageError {
+    flex: none;
+    overflow-wrap: anywhere;
+  }
+
   &.busy {
     opacity: 0.5;
   }

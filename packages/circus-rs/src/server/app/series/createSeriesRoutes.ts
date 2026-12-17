@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { MiddlewareHandler } from 'hono';
 import { compress } from 'hono/compress';
-import type { FunctionService, Logger } from '@utrad-ical/circus-lib';
+import type { FunctionService } from '@utrad-ical/circus-lib';
 import type ImageEncoder from '../../helper/image-encoder/ImageEncoder.ts';
 import type { VolumeProvider } from '../../helper/createVolumeProvider.ts';
 import type { RsEnv } from '../../types.ts';
@@ -17,17 +17,17 @@ export type SeriesRoutes = (
 const createSeriesRoutes: FunctionService<
   SeriesRoutes,
   {
-    logger: Logger;
     volumeProvider: VolumeProvider;
     imageEncoder: ImageEncoder;
   }
-> = async (_options, { logger, volumeProvider, imageEncoder }) => {
-  const load = loadFromVolumeProvider({
-    logger: logger.child({ component: 'rs' }),
-    volumeProvider
-  });
+> = async (_options, { volumeProvider, imageEncoder }) => {
+  const load = loadFromVolumeProvider(volumeProvider);
   return (authorize = (_ctx, next) => next()) => {
     const app = new Hono<RsEnv>();
+    app.use(async (ctx, next) => {
+      await next();
+      if (ctx.res.status >= 400) ctx.header('Cache-Control', 'no-store');
+    });
     app.get('/:sid/metadata', authorize, ...load, ...metadata());
     app.get('/:sid/volume', authorize, ...load, compress(), volume);
     app.get('/:sid/scan', authorize, ...load, ...scan({ imageEncoder }));
@@ -35,6 +35,6 @@ const createSeriesRoutes: FunctionService<
   };
 };
 
-createSeriesRoutes.dependencies = ['logger', 'volumeProvider', 'imageEncoder'];
+createSeriesRoutes.dependencies = ['volumeProvider', 'imageEncoder'];
 
 export default createSeriesRoutes;

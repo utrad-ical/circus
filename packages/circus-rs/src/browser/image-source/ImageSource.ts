@@ -48,6 +48,9 @@ export default abstract class ImageSource {
     return Promise.resolve();
   }
 
+  /** For progressive sources, resolves when the last image has arrived. */
+  loaded?(): Promise<void>;
+
   /**
    * Creates the default view state object which will be used
    * when the image is firstly loaded to a viewer.

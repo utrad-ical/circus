@@ -19,11 +19,14 @@ export const handleGetFull: RouteMiddleware<typeof routes.getLoginInfoFull> = ({
 }) => {
   return async (ctx, json) => {
     const { password, ...user } = ctx.var.user;
-    const groups = (
-      await models.group.findAll({
-        groupId: { $in: user.groups }
-      })
-    ).map(g => g.groupName);
+    const admin =
+      ctx.var.userPrivileges.globalPrivileges.includes('manageServer');
+    const sharingGroups = (
+      await models.group.findAll(admin ? {} : { groupId: { $in: user.groups } })
+    ).map(({ groupId, groupName }) => ({ groupId, groupName }));
+    const groups = sharingGroups
+      .filter(g => user.groups.includes(g.groupId))
+      .map(g => g.groupName);
     const defaultDomainValue = (
       await models.serverParam.findById('defaultDomain')
     )?.value;
@@ -47,6 +50,7 @@ export const handleGetFull: RouteMiddleware<typeof routes.getLoginInfoFull> = ({
       ...user,
       ...ctx.var.userPrivileges,
       groups,
+      sharingGroups,
       defaultDomain,
       myLists,
       sharedMyLists,

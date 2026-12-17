@@ -136,6 +136,18 @@ export const handlePatchList: RouteMiddleware<typeof routes.patchMyList> = ({
           const doc = await models.user.findById(editor.userEmail);
           if (!doc) throw httpError(400, 'Invalid email address is included');
         } else {
+          const existing = list.editors.some(
+            e => e.type === 'group' && e.groupId === editor.groupId
+          );
+          if (existing) continue;
+          if (
+            !ctx.var.userPrivileges.globalPrivileges.includes('manageServer') &&
+            !ctx.var.user.groups.includes(editor.groupId)
+          )
+            throw httpError(
+              403,
+              'You can only share with groups you belong to.'
+            );
           const doc = await models.group.findById(editor.groupId);
           if (!doc) throw httpError(400, 'Invalid group ID is included');
         }

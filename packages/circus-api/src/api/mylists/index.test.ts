@@ -210,7 +210,7 @@ describe('patch list', () => {
         data: {
           editors: [
             { type: 'user', userEmail: 'alice@example.com' },
-            { type: 'group', groupId: 1 }
+            { type: 'group', groupId: 2 }
           ]
         }
       });
@@ -232,9 +232,26 @@ describe('patch list', () => {
       assert.equal(res.data.error, 'Invalid email address is included');
     });
 
+    test('only admins can add groups they do not belong to', async () => {
+      const editors = [{ type: 'group', groupId: 1 }];
+      assert.equal(
+        (await ax.bob.patch(`api/mylists/${myListId}`, { editors })).status,
+        403
+      );
+      const other = 'api/mylists/01ezab6xqfac7hvm5s09yw1g1j';
+      assert.equal(
+        (
+          await ax.dave.patch(other, {
+            editors: [{ type: 'group', groupId: 2 }]
+          })
+        ).status,
+        204
+      );
+    });
+
     test('returns 400 when an editor group ID is invalid', async () => {
-      const res = await ax.bob.request({
-        url: `api/mylists/${myListId}`,
+      const res = await ax.dave.request({
+        url: 'api/mylists/01ezab6xqfac7hvm5s09yw1g1j',
         method: 'patch',
         data: { editors: [{ type: 'group', groupId: 999 }] }
       });

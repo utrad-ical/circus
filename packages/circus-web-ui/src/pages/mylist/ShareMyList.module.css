@@ -1,0 +1,43 @@
+.name {
+  overflow-wrap: anywhere;
+}
+
+.sharing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.55em;
+  small {
+    color: var(--muted);
+  }
+  select {
+    padding: 0.45em;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    font: inherit;
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    max-height: 12em;
+    overflow: auto;
+  }
+  label {
+    margin-top: 0.4em;
+    border-top: 1px solid var(--border);
+    padding-top: 1em;
+    font-weight: bold;
+  }
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  span {
+    flex: 1;
+    overflow-wrap: anywhere;
+  }
+}
+.copy {
+  margin-right: auto;
+}

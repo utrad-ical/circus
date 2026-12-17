@@ -32,6 +32,7 @@ import type {
   myListItemsPatch,
   myListItemsPatched,
   myListPatch,
+  myListWithItems,
   pluginJobCreate,
   pluginJobCreated,
   pluginJobPatch,
@@ -67,6 +68,7 @@ export type IconDefinition = z.input<typeof icon>;
 export type AttributeSchema = z.input<typeof attributeSchema>;
 export type AttributesSchema = z.input<typeof jsonSchemaSubset>;
 
+export type MyListWithItems = z.input<typeof myListWithItems>;
 export type MyList = z.input<typeof userMyList>;
 export type MyListResourceType = z.input<typeof myListResourceType>;
 export type MyListCreate = z.input<typeof myListCreate>;

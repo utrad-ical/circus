@@ -6,6 +6,7 @@ import type {
   GlobalPrivileges,
   Group,
   MyListResourceType,
+  MyListWithItems,
   PermanentToken,
   Plugin,
   PluginJob,
@@ -27,14 +28,24 @@ export const seriesQuery = (seriesUid: string) =>
     queryFn: ({ signal }) => get<Series>(`series/${seriesUid}`, signal)
   });
 
+export const myListQuery = (myListId: string) =>
+  queryOptions({
+    queryKey: ['mylists', myListId],
+    queryFn: ({ signal }) => get<MyListWithItems>(`mylists/${myListId}`, signal)
+  });
+
 export const myListMembershipsQuery = (
   resourceType: MyListResourceType,
-  resourceId: string
+  resourceId: string,
+  scope: 'owned' | 'shared' = 'owned'
 ) =>
   queryOptions({
-    queryKey: ['my-list-memberships', resourceType, resourceId],
+    queryKey: ['my-list-memberships', resourceType, resourceId, scope],
     queryFn: ({ signal }) =>
-      get<string[]>(`mylists/containing/${resourceType}/${resourceId}`, signal)
+      get<string[]>(
+        `mylists/containing/${resourceType}/${resourceId}${scope === 'shared' ? '?scope=shared' : ''}`,
+        signal
+      )
   });
 
 /** A case with all its revisions */

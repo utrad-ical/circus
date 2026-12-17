@@ -11,7 +11,7 @@
     justify-content: center;
     padding: 12px;
     list-style-type: none;
-    border: 1px solid silver;
+    border: 1px solid var(--border);
     background: var(--circus-secondary-background);
     min-height: 200px;
     > a {
@@ -36,7 +36,14 @@
         font-size: 120%;
       }
     }
+    small {
+      color: var(--muted);
+      overflow-wrap: anywhere;
+      text-align: center;
+    }
     .menu {
+      display: flex;
+      gap: 4px;
       margin-top: 12px;
     }
   }

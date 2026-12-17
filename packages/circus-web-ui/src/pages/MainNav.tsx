@@ -5,7 +5,7 @@ import React, { type FC, type MouseEvent } from 'react';
 import { useAtomValue } from 'jotai';
 import { nextPreviousListAtom } from '#utils/searchList.ts';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
-import type { MyList, MyListResourceType } from '@utrad-ical/circus-api-schema';
+import type { MyListResourceType } from '@utrad-ical/circus-api-schema';
 import useLoginUser from '#utils/useLoginUser.ts';
 import styles from './MainNav.module.css';
 
@@ -52,11 +52,14 @@ const NextPreviousButtons: FC<{
 };
 
 const MyListMenuItems: FC<{
-  myLists: MyList[];
   resourceType: MyListResourceType;
   endPoint: string;
 }> = props => {
-  const { myLists, resourceType, endPoint } = props;
+  const { resourceType, endPoint } = props;
+  const { myLists, sharedMyLists } = useLoginUser();
+  const hasShared = sharedMyLists.some(
+    l => l.sharedMyList.resourceType === resourceType
+  );
   return (
     <>
       <NavSubMenu
@@ -75,6 +78,14 @@ const MyListMenuItems: FC<{
             link={`/browse/${endPoint}/mylist/${l.myListId}`}
           />
         ))}
+      {hasShared && (
+        <NavSubMenu
+          nested
+          icon="material-groups"
+          name="Shared"
+          link={`/browse/${endPoint}/mylist/shared`}
+        />
+      )}
     </>
   );
 };
@@ -93,7 +104,6 @@ const MainNav: FC<{}> = props => {
     seriesSearchPresets = [],
     pluginJobSearchPresets = []
   } = user.preferences;
-  const myLists = user.myLists ?? [];
 
   const onLogout = async (ev: MouseEvent) => {
     ev.preventDefault();
@@ -137,11 +147,7 @@ const MainNav: FC<{}> = props => {
                 )}`}
               />
             ))}
-            <MyListMenuItems
-              myLists={myLists}
-              resourceType="series"
-              endPoint="series"
-            />
+            <MyListMenuItems resourceType="series" endPoint="series" />
             <NavSubMenu
               icon="circus-series-import"
               name="Series Import"
@@ -170,11 +176,7 @@ const MainNav: FC<{}> = props => {
                 link={`/browse/case/preset/${encodeURIComponent(preset.name)}`}
               />
             ))}
-            <MyListMenuItems
-              myLists={myLists}
-              resourceType="clinicalCases"
-              endPoint="case"
-            />
+            <MyListMenuItems resourceType="clinicalCases" endPoint="case" />
             {/* <NavSubMenu icon="material-upload_2" name="Case Import" link="/import-case" /> */}
           </NavMenu>
           <NavMenu name="CAD" icon="circus-job" link="/browse/plugin-jobs">
@@ -201,11 +203,7 @@ const MainNav: FC<{}> = props => {
                 )}`}
               />
             ))}
-            <MyListMenuItems
-              myLists={myLists}
-              resourceType="pluginJobs"
-              endPoint="plugin-jobs"
-            />
+            <MyListMenuItems resourceType="pluginJobs" endPoint="plugin-jobs" />
             <NavSubMenu
               icon="material-checklist"
               name="Show Job Queue"

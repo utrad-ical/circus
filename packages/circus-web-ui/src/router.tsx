@@ -356,7 +356,10 @@ const listPage = <TPath extends string>(
 const myListEndPoint = (
   endPoint: string,
   params: Record<string, string | undefined>
-) => (params.myListId ? `${endPoint}/${params.myListId}` : undefined);
+) =>
+  params.myListId && params.myListId !== 'shared'
+    ? `${endPoint}/${params.myListId}`
+    : undefined;
 
 const caseDetailRoute = createRoute({
   getParentRoute: () => appRoute,

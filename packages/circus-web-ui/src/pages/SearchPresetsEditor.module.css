@@ -66,3 +66,7 @@
     margin-inline-start: -1px;
   }
 }
+
+.status {
+  margin-inline-start: 0.6em;
+}

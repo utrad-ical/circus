@@ -1,11 +1,6 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
-import type {
-  LoginInfoFull,
-  UserPreferences
-} from '@utrad-ical/circus-api-schema';
-import { useCallback } from 'react';
+import type { LoginInfoFull } from '@utrad-ical/circus-api-schema';
 import { queryClient } from '../queryClient.ts';
-import { api } from './api.ts';
 
 /**
  * The login user, `null` if not logged in.
@@ -44,38 +39,5 @@ export const useLoginUserState = () => {
  * This assumes you are using this hook after a successful login.
  */
 const useLoginUser = () => useLoginUserState().user!;
-
-export const useUserPreferences = (): [
-  UserPreferences,
-  (updates: UserPreferences) => Promise<void>
-] => {
-  const preferences = useLoginUser()?.preferences;
-  const updatePreferences = useCallback(async (updates: UserPreferences) => {
-    setLoginUser(
-      prev =>
-        prev && { ...prev, preferences: { ...prev.preferences, ...updates } }
-    );
-    await api<unknown, UserPreferences>('preferences', {
-      method: 'patch',
-      data: updates
-    });
-  }, []);
-
-  return [preferences, updatePreferences];
-};
-
-export const useUserPreference = <T extends keyof UserPreferences>(
-  key: T
-): [UserPreferences[T], (value: UserPreferences[T]) => Promise<void>] => {
-  const [preferences, updatePreferences] = useUserPreferences();
-  const value = preferences[key];
-
-  const setValue = useCallback(
-    (value: UserPreferences[T]) => updatePreferences({ [key]: value }),
-    [key, updatePreferences]
-  );
-
-  return [value, setValue];
-};
 
 export default useLoginUser;

@@ -1,5 +1,5 @@
 import classnames from 'classnames';
-import React, { memo, type ReactElement } from 'react';
+import React, { memo, type ReactElement, type ReactNode } from 'react';
 import type { Editor } from './editorTypes.tsx';
 import styles from './PropertyEditor.module.css';
 
@@ -21,6 +21,7 @@ interface Props<P extends object> {
   value: P;
   complaints?: { [key in keyof P]?: string };
   onChange: (value: P, key: keyof P) => void;
+  renderStatus?: (key: keyof P) => ReactNode;
   disabled?: boolean;
   className?: string;
 }
@@ -33,6 +34,7 @@ const PropertyEditor = <P extends object>(props: Props<P>): ReactElement => {
     properties,
     value,
     complaints,
+    renderStatus,
     onChange,
     disabled = false,
     className
@@ -65,12 +67,20 @@ const PropertyEditor = <P extends object>(props: Props<P>): ReactElement => {
             )}
           >
             <label className={styles.caption}>{caption ?? String(key)}</label>
-            <div className={styles.value}>
+            <div
+              className={classnames(
+                styles.value,
+                renderStatus && styles.withStatus
+              )}
+            >
               <Component
                 disabled={disabled}
                 value={value[key]}
                 onChange={val => handleChange(key, val)}
               />
+              {renderStatus && (
+                <span className={styles.status}>{renderStatus(key)}</span>
+              )}
               {complaint !== undefined && (
                 <div className={styles.complaint}>{complaint}</div>
               )}

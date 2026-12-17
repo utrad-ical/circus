@@ -53,3 +53,17 @@
   margin-top: 0.25em;
   color: var(--danger);
 }
+
+.withStatus {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  padding-inline-end: 2em;
+}
+
+.status {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 0;
+  line-height: 1.6;
+}

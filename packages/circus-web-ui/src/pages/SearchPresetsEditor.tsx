@@ -1,7 +1,11 @@
+import type { PreferenceChange } from '#utils/preferenceQueue.ts';
 import type { UserPreferences } from '@utrad-ical/circus-api-schema';
-import React, { type FC } from 'react';
-import Button from '#components/Button.tsx';
-import { ActionPopover, NameEditor } from '#components/ActionPopover.tsx';
+import React, { type FC, type ReactNode } from 'react';
+import {
+  ActionPopover,
+  ConfirmPanel,
+  NameEditor
+} from '#components/ActionPopover.tsx';
 import Icon from '#components/Icon.tsx';
 import { defaultLimit } from '#components/ResultsView.tsx';
 import {
@@ -17,22 +21,19 @@ const kinds: { name: PresetSearchName; caption: string; icon: string }[] = [
   { name: 'pluginJob', caption: 'Plug-in job', icon: 'circus-job' }
 ];
 
-/**
- * Renames and deletes the search presets of the user.
- * The changes are saved with the other preferences.
- */
 const SearchPresetsEditor: FC<{
   value: UserPreferences;
-  onChange: (value: UserPreferences) => void;
+  onChange: PreferenceChange;
+  renderStatus: (key: keyof UserPreferences) => ReactNode;
 }> = props => {
-  const { value, onChange } = props;
+  const { value, onChange, renderStatus } = props;
 
   const update = (
     name: PresetSearchName,
     change: (presets: SearchPreset[]) => SearchPreset[]
   ) => {
     const key = `${name}SearchPresets` as const;
-    onChange({ ...value, [key]: change(value[key] ?? []) });
+    onChange(key, change(value[key] ?? []));
   };
 
   return (
@@ -44,6 +45,9 @@ const SearchPresetsEditor: FC<{
           <section key={kind.name}>
             <h3 className={styles.kind}>
               <Icon icon={kind.icon} /> {kind.caption}
+              <span className={styles.status}>
+                {renderStatus(`${kind.name}SearchPresets`)}
+              </span>
             </h3>
             {presets.length ? (
               <ul className={styles.list}>
@@ -92,17 +96,29 @@ const SearchPresetsEditor: FC<{
                           }}
                         />
                       </ActionPopover>
-                      <Button
+                      <ActionPopover
                         size="xsmall"
-                        icon="material-delete"
-                        onClick={() =>
-                          update(kind.name, presets =>
-                            presets.filter(p => p !== preset)
-                          )
+                        title={
+                          <>
+                            <Icon icon="material-delete" /> Delete
+                          </>
                         }
+                        align="end"
+                        popupLabel="Delete search preset"
                       >
-                        Delete
-                      </Button>
+                        <ConfirmPanel
+                          heading="Delete search preset?"
+                          submitLabel="Delete"
+                          onSubmit={() =>
+                            update(kind.name, presets =>
+                              presets.filter(p => p !== preset)
+                            )
+                          }
+                        >
+                          Delete <strong>{preset.name}</strong> from your saved
+                          search presets?
+                        </ConfirmPanel>
+                      </ActionPopover>
                     </span>
                   </li>
                 ))}

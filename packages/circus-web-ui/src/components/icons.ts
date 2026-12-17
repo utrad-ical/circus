@@ -111,6 +111,7 @@ import circusLayoutFour from '@utrad-ical/circus-icons/icons/layout-four.svg?ico
 import circusLayoutOne from '@utrad-ical/circus-icons/icons/layout-one.svg?icon';
 import circusLogo from '@utrad-ical/circus-icons/icons/logo.svg?icon';
 import circusLogout from '@utrad-ical/circus-icons/icons/logout.svg?icon';
+import circusNonconsecutive from '@utrad-ical/circus-icons/icons/nonconsecutive.svg?icon';
 import circusOrientationAxial from '@utrad-ical/circus-icons/icons/orientation-axial.svg?icon';
 import circusOrientationCoronal from '@utrad-ical/circus-icons/icons/orientation-coronal.svg?icon';
 import circusOrientationOblique from '@utrad-ical/circus-icons/icons/orientation-oblique.svg?icon';
@@ -261,6 +262,7 @@ const icons: { [name: string]: SvgIconData } = {
   'circus-layout-one': circusLayoutOne,
   'circus-logo': circusLogo,
   'circus-logout': circusLogout,
+  'circus-nonconsecutive': circusNonconsecutive,
   'circus-orientation-axial': circusOrientationAxial,
   'circus-orientation-coronal': circusOrientationCoronal,
   'circus-orientation-oblique': circusOrientationOblique,

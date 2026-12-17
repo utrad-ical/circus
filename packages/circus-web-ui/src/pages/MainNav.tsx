@@ -228,7 +228,7 @@ const MainNav: FC<{}> = props => {
               link="/preference"
             />
             <NavSubMenu
-              icon="material-bookmarks"
+              icon="material-key"
               name="Access Tokens"
               link="/tokens"
             />

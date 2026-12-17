@@ -67,7 +67,7 @@ const TokenManagement: React.FC<{}> = props => {
   return (
     <div>
       <h1>
-        <Icon icon="material-bookmarks" /> Permanent API Access Tokens
+        <Icon icon="material-key" /> Permanent API Access Tokens
       </h1>
       <p>
         API tokens can be used to access CIRCUS Rest API programmatically.
@@ -84,7 +84,7 @@ const TokenManagement: React.FC<{}> = props => {
             >
               <div>
                 <div className={styles.description}>
-                  <Icon icon="material-bookmark" />
+                  <Icon icon="material-key" />
                   &ensp;
                   {token.description}
                 </div>

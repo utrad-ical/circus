@@ -38,6 +38,7 @@ import materialFrameReload from '@material-symbols/svg-600/outlined/frame_reload
 import materialGridView from '@material-symbols/svg-600/outlined/grid_view.svg?icon';
 import materialGroups from '@material-symbols/svg-600/outlined/groups.svg?icon';
 import materialInfo from '@material-symbols/svg-600/outlined/info.svg?icon';
+import materialKey from '@material-symbols/svg-600/outlined/key.svg?icon';
 import materialKeyboardArrowUp from '@material-symbols/svg-600/outlined/keyboard_arrow_up.svg?icon';
 import materialListAlt from '@material-symbols/svg-600/outlined/list_alt.svg?icon';
 import materialLists from '@material-symbols/svg-600/outlined/lists.svg?icon';
@@ -189,6 +190,7 @@ const icons: { [name: string]: SvgIconData } = {
   'material-grid_view': materialGridView,
   'material-groups': materialGroups,
   'material-info': materialInfo,
+  'material-key': materialKey,
   'material-keyboard_arrow_up': materialKeyboardArrowUp,
   'material-dns': materialDns,
   'material-list_alt': materialListAlt,

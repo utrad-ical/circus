@@ -124,7 +124,7 @@ export const assertCaseDomainAccess = (
     );
 };
 
-export const getAccessibleRevisionDomains = async (
+export const getAccessibleSeriesDomains = async (
   models: Models,
   userPrivileges: UserPrivilegeInfo,
   entries: { seriesUid: string }[]
@@ -142,7 +142,7 @@ export const getAccessibleRevisionDomains = async (
   if (!uids.size || series.length !== uids.size)
     throw httpError(
       status.FORBIDDEN,
-      'You cannot access all series in this case.'
+      'You cannot access all referenced series.'
     );
   return [...new Set<string>(series.map(s => s.domain))];
 };

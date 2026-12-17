@@ -1,5 +1,6 @@
 import type { RouteMiddleware } from '../../typings/middlewares.ts';
 import type * as routes from './routes.ts';
+import { sharedMyListFilter } from '../../mylist/loadMyList.ts';
 import { findMyListsOf, toUserMyList } from '../mylists/index.ts';
 
 export const handleGet: RouteMiddleware<typeof routes.getLoginInfo> = () => {
@@ -33,15 +34,9 @@ export const handleGetFull: RouteMiddleware<typeof routes.getLoginInfoFull> = ({
         : null;
 
     const sharedMyLists = (
-      await models.myList.findAll(
-        {
-          $or: [
-            { 'editors.userEmail': user.userEmail },
-            { 'editors.groupId': { $in: user.groups } }
-          ]
-        },
-        { sort: { createdAt: 1 } }
-      )
+      await models.myList.findAll(sharedMyListFilter(user), {
+        sort: { createdAt: 1 }
+      })
     ).map(list => ({
       owner: list.ownerEmail,
       sharedMyList: toUserMyList(list)

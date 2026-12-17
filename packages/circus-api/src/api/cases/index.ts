@@ -3,7 +3,7 @@ import { httpError } from '../../middleware/errorHandler.ts';
 import status from 'http-status';
 import {
   assertCaseDomainAccess,
-  getAccessibleRevisionDomains
+  getAccessibleSeriesDomains
 } from '../../privilegeUtils.ts';
 import loadMyList from '../../mylist/loadMyList.ts';
 import type { PreparedExport } from '../../case/createMhdPacker.ts';
@@ -92,7 +92,7 @@ export const handlePostRevision: RouteMiddleware<
       creator: ctx.var.user.userEmail
     };
 
-    const domains = await getAccessibleRevisionDomains(
+    const domains = await getAccessibleSeriesDomains(
       models,
       ctx.var.userPrivileges,
       rev.series

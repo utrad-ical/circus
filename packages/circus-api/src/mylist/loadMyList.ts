@@ -3,6 +3,17 @@ import status from 'http-status';
 import type { CircusContext } from '../typings/middlewares.ts';
 import type { Models } from '../interface.ts';
 
+export const sharedMyListFilter = (user: {
+  userEmail: string;
+  groups: number[];
+}) => ({
+  ownerEmail: { $ne: user.userEmail },
+  $or: [
+    { 'editors.userEmail': user.userEmail },
+    { 'editors.groupId': { $in: user.groups } }
+  ]
+});
+
 /**
  * Loads a my list and determines what the current user can do with it.
  * The owner and the editors (users or groups) can read and edit the items,

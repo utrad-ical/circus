@@ -35,6 +35,16 @@ test('returns only owned lists containing the specified resource', async () => {
   assert.deepEqual(other.data, []);
 });
 
+test('shared membership excludes owned lists and public lists without edit access', async () => {
+  const url =
+    'api/mylists/containing/clinicalCases/gfdrjivu4w8p57nv95p7n485n3p891ygy6543wedfuyt67oiulkjhtrw312wergr?scope=shared';
+  assert.deepEqual((await ax.bob.get(url)).data, [
+    '01ezab6xqfac7hvm5s09yw1g1j'
+  ]);
+  assert.deepEqual((await ax.dave.get(url)).data, []);
+  assert.deepEqual((await ax.carol.get(url)).data, []);
+});
+
 describe('get one my list', () => {
   test("returns the user's own list", async () => {
     const res = await ax.bob.get('api/mylists/01ewetw0chv8v5vxdtjdf6x9rk');
@@ -274,6 +284,92 @@ describe('patch list item', () => {
 
   beforeEach(async () => {
     await setUpMongoFixture(db, ['myLists']);
+  });
+
+  test('refuses a batch containing an inaccessible series even for the owner', async () => {
+    const list = 'api/mylists/01ex36wt9c94s93j0rmk98nsj0';
+    const res = await ax.bob.patch(list + '/items', {
+      operation: 'add',
+      resourceIds: ['111.222.333.444.777', '111.222.333.444.666']
+    });
+    assert.equal(res.status, 403);
+    assert.deepEqual((await ax.bob.get(list)).data.resourceIds, [
+      '111.222.333.444.888'
+    ]);
+  });
+
+  test('only owners can remove inaccessible cases and nobody can add them without read access', async () => {
+    const list = 'api/mylists/01ezab6xqfac7hvm5s09yw1g1j';
+    const resourceIds = [
+      'faeb503e97f918c882453fd2d789f50f4250267740a0b3fbcc85a529f2d7715b'
+    ];
+    const items = list + '/items';
+    await ax.dave.patch(list, {
+      editors: [
+        { type: 'group', groupId: 2 },
+        { type: 'user', userEmail: 'alice@example.com' }
+      ]
+    });
+    for (const client of [ax.alice, ax.bob]) {
+      const res = await client.patch(items, { operation: 'add', resourceIds });
+      assert.equal(res.status, 403);
+    }
+    assert.equal(
+      (await ax.dave.patch(items, { operation: 'add', resourceIds })).status,
+      200
+    );
+    assert.deepEqual(
+      (
+        await ax.bob.get(
+          'api/mylists/containing/clinicalCases/' +
+            resourceIds[0] +
+            '?scope=shared'
+        )
+      ).data,
+      ['01ezab6xqfac7hvm5s09yw1g1j']
+    );
+    assert.equal(
+      (await ax.bob.patch(items, { operation: 'remove', resourceIds })).status,
+      403
+    );
+    await db
+      .collection('myLists')
+      .updateOne(
+        { myListId: '01ezab6xqfac7hvm5s09yw1g1j' },
+        { $set: { ownerEmail: 'bob@example.com' } }
+      );
+    assert.equal(
+      (await ax.bob.patch(items, { operation: 'remove', resourceIds })).data
+        .changedCount,
+      1
+    );
+  });
+
+  test('requires readPlugin and access to all input domains for shared jobs', async t => {
+    const list = 'api/mylists/01ezahm939cbyfk73g3jhw1d0b';
+    await ax.dave.patch(list, {
+      editors: [{ type: 'user', userEmail: 'bob@example.com' }]
+    });
+    const add = (id: string) =>
+      ax.bob.patch(list + '/items', { operation: 'add', resourceIds: [id] });
+    assert.equal((await add('01dxgwvcw65d9av37p2bsy57vb')).status, 403);
+    assert.equal((await add('01f5dt3qn9877g072t9y7h7pjp')).status, 200);
+    t.after(async () => {
+      await setUpMongoFixture(db, ['pluginJobs']);
+    });
+    const jobId = '01dxgwv3k0medrvhdag4mpw9wa';
+    await db
+      .collection('pluginJobs')
+      .updateOne(
+        { jobId },
+        { $set: { 'series.0.seriesUid': '111.222.333.444.777' } }
+      );
+    assert.equal((await add(jobId)).status, 403);
+    const res = await ax.bob.get(
+      'api/plugin-jobs/list/01ezahm939cbyfk73g3jhw1d0b'
+    );
+    assert.equal(res.data.totalItems, 1);
+    assert.deepEqual(res.data.items[0].myListIds, []);
   });
 
   test('adds an item to a my list', async () => {

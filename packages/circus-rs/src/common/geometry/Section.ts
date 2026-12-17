@@ -143,6 +143,16 @@ export function intersectionOfLineAndPlane(
   }
 }
 
+const intersectionToleranceMm = 1e-9;
+
+function withinAxis(offset: Vector3, axis: Vector3): boolean {
+  // A point on a shared edge can round just outside both sections.
+  // The dot product scales distances by the length of the axis.
+  const margin = intersectionToleranceMm * axis.length();
+  const dot = axis.dot(offset);
+  return -margin <= dot && dot <= axis.lengthSq() + margin;
+}
+
 /**
  * Returns true if the given point is within the given section.
  */
@@ -150,14 +160,9 @@ export function intersectionPointWithinSection(
   section: Section,
   pointOnSection: Vector3
 ): boolean {
-  const vSection = vectorizeSection(section);
-  const origin = vSection.origin;
-  const op = new Vector3().subVectors(pointOnSection, origin);
-  const lenX = vSection.xAxis.length();
-  const lenY = vSection.yAxis.length();
-  const dotX = vSection.xAxis.dot(op);
-  const dotY = vSection.yAxis.dot(op);
-  return 0 <= dotX && dotX <= lenX * lenX && 0 <= dotY && dotY <= lenY * lenY;
+  const { origin, xAxis, yAxis } = vectorizeSection(section);
+  const offset = new Vector3().subVectors(pointOnSection, origin);
+  return withinAxis(offset, xAxis) && withinAxis(offset, yAxis);
 }
 
 /**
@@ -229,9 +234,9 @@ export function intersectionOfTwoSections(
   }, vertices2[3]);
 
   // Adjacent edges can report the same corner with slightly different coordinates.
-  // Pick the farthest pair of candidates, ignoring gaps of 1e-9 mm or less.
+  // Pick the farthest pair of candidates, ignoring rounding noise.
   let line: Line3 | null = null;
-  let maxDistanceSq = 1e-9 ** 2;
+  let maxDistanceSq = intersectionToleranceMm ** 2;
   for (let i = 0; i < intersectionPoints.length; i++) {
     for (let j = i + 1; j < intersectionPoints.length; j++) {
       const distanceSq = intersectionPoints[i].distanceToSquared(

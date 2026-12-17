@@ -98,6 +98,36 @@ describe('intersectionOfTwoSections', () => {
     assert.ok(Math.abs(line.distance() - Math.hypot(100, 100)) < 1e-9);
   });
 
+  test('keeps both endpoints on shared edges during small diagonal rotations', () => {
+    const section = su.createOrthogonalMprSection(
+      [512, 512],
+      [350, 350, 415],
+      'axial',
+      207.5
+    );
+    const center = sect.sectionCenter(section);
+    for (const pixels of [7, 8, 9]) {
+      const angle = -pixels * 0.3;
+      const tilted = su.rotateAroundXAxis(
+        su.rotateAroundYAxis(section, angle),
+        angle
+      );
+      const line = sect.intersectionOfTwoSections(section, tilted);
+      assert.ok(line, `Missing line at ${pixels} px`);
+      assert.ok(line.getCenter(new Vector3()).distanceTo(center) < 1e-9);
+      assert.ok(Math.abs(line.end.x - line.start.x) > 350 - 1e-9);
+    }
+  });
+
+  test('excludes an intersection just beyond the edge of a section', () => {
+    const outside = {
+      origin: [0, 100 + 1e-6, 0],
+      xAxis: [100, 0, 0],
+      yAxis: [0, 0, 100]
+    };
+    assert.equal(sect.intersectionOfTwoSections(axial, outside), null);
+  });
+
   test('a single corner or coincident planes do not define a line', () => {
     const touching = {
       origin: [-50, 50, 0],

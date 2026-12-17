@@ -8,6 +8,7 @@ import React, {
   type ReactNode,
   type RefObject,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState
@@ -34,6 +35,8 @@ export type PopoverButtonProps = {
   className?: string;
   style?: CSSProperties;
   noCaret?: boolean;
+  /** Mount the content only while open, e.g. for a menu per row. */
+  lazy?: boolean;
 };
 
 /**
@@ -62,6 +65,7 @@ const PopoverButton: FC<
     className,
     style,
     noCaret,
+    lazy,
     popupRole,
     popupAs: Popup = 'div',
     popupClassName,
@@ -86,12 +90,16 @@ const PopoverButton: FC<
     const handleToggle = (ev: Event) => {
       const isOpen = (ev as Event & { newState: string }).newState === 'open';
       setOpen(isOpen);
-      if (isOpen) onOpenRef.current?.(popup);
-      else onCloseRef.current?.();
+      if (!isOpen) onCloseRef.current?.();
+      else if (!lazy) onOpenRef.current?.(popup);
     };
     popup.addEventListener('toggle', handleToggle);
     return () => popup.removeEventListener('toggle', handleToggle);
-  }, [popupRef]);
+  }, [popupRef, lazy]);
+
+  useLayoutEffect(() => {
+    if (open && lazy) onOpenRef.current?.(popupRef.current!);
+  }, [open, popupRef, lazy]);
 
   const context = useMemo(
     () => ({ hide: () => popupRef.current?.hidePopover() }),
@@ -151,7 +159,7 @@ const PopoverButton: FC<
         {...{ popover: 'auto' }}
       >
         <PopoverContext.Provider value={context}>
-          {children}
+          {(!lazy || open) && children}
         </PopoverContext.Provider>
       </Popup>
     </>

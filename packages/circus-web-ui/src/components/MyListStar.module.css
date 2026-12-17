@@ -1,25 +1,26 @@
-.star {
-  padding: 0 6px;
+button.star,
+button.compact {
+  padding: 0 4px;
 }
 
-.star[aria-expanded='true'] ~ [role='tooltip'] {
+.star > svg {
+  font-size: 1.5em;
+  width: 1em;
+  height: 1em;
+}
+
+.compact > svg {
+  width: 1em;
+  height: 1em;
+  font-size: 1.32em;
+}
+
+:is(.star, .compact)[aria-expanded='true'] ~ [role='tooltip'] {
   display: none;
 }
 
-.star + [role='menu'] {
+:is(.star, .compact) + [role='menu'] {
   max-height: min(24rem, 65dvh);
   max-width: min(22rem, 100vw - 16px);
   overflow-wrap: anywhere;
-}
-
-.star svg {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 72;
-  stroke-linejoin: round;
-}
-
-.star .saved {
-  fill: #ffcc26;
-  stroke: light-dark(#926a00, #ffdc6d);
 }

@@ -11,6 +11,7 @@ import {
 } from './index.ts';
 import {
   seriesForUser,
+  seriesSearchResult,
   seriesImportSummary,
   seriesOrientation
 } from '@utrad-ical/circus-api-schema';
@@ -19,14 +20,14 @@ export const searchSeries = defineRoute({
   verb: 'get',
   path: '/series',
   description: 'Retrieves the list of DICOM series.',
-  response: searchResultOf(seriesForUser)
+  response: searchResultOf(seriesSearchResult)
 });
 
 export const searchSeriesInMyList = defineRoute({
   verb: 'get',
   path: '/series/list/:myListId',
   description: 'Performs search based on a my list ID.',
-  response: searchResultOf(seriesForUser)
+  response: searchResultOf(seriesSearchResult)
 });
 
 export const importSeries = defineRoute({

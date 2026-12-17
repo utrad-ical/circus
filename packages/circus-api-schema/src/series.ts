@@ -1,3 +1,4 @@
+import { myListIds } from './myList.ts';
 import { z } from 'zod';
 import { dateField, dicomUid, multiIntegerRange, num } from './formats.ts';
 import { patientInfo } from './patientInfo.ts';
@@ -38,6 +39,8 @@ export const seriesDoc = z
 export const seriesForUser = seriesDoc.extend({
   patientInfo: patientInfo.optional()
 });
+
+export const seriesSearchResult = seriesForUser.extend({ myListIds });
 
 const fileReason = z.strictObject({ file: z.string(), reason: z.string() });
 

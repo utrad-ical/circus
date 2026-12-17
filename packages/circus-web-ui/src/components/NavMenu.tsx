@@ -108,7 +108,7 @@ const NavMenu: FC<{
 
 export const NavSubMenu: FC<{
   link: string;
-  icon?: string;
+  icon?: ReactNode;
   name: string;
   nested?: boolean;
   external?: boolean;
@@ -116,7 +116,7 @@ export const NavSubMenu: FC<{
   const { link, icon, name, nested, external } = props;
   const content = (
     <>
-      {icon && <Icon icon={icon} />}&ensp;{name}
+      {typeof icon === 'string' ? <Icon icon={icon} /> : icon}&ensp;{name}
     </>
   );
   return (

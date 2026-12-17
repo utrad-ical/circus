@@ -5,7 +5,8 @@ import type {
 } from '@utrad-ical/circus-api-schema';
 import Alert from '#components/Alert.tsx';
 import Button from '#components/Button.tsx';
-import { confirm, prompt } from '#components/dialogs.tsx';
+import { editMyList } from '#components/MyListEditor.tsx';
+import { confirm } from '#components/dialogs.tsx';
 import Icon from '#components/Icon.tsx';
 import MyListArray from './MyListArray.tsx';
 import React from 'react';
@@ -26,15 +27,15 @@ const MyListHome: React.FC<{
   const lists = user.myLists.filter(list => list.resourceType === resourceType);
 
   const handleCreateNew = async () => {
-    const name = await prompt('Enter new list name');
-    if (!name) return;
+    const settings = await editMyList();
+    if (!settings) return;
     await api<unknown, MyListCreate>('/mylists', {
       method: 'post',
-      data: { name, resourceType, public: false }
+      data: { ...settings, resourceType, public: false }
     });
     showMessage(
       <>
-        Created <b>{name}</b>.
+        Created <b>{settings.name}</b>.
       </>,
       'success',
       { short: true }
@@ -42,20 +43,24 @@ const MyListHome: React.FC<{
     loginmanager.refreshUserInfo(true);
   };
 
-  const handleRename = async (myListId: string) => {
+  const handleEdit = async (myListId: string) => {
     const list = lists.find(list => myListId === list.myListId)!;
-    const name = await prompt('New name', list.name);
-    if (name === null || name === list.name) return;
+    const settings = await editMyList(list);
+    if (
+      !settings ||
+      (settings.name === list.name && settings.indicator === list.indicator)
+    )
+      return;
     await api<unknown, MyListPatch>(`/mylists/${list.myListId}`, {
       method: 'patch',
-      data: { name }
+      data: settings
     });
     showMessage(
       <>
-        Renamed <b>{list.name}</b> to <b>{name}</b>.
+        Updated <b>{settings.name}</b>.
       </>,
       'success',
-      { short: true, tag: 'mylist-rename' }
+      { short: true, tag: 'mylist-edit' }
     );
     loginmanager.refreshUserInfo(true);
   };
@@ -87,7 +92,7 @@ const MyListHome: React.FC<{
       <MyListArray
         value={lists}
         toUrl={toUrl}
-        onRenameClick={handleRename}
+        onEditClick={handleEdit}
         onDeleteClick={handleDelete}
       />
       {lists.length === 0 && (

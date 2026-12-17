@@ -1,4 +1,4 @@
-import type { Series } from '@utrad-ical/circus-api-schema';
+import type { SeriesSearchItem } from '@utrad-ical/circus-api-schema';
 import React from 'react';
 import { useParams } from '@tanstack/react-router';
 import SeriesSearchResultsView from '../search/SeriesSearchResults.tsx';
@@ -10,7 +10,7 @@ const MyCaseList: React.FC<{}> = props => {
   });
 
   return (
-    <MyListPage<Series>
+    <MyListPage<SeriesSearchItem>
       title="My Series List"
       resourceType="series"
       toUrl={myListId => `/browse/series/mylist/${myListId}`}

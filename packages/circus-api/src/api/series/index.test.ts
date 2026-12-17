@@ -529,6 +529,7 @@ describe('search by my list', () => {
       method: 'get'
     });
     assert.equal(res.status, 200);
+    assert.deepEqual(res.data.items[0].myListIds, [myListId]);
     assert.equal(res.data.items.length, 1);
     assert.equal(res.data.items[0].patientInfo.patientName, 'Koume');
   });

@@ -1,3 +1,4 @@
+import MyListStar from '#components/MyListStar.tsx';
 import classnames from 'classnames';
 import React from 'react';
 import type { PluginJob } from '@utrad-ical/circus-api-schema';
@@ -22,6 +23,7 @@ export default function JobProgress({ job }: { job: PluginJob }) {
         <h1>
           <PluginDisplay plugin={plugin} pluginId={job.pluginId} />
         </h1>
+        <MyListStar resourceType="pluginJobs" resourceId={job.jobId} />
         <strong className={live ? statusStyles.processing : undefined}>
           {jobStage(job)}
         </strong>

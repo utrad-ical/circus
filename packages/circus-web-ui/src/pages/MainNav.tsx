@@ -1,3 +1,4 @@
+import { MyListIndicator } from '#components/MyListIndicator.tsx';
 import Icon from '#components/Icon.tsx';
 import NavMenu, { NavMenuHeader, NavSubMenu } from '#components/NavMenu.tsx';
 import React, { type FC, type MouseEvent } from 'react';
@@ -69,7 +70,7 @@ const MyListMenuItems: FC<{
           <NavSubMenu
             key={l.myListId}
             nested
-            icon="material-chevron_right"
+            icon={<MyListIndicator indicator={l.indicator} />}
             name={l.name}
             link={`/browse/${endPoint}/mylist/${l.myListId}`}
           />

@@ -3,8 +3,13 @@
   grid-template-columns: repeat(auto-fill, 200px);
   gap: 8px;
   padding: 0;
-  margin: 15 0;
+  margin: 15px 0;
   > li {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
     list-style-type: none;
     border: 1px solid silver;
     background: var(--circus-secondary-background);
@@ -15,18 +20,24 @@
       justify-content: center;
       align-items: center;
       width: 100%;
-      height: 100%;
+      flex: 1;
       &:hover {
         text-decoration: none;
         color: var(--circus-highlight-color);
       }
+      .folder {
+        font-size: 4.8em;
+        display: flex;
+      }
       .name {
+        overflow-wrap: anywhere;
+        text-align: center;
         margin-top: 5px;
         font-size: 120%;
       }
-      .menu {
-        margin-top: 15px;
-      }
+    }
+    .menu {
+      margin-top: 12px;
     }
   }
 }

@@ -22,7 +22,8 @@ import {
 export const getMyLists = defineRoute({
   verb: 'get',
   path: '/mylists',
-  description: "Returns the current user's my lists.",
+  description:
+    "Returns the current user's my lists in descending indicator priority.",
   response: myLists
 });
 
@@ -55,7 +56,7 @@ export const patchMyList = defineRoute({
   verb: 'patch',
   path: '/mylists/:myListId',
   description:
-    'Changes the name, the public status and the editors of the specified ' +
+    'Changes the name, indicator, public status and editors of the specified ' +
     'my list. Available to the owner.',
   request: myListPatch
 });

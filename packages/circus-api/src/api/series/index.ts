@@ -1,3 +1,4 @@
+import { attachMyListIds } from '../../mylist/attachMyListIds.ts';
 import { httpError } from '../../middleware/errorHandler.ts';
 import * as mr from 'multi-integer-range';
 import {
@@ -248,19 +249,24 @@ export const handleSearch: RouteMiddleware<
     // Removes patient info according to the preference
     const transform = maskPatientInfo(ctx);
 
-    return json(
-      await performAggregationSearch(
-        startModel,
-        filter,
-        ctx,
-        lookupStages,
-        [{ $project: { _id: false, addedToListAt: false } }],
-        {
-          transform,
-          defaultSort
-        }
-      )
+    const result = await performAggregationSearch(
+      startModel,
+      filter,
+      ctx,
+      lookupStages,
+      [{ $project: { _id: false, addedToListAt: false } }],
+      {
+        transform,
+        defaultSort
+      }
     );
+    await attachMyListIds(
+      models,
+      ctx.var.user.userEmail,
+      'series',
+      result.items
+    );
+    return json(result);
   };
 };
 

@@ -1,3 +1,4 @@
+import { MyListRowButton } from '#components/MyListStar.tsx';
 import type {
   CaseSearchItem,
   CaseTagsPatch
@@ -9,6 +10,7 @@ import {
   useRememberResults
 } from './ResultRow.tsx';
 import styles from './SearchResults.module.css';
+import { BulkEditMenu, BulkEditRow } from '#components/BulkEditMenu.tsx';
 import Button from '#components/Button.tsx';
 import { confirm } from '#components/dialogs.tsx';
 import CaseExportModal from '#components/CaseExportModal.tsx';
@@ -81,6 +83,11 @@ const CaseActions: DataGridRenderer<CaseSearchItem> = ({ value }) => {
           {expanded ? 'Less' : '+' + remaining}
         </Button>
       )}
+      <MyListRowButton
+        resourceType="clinicalCases"
+        resourceId={value.caseId}
+        myListIds={value.myListIds}
+      />
       <ResultActions ids={{ 'Case ID': value.caseId }} />
     </>
   );
@@ -213,44 +220,35 @@ const CaseSearchResultsView: FC<{
     >
       {selected.length > 0 && (
         <>
-          <DropdownButton
+          <BulkEditMenu
             id="case-tags-dropdown"
-            size="small"
-            title={<Icon icon="material-sell" />}
+            label="Tags"
+            icon="material-sell"
+            count={selected.length}
           >
             {availableTags.map(tag => {
               const count = selectedItems.filter(item =>
                 item.tags.includes(tag.name)
               ).length;
               return (
-                <MenuItem key={tag.name}>
-                  <Button
-                    size="xsmall"
-                    icon="material-add"
-                    onClick={() => handleSetTags('add', tag.name)}
-                    disabled={count === selected.length}
-                  />
-                  &thinsp;
-                  <Button
-                    size="xsmall"
-                    icon="material-close"
-                    onClick={() => handleSetTags('remove', tag.name)}
-                    disabled={count === 0}
-                  />
-                  &nbsp;
+                <BulkEditRow
+                  key={tag.name}
+                  addLabel={`Add tag ${tag.name}`}
+                  removeLabel={`Remove tag ${tag.name}`}
+                  disableAdd={count === selected.length}
+                  disableRemove={count === 0}
+                  onChange={operation => handleSetTags(operation, tag.name)}
+                >
                   <PhysicalTag name={tag.name} color={tag.color} />
-                </MenuItem>
+                </BulkEditRow>
               );
             })}
+            {availableTags.length > 0 && <MenuItem divider />}
             <MenuItem onClick={() => handleSetTags('clear')}>
               Clear all tags
             </MenuItem>
-          </DropdownButton>
-          <MyListDropdown
-            resourceType="clinicalCases"
-            resourceIds={selected}
-            list={list}
-          />
+          </BulkEditMenu>
+          <MyListDropdown resourceType="clinicalCases" list={list} />
           <DropdownButton
             id="case-export-dropdown"
             size="small"

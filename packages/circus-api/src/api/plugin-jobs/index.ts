@@ -1,3 +1,4 @@
+import { attachMyListIds } from '../../mylist/attachMyListIds.ts';
 import { withWaitingReason } from '../plugin-job-queue/index.ts';
 import { httpError } from '../../middleware/errorHandler.ts';
 import fs from 'fs';
@@ -316,37 +317,42 @@ export const handleSearch: RouteMiddleware<
       sortQuery = [];
     }
 
-    return json(
-      await performAggregationSearch(
-        startModel,
-        filter,
-        ctx,
-        lookupStages,
-        [
-          {
-            $project: {
-              _id: false,
-              volId: false,
-              results: false,
-              primarySeries: false,
-              seriesInfo: false,
-              seriesUid: false,
-              studyUid: false,
-              modality: false,
-              seriesDate: false,
-              addedToListAt: false,
-              primarySeriesUid: false
-            }
-          }
-        ],
+    const result = await performAggregationSearch(
+      startModel,
+      filter,
+      ctx,
+      lookupStages,
+      [
         {
-          defaultSort,
-          transform: maskPatientInfo(ctx),
-          sort: sortQuery,
-          maxCount: 10000
+          $project: {
+            _id: false,
+            volId: false,
+            results: false,
+            primarySeries: false,
+            seriesInfo: false,
+            seriesUid: false,
+            studyUid: false,
+            modality: false,
+            seriesDate: false,
+            addedToListAt: false,
+            primarySeriesUid: false
+          }
         }
-      )
+      ],
+      {
+        defaultSort,
+        transform: maskPatientInfo(ctx),
+        sort: sortQuery,
+        maxCount: 10000
+      }
     );
+    await attachMyListIds(
+      models,
+      ctx.var.user.userEmail,
+      'pluginJobs',
+      result.items
+    );
+    return json(result);
   };
 };
 

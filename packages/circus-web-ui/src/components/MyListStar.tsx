@@ -1,4 +1,4 @@
-import React, { type FC } from 'react';
+import React, { createContext, useContext } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   MyListCreate,
@@ -9,31 +9,43 @@ import { useLoginManager } from '#utils/loginManager.ts';
 import { patchMyListItems } from '#utils/myListItems.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
 import { myListMembershipsQuery } from '../queries.ts';
-import { prompt } from './dialogs.tsx';
+import { editMyList, type ListSettings } from './MyListEditor.tsx';
+import { MyListIndicator, indicatorNames } from './MyListIndicator.tsx';
 import DropdownButton from './DropdownButton.tsx';
 import Icon from './Icon.tsx';
 import MenuItem from './MenuItem.tsx';
 import Tooltip from './Tooltip.tsx';
 import styles from './MyListStar.module.css';
 
-type Change = { myListId: string; checked: boolean } | { name: string };
+type Change = { myListId: string; checked: boolean } | ListSettings;
+type Resource = { resourceType: MyListResourceType; resourceId: string };
 
-const MyListStar: FC<{
-  resourceType: MyListResourceType;
-  resourceId: string;
-}> = props => {
-  const { resourceType, resourceId } = props;
+export const CurrentMyList = createContext<{
+  myListId: string;
+  deselect: (ids: string[]) => void;
+} | null>(null);
+
+const MyListMenu = (
+  props: Resource & {
+    myListIds: string[];
+    pending?: boolean;
+    retry?: () => void;
+    compact?: boolean;
+  }
+) => {
+  const { resourceType, resourceId, myListIds, pending, retry, compact } =
+    props;
   const lists = useLoginUser().myLists.filter(
     l => l.resourceType === resourceType
   );
+  const current = useContext(CurrentMyList);
   const loginManager = useLoginManager();
   const client = useQueryClient();
-  const memberships = useQuery(
-    myListMembershipsQuery(resourceType, resourceId)
-  );
-  const count = memberships.data?.length ?? 0;
-  const label = count
-    ? `Saved to ${count} ${count === 1 ? 'list' : 'lists'}`
+  // Owned lists arrive in descending indicator priority.
+  const saved = lists.filter(l => myListIds.includes(l.myListId));
+  const indicator = saved[0]?.indicator;
+  const label = indicator
+    ? `Saved to ${saved.length} ${saved.length === 1 ? 'list' : 'lists'} (${indicatorNames[indicator]})`
     : 'Add to My List';
 
   const { mutate, isPending } = useMutation({
@@ -44,7 +56,7 @@ const MyListStar: FC<{
           'mylists',
           {
             method: 'post',
-            data: { name: change.name, resourceType, public: false }
+            data: { ...change, resourceType, public: false }
           }
         );
         myListId = created.myListId;
@@ -52,50 +64,41 @@ const MyListStar: FC<{
       } else {
         myListId = change.myListId;
       }
-      await patchMyListItems(client, myListId, {
-        operation: 'checked' in change && change.checked ? 'remove' : 'add',
+      const remove = 'checked' in change && change.checked;
+      await patchMyListItems(client, resourceType, myListId, {
+        operation: remove ? 'remove' : 'add',
         resourceIds: [resourceId]
       });
+      if (remove && current?.myListId === myListId)
+        current.deselect([resourceId]);
     }
   });
 
   const createList = async () => {
-    const name = await prompt('List name', '', {
-      title: 'Create new list',
-      icon: 'material-folder_open',
-      validator: value => {
-        if (!value.trim()) return 'Enter a list name.';
-        if (value.trim().length > 64) return 'Use at most 64 characters.';
-      },
-      note: () => 'This item will be added to the new private list.'
-    });
-    if (name) mutate({ name: name.trim() });
+    const settings = await editMyList();
+    if (settings) mutate(settings);
   };
 
   return (
     <Tooltip content={label} delay={200}>
       <DropdownButton
-        title={
-          <Icon
-            icon="material-star-fill"
-            size="lg"
-            className={count ? styles.saved : undefined}
-          />
-        }
+        title={<MyListIndicator indicator={indicator} />}
         variant="link"
         noCaret
+        lazy
+        align={compact ? 'end' : 'start'}
         aria-label={label}
-        className={styles.star}
-        disabled={memberships.isPending}
+        className={compact ? styles.compact : styles.star}
+        disabled={pending}
       >
         <MenuItem header>My Lists</MenuItem>
-        {memberships.isError ? (
-          <MenuItem keepOpen onSelect={() => memberships.refetch()}>
+        {retry ? (
+          <MenuItem keepOpen onSelect={retry}>
             Retry loading lists
           </MenuItem>
         ) : (
-          lists.map(({ myListId, name }) => {
-            const checked = memberships.data?.includes(myListId) ?? false;
+          lists.map(({ myListId, name, indicator }) => {
+            const checked = myListIds.includes(myListId);
             return (
               <MenuItem
                 key={myListId}
@@ -104,7 +107,7 @@ const MyListStar: FC<{
                 disabled={isPending}
                 onSelect={() => mutate({ myListId, checked })}
               >
-                {name}
+                <MyListIndicator indicator={indicator} /> {name}
               </MenuItem>
             );
           })
@@ -115,6 +118,25 @@ const MyListStar: FC<{
         </MenuItem>
       </DropdownButton>
     </Tooltip>
+  );
+};
+
+export const MyListRowButton = (props: Resource & { myListIds: string[] }) => (
+  <MyListMenu {...props} compact />
+);
+
+const MyListStar = (props: Resource) => {
+  const { resourceType, resourceId } = props;
+  const memberships = useQuery(
+    myListMembershipsQuery(resourceType, resourceId)
+  );
+  return (
+    <MyListMenu
+      {...props}
+      myListIds={memberships.data ?? []}
+      pending={memberships.isPending}
+      retry={memberships.isError ? () => memberships.refetch() : undefined}
+    />
   );
 };
 

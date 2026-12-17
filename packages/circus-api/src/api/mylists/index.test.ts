@@ -17,6 +17,9 @@ test('lists all my lists', async () => {
   const res = await ax.bob.get('api/mylists');
   assert.equal(res.status, 200);
   assert.equal(res.data instanceof Array, true);
+  assert.ok(
+    res.data.every((list: { indicator: string }) => list.indicator === 'star')
+  );
 });
 
 test('returns only owned lists containing the specified resource', async () => {
@@ -92,6 +95,27 @@ describe('create new list', () => {
     });
     assert.equal(res.status, 400);
   });
+});
+
+test('creates and changes indicators and lists higher priorities first', async t => {
+  const {
+    data: { myListId }
+  } = await ax.bob.post('api/mylists', {
+    name: 'Review',
+    resourceType: 'series',
+    public: false,
+    indicator: 'question'
+  });
+  t.after(async () => {
+    await db.collection('myLists').deleteOne({ myListId });
+  });
+  const url = `api/mylists/${myListId}`;
+  assert.equal((await ax.bob.get(url)).data.indicator, 'question');
+  assert.equal((await ax.bob.patch(url, { indicator: 'other' })).status, 400);
+  assert.equal((await ax.bob.patch(url, { indicator: 'cross' })).status, 204);
+  const { data } = await ax.bob.get('api/login-info/full');
+  assert.equal(data.myLists[0].myListId, myListId);
+  assert.equal(data.myLists[0].indicator, 'cross');
 });
 
 describe('patch list', () => {

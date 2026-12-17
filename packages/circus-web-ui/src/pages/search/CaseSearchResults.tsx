@@ -1,3 +1,4 @@
+import { MyListRowButton } from '#components/MyListStar.tsx';
 import type {
   CaseSearchItem,
   CaseTagsPatch
@@ -81,6 +82,11 @@ const CaseActions: DataGridRenderer<CaseSearchItem> = ({ value }) => {
           {expanded ? 'Less' : '+' + remaining}
         </Button>
       )}
+      <MyListRowButton
+        resourceType="clinicalCases"
+        resourceId={value.caseId}
+        myListIds={value.myListIds}
+      />
       <ResultActions ids={{ 'Case ID': value.caseId }} />
     </>
   );

@@ -1,4 +1,5 @@
-import type { Series } from '@utrad-ical/circus-api-schema';
+import { MyListRowButton } from '#components/MyListStar.tsx';
+import type { SeriesSearchItem } from '@utrad-ical/circus-api-schema';
 import { Link } from '@tanstack/react-router';
 import { ResultActions, resultLinkProps } from './ResultRow.tsx';
 import styles from './SearchResults.module.css';
@@ -35,7 +36,7 @@ import {
   UidDisplay
 } from './SearchResultRenderer.tsx';
 
-const Operation: DataGridRenderer<Series> = props => {
+const Operation: DataGridRenderer<SeriesSearchItem> = props => {
   const { value: series } = props;
   const loginmanager = useLoginManager();
   const queryClient = useQueryClient();
@@ -58,7 +59,7 @@ const Operation: DataGridRenderer<Series> = props => {
       { cancelable: false, size: 'large' }
     );
 
-  const handleDelete = async (seriesUid: string, series: Series) => {
+  const handleDelete = async (seriesUid: string, series: SeriesSearchItem) => {
     const ans = await confirm(
       <>
         Are you sure you want to delete this series? This cannot be undone.
@@ -99,29 +100,36 @@ const Operation: DataGridRenderer<Series> = props => {
   };
 
   return (
-    <ResultActions
-      ids={{ 'Series UID': series.seriesUid, 'Study UID': series.studyUid }}
-    >
-      <MenuItem href={`/new-case/${series.seriesUid}`}>
-        <strong className={styles.create}>
-          <Icon icon="circus-case" /> New Case
-        </strong>
-      </MenuItem>
-      <MenuItem href={`/new-job/${series.seriesUid}`}>
-        <strong className={styles.create}>
-          <Icon icon="circus-job" /> New Job
-        </strong>
-      </MenuItem>
-      <MenuItem divider />
-      <MenuItem onSelect={handleDownload} disabled={!canDownload}>
-        <Icon icon="material-download_2" size="sm" /> Download
-      </MenuItem>
-      {canDelete && (
-        <MenuItem onClick={() => handleDelete(series.seriesUid, series)}>
-          <Icon icon="material-delete" size="sm" /> Delete
+    <>
+      <MyListRowButton
+        resourceType="series"
+        resourceId={series.seriesUid}
+        myListIds={series.myListIds}
+      />
+      <ResultActions
+        ids={{ 'Series UID': series.seriesUid, 'Study UID': series.studyUid }}
+      >
+        <MenuItem href={`/new-case/${series.seriesUid}`}>
+          <strong className={styles.create}>
+            <Icon icon="circus-case" /> New Case
+          </strong>
         </MenuItem>
-      )}
-    </ResultActions>
+        <MenuItem href={`/new-job/${series.seriesUid}`}>
+          <strong className={styles.create}>
+            <Icon icon="circus-job" /> New Job
+          </strong>
+        </MenuItem>
+        <MenuItem divider />
+        <MenuItem onSelect={handleDownload} disabled={!canDownload}>
+          <Icon icon="material-download_2" size="sm" /> Download
+        </MenuItem>
+        {canDelete && (
+          <MenuItem onClick={() => handleDelete(series.seriesUid, series)}>
+            <Icon icon="material-delete" size="sm" /> Delete
+          </MenuItem>
+        )}
+      </ResultActions>
+    </>
   );
 };
 
@@ -134,7 +142,7 @@ const formatRanges = (ranges: mr.MIR) => {
   );
 };
 
-const images: DataGridColumnDefinition<Series> = {
+const images: DataGridColumnDefinition<SeriesSearchItem> = {
   caption: 'Images',
   key: 'images',
   className: styles.images,
@@ -173,7 +181,7 @@ const images: DataGridColumnDefinition<Series> = {
   }
 };
 
-const summaryColumns: DataGridColumnDefinition<Series>[] = [
+const summaryColumns: DataGridColumnDefinition<SeriesSearchItem>[] = [
   { className: 'modality', renderer: Modality },
   { caption: 'Patient', className: 'patient', renderer: PatientInfo },
   { caption: 'Series Desc', key: 'seriesDescription' },
@@ -181,7 +189,7 @@ const summaryColumns: DataGridColumnDefinition<Series>[] = [
   images
 ];
 
-const SeriesLink = (props: RowLinkProps<Series>) => {
+const SeriesLink = (props: RowLinkProps<SeriesSearchItem>) => {
   const { value, className, children } = props;
   return (
     <Link
@@ -195,7 +203,7 @@ const SeriesLink = (props: RowLinkProps<Series>) => {
   );
 };
 
-const columns: DataGridColumnDefinition<Series>[] = [
+const columns: DataGridColumnDefinition<SeriesSearchItem>[] = [
   { className: styles.modality, width: '4.4em', renderer: Modality },
   {
     caption: 'Patient',
@@ -223,7 +231,7 @@ const columns: DataGridColumnDefinition<Series>[] = [
 ];
 
 const DataView: FC<{
-  value: Series[];
+  value: SeriesSearchItem[];
   selected: string[];
   onSelectionChange: (id: string, isSelected: boolean) => void;
 }> = props => {
@@ -247,7 +255,7 @@ const DataView: FC<{
 const { sortOptions } = searchPages.series;
 
 const SeriesSearchResults: FC<{
-  list: ListState<Series>;
+  list: ListState<SeriesSearchItem>;
   refreshable?: boolean;
 }> = props => {
   const { list, refreshable = true } = props;

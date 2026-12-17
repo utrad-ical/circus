@@ -1,0 +1,54 @@
+.star,
+.empty {
+  stroke: currentColor;
+  stroke-width: 72;
+  stroke-linejoin: round;
+}
+
+svg.empty {
+  color: var(--muted);
+  fill: none;
+}
+
+svg.star {
+  fill: #ffcc26;
+  stroke: light-dark(#926a00, #ffdc6d);
+}
+
+.question,
+.exclamation,
+.doubleExclamation,
+.cross {
+  display: inline-block;
+  width: 1.25em;
+  height: 1.25em;
+  flex: none;
+  vertical-align: -0.2em;
+}
+
+.question {
+  color: #2375cc;
+}
+.exclamation {
+  color: #d96300;
+}
+.doubleExclamation {
+  color: #d62e40;
+}
+.cross {
+  color: #8051c9;
+}
+
+.folder {
+  position: relative;
+  display: inline-flex;
+  > span {
+    display: flex;
+    position: absolute;
+    bottom: 6%;
+    right: -6%;
+    font-size: 46%;
+    border-radius: 50%;
+    background: var(--bg);
+  }
+}

@@ -1,3 +1,4 @@
+import MyListStar from '#components/MyListStar.tsx';
 import type { CaseSearchItem } from '@utrad-ical/circus-api-schema';
 import type { CaseTags } from '@utrad-ical/circus-api-schema';
 import Button from '#components/Button.tsx';
@@ -243,6 +244,7 @@ const CaseDetail: React.FC<{}> = () => {
             withDescription
             size="xl"
           />
+          <MyListStar resourceType="clinicalCases" resourceId={caseId} />
           <div className={styles.spacer} />
           <div className={styles.tagList}>
             <b>Tags:</b>

@@ -1,4 +1,4 @@
-import type { Series } from '@utrad-ical/circus-api-schema';
+import type { SeriesSearchItem } from '@utrad-ical/circus-api-schema';
 import React from 'react';
 import styles from './SearchResults.module.css';
 import { useUrlList } from '#utils/searchList.ts';
@@ -11,7 +11,7 @@ import Icon from '#components/Icon.tsx';
 const SeriesSearch = () => {
   const { filter, preset } = useSearchCondition('series');
   const { endPoint, defaultSort } = searchPages.series;
-  const list = useUrlList<Series>({
+  const list = useUrlList<SeriesSearchItem>({
     listName: 'series',
     endPoint,
     filter,

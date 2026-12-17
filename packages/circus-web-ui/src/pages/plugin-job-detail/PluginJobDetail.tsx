@@ -1,3 +1,4 @@
+import MyListStar from '#components/MyListStar.tsx';
 import classnames from 'classnames';
 import u from '#components/utilities.module.css';
 import Button from '#components/Button.tsx';
@@ -385,6 +386,7 @@ const JobResults = ({ job }: { job: PluginJob }) => {
             pluginId={job.pluginId}
             size="xl"
           />
+          <MyListStar resourceType="pluginJobs" resourceId={jobId} />
           <Menu onMenuSelect={handleMenuSelect} />
         </div>
         <CsResultsContext.Provider value={resultsContext}>

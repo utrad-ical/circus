@@ -1,3 +1,4 @@
+import { MyListRowButton } from '#components/MyListStar.tsx';
 import { useAccessiblePlugin } from '#utils/accessible.ts';
 import { useJobControls } from '../JobControls.tsx';
 import { type ListState, useSelection } from '#utils/searchList.ts';
@@ -33,20 +34,27 @@ const Operation: DataGridRenderer<PluginJobSearchItem> = props => {
   const { value: job } = props;
   const actions = useJobControls(job);
   return (
-    <ResultActions ids={{ 'Job ID': job.jobId }}>
-      <MenuItem
-        disabled={actions.isPending || !actions.canCancel}
-        onClick={() => actions.cancel()}
-      >
-        Cancel
-      </MenuItem>
-      <MenuItem
-        disabled={actions.isPending || !actions.canInvalidate}
-        onClick={() => actions.invalidate()}
-      >
-        Invalidate
-      </MenuItem>
-    </ResultActions>
+    <>
+      <MyListRowButton
+        resourceType="pluginJobs"
+        resourceId={job.jobId}
+        myListIds={job.myListIds}
+      />
+      <ResultActions ids={{ 'Job ID': job.jobId }}>
+        <MenuItem
+          disabled={actions.isPending || !actions.canCancel}
+          onClick={() => actions.cancel()}
+        >
+          Cancel
+        </MenuItem>
+        <MenuItem
+          disabled={actions.isPending || !actions.canInvalidate}
+          onClick={() => actions.invalidate()}
+        >
+          Invalidate
+        </MenuItem>
+      </ResultActions>
+    </>
   );
 };
 

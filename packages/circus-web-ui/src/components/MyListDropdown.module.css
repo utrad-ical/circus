@@ -1,0 +1,45 @@
+.trigger + [role='menu'] {
+  width: max-content;
+  min-width: min(16em, 100vw - 16px);
+  max-width: min(24em, 100vw - 16px);
+  max-height: min(24rem, 65dvh);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6em;
+  padding: 4px 12px;
+  overflow-wrap: anywhere;
+  &:hover,
+  &:focus-within {
+    background: color-mix(in oklch, var(--bg), var(--text) 6%);
+  }
+}
+
+.actions {
+  display: flex;
+  margin-left: 0.5em;
+  button {
+    padding: 0;
+    width: 2.25em;
+    min-height: 2em;
+    color: var(--theme);
+    &:hover,
+    &:focus-visible {
+      background: var(--theme);
+      color: var(--theme-text);
+      z-index: 1;
+    }
+  }
+  button + button {
+    margin-left: -1px;
+    color: var(--danger);
+    &:hover,
+    &:focus-visible {
+      background: var(--danger);
+      color: contrast-color(var(--danger));
+    }
+  }
+}

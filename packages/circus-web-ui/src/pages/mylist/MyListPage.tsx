@@ -1,7 +1,8 @@
 import type { MyListResourceType } from '@utrad-ical/circus-api-schema';
-import Icon from '#components/Icon.tsx';
+import { CurrentMyList } from '#components/MyListStar.tsx';
+import { MyListFolder } from '#components/MyListIndicator.tsx';
 import React from 'react';
-import { type ListState, useUrlList } from '#utils/searchList.ts';
+import { type ListState, useSelection, useUrlList } from '#utils/searchList.ts';
 import { listPages } from '#utils/searchPresets.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
 import styles from '../search/SearchResults.module.css';
@@ -26,6 +27,7 @@ const MyListPage = <T,>(props: {
     toUrl,
     resultsView: ResultsView
   } = props;
+  const { deselect } = useSelection(listName);
   const user = useLoginUser()!;
   const list = user.myLists?.find(l => l.myListId === myListId);
   const { endPoint, defaultSort } = listPages[listName];
@@ -47,9 +49,11 @@ const MyListPage = <T,>(props: {
   return (
     <div className={styles.page}>
       <h1>
-        <Icon icon="material-folder_open" /> {title}: {list.name}
+        <MyListFolder indicator={list.indicator} /> {title}: {list.name}
       </h1>
-      <ResultsView list={results} refreshable={false} />
+      <CurrentMyList.Provider value={{ myListId, deselect }}>
+        <ResultsView list={results} refreshable={false} />
+      </CurrentMyList.Provider>
     </div>
   );
 };

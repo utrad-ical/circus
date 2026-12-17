@@ -4,7 +4,7 @@ import type {
 } from '@utrad-ical/circus-api-schema';
 import Button from '#components/Button.tsx';
 import { useQueryClient } from '@tanstack/react-query';
-import React from 'react';
+import React, { useContext } from 'react';
 import { showMessage } from '#utils/messages.ts';
 import { patchMyListItems } from '#utils/myListItems.ts';
 import { type ListState, useSelection } from '#utils/searchList.ts';
@@ -12,6 +12,40 @@ import useLoginUser from '#utils/useLoginUser.ts';
 import DropdownButton from './DropdownButton.tsx';
 import Icon from './Icon.tsx';
 import MenuItem from './MenuItem.tsx';
+import { PopoverContext } from './PopoverButton.tsx';
+import styles from './MyListDropdown.module.css';
+import { MyListIndicator } from './MyListIndicator.tsx';
+
+const ListActions = (props: {
+  name: string;
+  onChange: (operation: MyListItemsPatch['operation']) => void;
+}) => {
+  const { name, onChange } = props;
+  const { hide } = useContext(PopoverContext);
+  return (
+    <span className={styles.actions}>
+      {(['add', 'remove'] as const).map(operation => {
+        const label =
+          operation === 'add' ? `Add to ${name}` : `Remove from ${name}`;
+        return (
+          <Button
+            key={operation}
+            role="menuitem"
+            tabIndex={-1}
+            aria-label={label}
+            title={label}
+            size="small"
+            icon={operation === 'add' ? 'material-add' : 'material-remove'}
+            onClick={() => {
+              hide();
+              onChange(operation);
+            }}
+          />
+        );
+      })}
+    </span>
+  );
+};
 
 const MyListDropdown: React.FC<{
   resourceType: MyListResourceType;
@@ -29,10 +63,15 @@ const MyListDropdown: React.FC<{
     operation: MyListItemsPatch['operation'],
     myListId: string
   ) => {
-    const { changedCount } = await patchMyListItems(queryClient, myListId, {
-      operation,
-      resourceIds
-    });
+    const { changedCount } = await patchMyListItems(
+      queryClient,
+      resourceType,
+      myListId,
+      {
+        operation,
+        resourceIds
+      }
+    );
     const message = `${changedCount}${
       changedCount === 1 ? ' item was' : ' items were'
     } ${operation === 'add' ? 'added to the list.' : 'removed from the list.'}`;
@@ -50,30 +89,23 @@ const MyListDropdown: React.FC<{
   return (
     <DropdownButton
       id="series-mylist-dropdown"
+      aria-label="My Lists"
+      className={styles.trigger}
       size="small"
       title={<Icon icon="material-folder_open" />}
     >
-      {myLists.length > 0 &&
-        myLists.map(list => (
-          <MenuItem key={list.myListId}>
-            <Button
-              size="xsmall"
-              icon="material-add"
-              onClick={() => handleAddRemove('add', list.myListId)}
-            />
-            &thinsp;
-            <Button
-              size="xsmall"
-              icon="material-close"
-              onClick={() => handleAddRemove('remove', list.myListId)}
-            />
-            &nbsp;
-            {list.name}
-          </MenuItem>
-        ))}
-      {myLists.length === 0 && (
-        <MenuItem disabled>(You have no my list)</MenuItem>
-      )}
+      <MenuItem header>My Lists · {resourceIds.length} selected</MenuItem>
+      {myLists.map(({ myListId, indicator, name }) => (
+        <li key={myListId} className={styles.row} role="none">
+          <MyListIndicator indicator={indicator} />
+          <span>{name}</span>
+          <ListActions
+            name={name}
+            onChange={operation => handleAddRemove(operation, myListId)}
+          />
+        </li>
+      ))}
+      {myLists.length === 0 && <MenuItem disabled>No lists yet</MenuItem>}
     </DropdownButton>
   );
 };

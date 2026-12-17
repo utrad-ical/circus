@@ -41,7 +41,11 @@ import type {
   tokenCreate,
   tokenCreated
 } from './routes.ts';
-import type { seriesForUser, seriesImportSummary } from './series.ts';
+import type {
+  seriesForUser,
+  seriesSearchResult,
+  seriesImportSummary
+} from './series.ts';
 import type { userCreate, userForAdmin, userPublic } from './user.ts';
 import type { userMyList } from './userMyList.ts';
 
@@ -70,6 +74,7 @@ export type MyListPatch = z.input<typeof myListPatch>;
 export type MyListItemsPatch = z.input<typeof myListItemsPatch>;
 export type MyListItemsPatched = z.input<typeof myListItemsPatched>;
 
+export type SeriesSearchItem = z.input<typeof seriesSearchResult>;
 export type Series = z.input<typeof seriesForUser>;
 export type PartialVolumeDescriptor = z.input<typeof partialVolumeDescriptor>;
 export type PatientInfo = z.input<typeof patientInfo>;

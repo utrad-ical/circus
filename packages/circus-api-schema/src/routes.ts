@@ -6,7 +6,7 @@ import { pluginDoc } from './plugin.ts';
 import { pluginJobFeedback } from './pluginJobFeedback.ts';
 import { pluginJobSeries } from './pluginJobSeries.ts';
 import { preferences } from './preferences.ts';
-import { myListResourceType } from './myList.ts';
+import { myListIndicator, myListResourceType } from './myList.ts';
 import { userMyList } from './userMyList.ts';
 
 // Request and response schemas used by a single route.
@@ -72,6 +72,7 @@ export const myLists = z.array(userMyList);
 export const myListMemberships = z.array(userMyList.shape.myListId);
 
 export const myListCreate = z.strictObject({
+  indicator: myListIndicator.optional(),
   name: z.string().min(1).max(64),
   resourceType: myListResourceType,
   public: z.boolean()
@@ -83,6 +84,7 @@ export const myListPatch = z
   .strictObject({
     name: z.string().min(1).max(64).optional(),
     public: z.boolean().optional(),
+    indicator: myListIndicator.optional(),
     editors: z.array(myListEditor).optional()
   })
   .refine(atLeastOneKey, 'At least one property is required');

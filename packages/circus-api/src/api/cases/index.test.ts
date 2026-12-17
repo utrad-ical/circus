@@ -40,6 +40,22 @@ describe('search', () => {
     );
   });
 
+  test('includes only owned memberships even when the user edits another list', async () => {
+    const caseId =
+      'gfdrjivu4w8p57nv95p7n485n3p891ygy6543wedfuyt67oiulkjhtrw312wergr';
+    const { data } = await ax.bob.get('api/cases', {
+      params: { filter: JSON.stringify({ caseId }) }
+    });
+    assert.deepEqual(data.items[0].myListIds.sort(), [
+      '01ewes10a08z21bjnysd4p1m3f',
+      '01ewetw0chv8v5vxdtjdf6x9rk'
+    ]);
+    const shared = await ax.carol.get(
+      'api/cases/list/01ewes10a08z21bjnysd4p1m3f'
+    );
+    assert.deepEqual(shared.data.items[0].myListIds, []);
+  });
+
   test('denies access when the case has no cached domains', async t => {
     const cases = apiTest.database.db.collection('clinicalCases');
     const filter = { caseId: cid };

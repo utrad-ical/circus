@@ -1,3 +1,4 @@
+import { myListIds } from './myList.ts';
 import { z } from 'zod';
 import { dateField } from './formats.ts';
 import { patientInfo } from './patientInfo.ts';
@@ -29,7 +30,7 @@ export const caseDetail = clinicalCaseDoc.omit({ latestRevision: true });
  */
 export const caseSearchResult = clinicalCaseDoc
   .omit({ revisions: true })
-  .extend({ patientInfo: patientInfo.optional() });
+  .extend({ myListIds, patientInfo: patientInfo.optional() });
 
 /** Creates a case */
 export const clinicalCaseCreate = z.strictObject({

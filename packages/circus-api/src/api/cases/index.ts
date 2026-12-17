@@ -1,3 +1,4 @@
+import { attachMyListIds } from '../../mylist/attachMyListIds.ts';
 import { httpError } from '../../middleware/errorHandler.ts';
 import status from 'http-status';
 import {
@@ -220,26 +221,31 @@ export const handleSearch: RouteMiddleware<
 
     const defaultSort = myListId ? { addedToListAt: -1 } : { createdAt: -1 };
 
-    return json(
-      await performAggregationSearch(
-        startModel,
-        customFilter,
-        ctx,
-        lookupStages,
-        [
-          {
-            $project: {
-              _id: false,
-              revisions: false,
-              seriesDetail: false,
-              volId: false,
-              addedToListAt: false
-            }
+    const result = await performAggregationSearch(
+      startModel,
+      customFilter,
+      ctx,
+      lookupStages,
+      [
+        {
+          $project: {
+            _id: false,
+            revisions: false,
+            seriesDetail: false,
+            volId: false,
+            addedToListAt: false
           }
-        ],
-        { defaultSort, transform: maskPatientInfo(ctx) }
-      )
+        }
+      ],
+      { defaultSort, transform: maskPatientInfo(ctx) }
     );
+    await attachMyListIds(
+      models,
+      ctx.var.user.userEmail,
+      'clinicalCases',
+      result.items
+    );
+    return json(result);
   };
 };
 

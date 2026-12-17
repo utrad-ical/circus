@@ -1,3 +1,4 @@
+import { myListIds } from './myList.ts';
 import { z } from 'zod';
 import { requestId } from './jobRunner.ts';
 import { dateField } from './formats.ts';
@@ -78,4 +79,8 @@ export const pluginJobView = pluginJobDoc.extend({
  */
 export const pluginJobSearchResult = pluginJobDoc
   .omit({ results: true })
-  .extend({ domain: z.string(), patientInfo: patientInfo.optional() });
+  .extend({
+    myListIds,
+    domain: z.string(),
+    patientInfo: patientInfo.optional()
+  });

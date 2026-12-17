@@ -16,7 +16,7 @@ export { icon } from './icon.ts';
 export { attributeSchema, jsonSchemaSubset } from './jsonSchemaSubset.ts';
 export { label } from './label.ts';
 export { loginInfo, loginInfoFull } from './loginInfo.ts';
-export { myListDoc, myListResourceType } from './myList.ts';
+export { myListDoc, myListIndicator, myListResourceType } from './myList.ts';
 export { myListEditor } from './myListEditor.ts';
 export { onetimeUrlDoc } from './onetimeUrl.ts';
 export { partialVolumeDescriptor } from './partialVolumeDescriptor.ts';
@@ -40,7 +40,12 @@ export { projectCreate, projectDoc, projectPatch } from './project.ts';
 export { revision, revisionCreate } from './revision.ts';
 export { revisionSeriesEntry } from './revisionSeriesEntry.ts';
 export { schemaEntry } from './schemaEntry.ts';
-export { seriesDoc, seriesForUser, seriesImportSummary } from './series.ts';
+export {
+  seriesDoc,
+  seriesForUser,
+  seriesSearchResult,
+  seriesImportSummary
+} from './series.ts';
 export { seriesEntry } from './seriesEntry.ts';
 export { seriesEntryWithAutoPvd } from './seriesEntryWithAutoPvd.ts';
 export { serverParamDoc } from './serverParam.ts';

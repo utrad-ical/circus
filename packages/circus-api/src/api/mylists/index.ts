@@ -1,4 +1,7 @@
-import { myListResourceType } from '@utrad-ical/circus-api-schema';
+import {
+  myListIndicator,
+  myListResourceType
+} from '@utrad-ical/circus-api-schema';
 import { httpError } from '../../middleware/errorHandler.ts';
 import status from 'http-status';
 import type { Models } from '../../interface.ts';
@@ -16,20 +19,27 @@ export const toUserMyList = (list: MyList) => {
     myListId,
     resourceType,
     name,
+    indicator: list.indicator ?? 'star',
     public: list.public,
     editors,
     createdAt
   };
 };
 
-/** Returns the my lists owned by the user, oldest first */
+/** Returns the my lists owned by the user, highest priority first, then oldest first */
 export const findMyListsOf = async (models: Models, userEmail: string) =>
   (
     await models.myList.findAll(
       { ownerEmail: userEmail },
       { sort: { createdAt: 1 } }
     )
-  ).map(toUserMyList);
+  )
+    .map(toUserMyList)
+    .sort(
+      (a, b) =>
+        myListIndicator.options.indexOf(b.indicator) -
+        myListIndicator.options.indexOf(a.indicator)
+    );
 
 export const handleSearch: RouteMiddleware<typeof routes.getMyLists> = ({
   models

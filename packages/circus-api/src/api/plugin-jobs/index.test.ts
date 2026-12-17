@@ -157,6 +157,7 @@ describe('search by mylist', () => {
   test('returns accessible plug-in jobs from the list', async () => {
     const res = await dave.get(`api/plugin-jobs/list/${myListId}`);
     assert.equal(res.status, 200);
+    assert.deepEqual(res.data.items[0].myListIds, [myListId]);
     assert.equal(res.data.items.length, 1);
     assert.equal(res.data.items[0].patientInfo.patientName, 'Koume');
   });

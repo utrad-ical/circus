@@ -2,6 +2,19 @@ import { z } from 'zod';
 import { dateField } from './formats.ts';
 import { myListEditor } from './myListEditor.ts';
 
+// In order of increasing display priority.
+export const myListIndicator = z.enum([
+  'star',
+  'question',
+  'exclamation',
+  'doubleExclamation',
+  'cross'
+]);
+
+export const myListIds = z
+  .array(z.string())
+  .describe('Lists owned by the current user that contain this item.');
+
 export const myListResourceType = z.enum([
   'series',
   'clinicalCases',
@@ -12,6 +25,7 @@ export const myListResourceType = z.enum([
 export const myListDoc = z
   .strictObject({
     myListId: z.string(),
+    indicator: myListIndicator.optional(),
     ownerEmail: z.string().describe('The user who made this list.'),
     name: z.string().min(1).max(64),
     resourceType: myListResourceType,

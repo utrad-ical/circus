@@ -16,9 +16,11 @@ export const handlePatch: RouteMiddleware<typeof routes.patchPreferences> = ({
 }) => {
   return async ctx => {
     const updates = ctx.req.valid('json');
-    await models.user.modifyOne(ctx.var.user.userEmail, {
-      preferences: { ...ctx.var.user.preferences, ...updates }
-    });
+    await models.user.modifyFields(
+      ctx.var.user.userEmail,
+      'preferences',
+      updates
+    );
     return ctx.body(null, 204);
   };
 };

@@ -2,10 +2,8 @@ import Button from '#components/Button.tsx';
 import type {
   PartialVolumeDescriptor,
   Viewer,
-  ModifierKeyBehaviors,
   DicomVolumeMetadata,
-  ProgressEventListener,
-  InterpolationMode
+  ProgressEventListener
 } from '@utrad-ical/circus-rs';
 import * as rs from '@utrad-ical/circus-rs';
 import {
@@ -36,7 +34,8 @@ import type { Project } from '@utrad-ical/circus-api-schema';
 import type { Series } from '@utrad-ical/circus-api-schema';
 import isTouchDevice from '#utils/isTouchDevice.ts';
 import useEffectEvent from '#utils/useEffectEvent.ts';
-import { useUserPreferences } from '#utils/useLoginUser.ts';
+import useLoginUser from '#utils/useLoginUser.ts';
+import { usePreferenceEditor } from '#utils/usePreferenceEditor.ts';
 import Dialog from '#components/Dialog.tsx';
 import { alert } from '#components/dialogs.tsx';
 import { seriesQuery } from '../../queries.ts';
@@ -211,74 +210,38 @@ const RevisionEditor: React.FC<{
   );
   const [seriesDialogOpen, setSeriesDialogOpen] = useState(false);
 
-  // const preferences = useLoginUser().preferences;
-  const [preferences, updatePreferences] = useUserPreferences();
+  const { value: preferences, change } = usePreferenceEditor(
+    useLoginUser().preferences
+  );
+  const viewOptions = useMemo<ViewOptions>(
+    () => ({
+      showReferenceLine: preferences.referenceLine ?? false,
+      scrollbar: preferences.scrollBarsInfo?.visibility
+        ? preferences.scrollBarsInfo
+        : { visibility: 'none', size: 'small', position: 'right' },
+      interpolationMode: preferences.interpolationMode ?? 'nearestNeighbor',
+      windowPropagationScope: preferences.windowPropagationScope ?? 'all'
+    }),
+    [preferences]
+  );
 
-  const [viewOptions, setViewOptions] = useState<ViewOptions>({
-    showReferenceLine: preferences.referenceLine ?? false,
-    scrollbar: (preferences.scrollBarsInfo &&
-    preferences.scrollBarsInfo.visibility
-      ? preferences.scrollBarsInfo
-      : {
-          visibility: 'none',
-          size: 'small',
-          position: 'right'
-        }) as NonNullable<UserPreferences['scrollBarsInfo']>,
-    interpolationMode: (preferences.interpolationMode ??
-      'nearestNeighbor') as InterpolationMode,
-    windowPropagationScope: preferences.windowPropagationScope ?? 'all'
-  });
+  const modifierKeyBehaviors = useMemo(
+    () => ({
+      lockMaintainAspectRatio: preferences.maintainAspectRatio ?? false,
+      lockFixCenterOfGravity: preferences.fixCenterOfGravity ?? false
+    }),
+    [preferences.maintainAspectRatio, preferences.fixCenterOfGravity]
+  );
 
-  const saveViewOptions = (newViewOptions: ViewOptions) => {
-    setViewOptions(newViewOptions);
-    updatePreferences({
-      ...preferences,
-      referenceLine: newViewOptions.showReferenceLine,
-      scrollBarsInfo: newViewOptions.scrollbar,
-      interpolationMode: newViewOptions.interpolationMode,
-      windowPropagationScope: newViewOptions.windowPropagationScope
-    });
-  };
-
-  const [modifierKeyBehaviors, setModifierKeyBehaviors] = useState({
-    lockMaintainAspectRatio: preferences.maintainAspectRatio ?? false,
-    lockFixCenterOfGravity: preferences.fixCenterOfGravity ?? false
-  });
-
-  const saveModifierKeyBehaviors = (
-    newModifierKeyBehaviors: ModifierKeyBehaviors
-  ) => {
-    setModifierKeyBehaviors(newModifierKeyBehaviors);
-    updatePreferences({
-      ...preferences,
-      maintainAspectRatio: newModifierKeyBehaviors.lockMaintainAspectRatio,
-      fixCenterOfGravity: newModifierKeyBehaviors.lockFixCenterOfGravity
-    });
-  };
-
-  const [planeFigureOption, setPlaneFigureOption] = useState({
-    zDimmedThreshold: preferences.dimmedOutlineFor2DLabels
-      ? zDimmedThresholdOptions.find(
-          zDimmedThresholdOption =>
-            zDimmedThresholdOption.key === preferences.dimmedOutlineFor2DLabels
-        )!.value
-      : 3
-  });
-
-  const savePlaneFigureOption = (newPlaneFigureOption: {
-    zDimmedThreshold: number;
-  }) => {
-    setPlaneFigureOption(newPlaneFigureOption);
-    updatePreferences({
-      ...preferences,
-      dimmedOutlineFor2DLabels:
-        newPlaneFigureOption.zDimmedThreshold === 0
-          ? 'hide'
-          : isFinite(newPlaneFigureOption.zDimmedThreshold)
-            ? 'infinity'
-            : 'show'
-    });
-  };
+  const planeFigureOption = useMemo(
+    () => ({
+      zDimmedThreshold:
+        zDimmedThresholdOptions.find(
+          option => option.key === preferences.dimmedOutlineFor2DLabels
+        )?.value ?? 3
+    }),
+    [preferences.dimmedOutlineFor2DLabels]
+  );
 
   // Keeps track of stable seriesUid-PVD pairs to avoid frequent comp changes
   const [allSeries, setAllSeries] = useState<
@@ -1087,11 +1050,9 @@ const RevisionEditor: React.FC<{
           toolOptions={toolOptions}
           setToolOption={setToolOption}
           viewOptions={viewOptions}
-          onChangeViewOptions={saveViewOptions}
+          onPreferenceChange={change}
           modifierKeyBehaviors={modifierKeyBehaviors}
-          onChangeModifierKeyBehaviors={saveModifierKeyBehaviors}
           planeFigureOption={planeFigureOption}
-          onChangePlaneFigureOption={savePlaneFigureOption}
           onChangeLayoutKind={handleChangeLayoutKind}
           wandEnabled={wandEnabled}
           windowEnabled={windowEnabled}

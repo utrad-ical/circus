@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { describe, test, before, after, beforeEach } from 'node:test';
 
 import type * as mongo from 'mongodb';
+import { z } from 'zod';
 import { setUpMongoFixture, usingMongo } from '../test/util-mongo.ts';
 import createValidator, { ValidationError } from '../createValidator.ts';
 import type { CollectionAccessor } from './createCollectionAccessor.ts';
@@ -233,6 +234,37 @@ describe('#modifyOne', () => {
 
   test('rejects an update to a missing document', async () => {
     await assert.rejects(testCollection.modifyOne(13, { name: 'Pon' }));
+  });
+});
+
+test('modifyFields validates the merged object before writing and rejects paths', async () => {
+  const schema = z.strictObject({
+    id: z.number(),
+    settings: z.strictObject({ color: z.string(), size: z.number().positive() })
+  });
+  const items = createCollectionAccessor<z.infer<typeof schema>>(
+    db,
+    await createValidator(undefined),
+    {
+      name: 'item',
+      schema: withDates(schema),
+      collectionName: 'items',
+      primaryKey: 'id'
+    }
+  );
+  await items.insert({ id: 1, settings: { color: 'red', size: 4 } });
+  await items.modifyFields(1, 'settings', { color: 'blue' });
+  await assert.rejects(
+    items.modifyFields(1, 'settings', { size: -1 }),
+    ValidationError
+  );
+  await assert.rejects(
+    items.modifyFields(1, 'settings', { 'size.value': 3 } as any),
+    TypeError
+  );
+  assert.deepEqual((await items.findById(1)).settings, {
+    color: 'blue',
+    size: 4
   });
 });
 

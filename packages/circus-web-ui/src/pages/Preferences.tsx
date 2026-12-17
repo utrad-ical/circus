@@ -9,12 +9,9 @@ import PropertyEditor from '#components/PropertyEditor.tsx';
 import Icon from '#components/Icon.tsx';
 import LabelColorsEditor from '#components/LabelColorsEditor.tsx';
 import { labeledSlider } from '#components/LabeledSlider.tsx';
-import React, { useState } from 'react';
-import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { useBlocker } from '@tanstack/react-router';
-import { discardPatientInfo } from '#utils/patientInfoCache.ts';
-import { useUserPreferences } from '#utils/useLoginUser.ts';
-import useShowMessage from '#utils/useShowMessage.ts';
+import React, { useEffect, useState } from 'react';
+import { useSuspenseQuery } from '@tanstack/react-query';
+import { usePreferenceEditor } from '#utils/usePreferenceEditor.ts';
 import type { UserPreferences } from '@utrad-ical/circus-api-schema';
 import ScrollbarEditor from './ScrollBarsEditor.tsx';
 import SearchPresetsEditor from './SearchPresetsEditor.tsx';
@@ -30,13 +27,6 @@ const TemplateEditor: et.Editor<string[] | undefined> = props => {
 
   const handleAddClick = (addMessage: string) => {
     setNewTemplate('');
-    if (
-      value.some(message => {
-        message === addMessage;
-      })
-    ) {
-      return;
-    }
     const newValue = value.concat(addMessage).sort();
     onChange(newValue);
   };
@@ -56,7 +46,6 @@ const TemplateEditor: et.Editor<string[] | undefined> = props => {
         <label style={{ whiteSpace: 'nowrap' }}>New Template</label>
         <Input
           type="text"
-          autoFocus
           value={newTemplate}
           onChange={(ev: any) => setNewTemplate(ev.target.value)}
         />
@@ -185,45 +174,27 @@ const circusDBProperties: PropertyEditorProperties<UserPreferences> = [
   }
 ];
 
-const Preferences: React.FC<{}> = props => {
-  const showMessage = useShowMessage();
-  const [, updatePreferences] = useUserPreferences();
-  const queryClient = useQueryClient();
-  const { data: savedSettings } = useSuspenseQuery(preferencesQuery());
-  const [settings, setSettings] = useState<UserPreferences>(savedSettings);
-  const [changingVisibility, setChangingVisibility] = useState<Promise<void>>();
+const Saved = () => {
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setVisible(false), 1800);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return visible ? (
+    <span className={u.success} role="status" title="Saved">
+      <Icon icon="material-check" />
+      <span className={u.visuallyHidden}>Saved</span>
+    </span>
+  ) : null;
+};
 
-  // Let the next page load only after clearing the previous view's data.
-  useBlocker({
-    disabled: !changingVisibility,
-    enableBeforeUnload: false,
-    shouldBlockFn: () =>
-      changingVisibility?.then(
-        () => false,
-        () => true
-      ) ?? false
-  });
-
-  const loadSettings = async () =>
-    setSettings(await queryClient.fetchQuery(preferencesQuery()));
-
-  const saveClick = async () => {
-    let save = updatePreferences(settings);
-    if (settings.personalInfoView !== savedSettings.personalInfoView) {
-      save = save.then(() => discardPatientInfo(queryClient));
-      setChangingVisibility(save);
-    }
-    try {
-      await save;
-    } catch {
-      // The API has shown the error.
-      return;
-    } finally {
-      setChangingVisibility(undefined);
-    }
-    showMessage('Your preference was saved.', 'success', { short: true });
-    await loadSettings();
-  };
+const Preferences = () => {
+  const { data } = useSuspenseQuery(preferencesQuery());
+  const { value, change, saved } = usePreferenceEditor(data);
+  const onChange = (settings: UserPreferences, key: keyof UserPreferences) =>
+    change(key, settings[key]);
+  const renderStatus = (key: keyof UserPreferences) =>
+    saved[key] ? <Saved key={saved[key]} /> : null;
 
   return (
     <div>
@@ -236,9 +207,10 @@ const Preferences: React.FC<{}> = props => {
         </PanelHeader>
         <PanelBody>
           <PropertyEditor
-            value={settings}
+            value={value}
             properties={appearanceProperties}
-            onChange={setSettings}
+            onChange={onChange}
+            renderStatus={renderStatus}
           />
         </PanelBody>
       </Panel>
@@ -247,7 +219,11 @@ const Preferences: React.FC<{}> = props => {
           <Icon icon="material-bookmarks" /> Search Presets
         </PanelHeader>
         <PanelBody>
-          <SearchPresetsEditor value={settings} onChange={setSettings} />
+          <SearchPresetsEditor
+            value={value}
+            onChange={change}
+            renderStatus={renderStatus}
+          />
         </PanelBody>
       </Panel>
       <Panel>
@@ -256,24 +232,13 @@ const Preferences: React.FC<{}> = props => {
         </PanelHeader>
         <PanelBody>
           <PropertyEditor
-            value={settings}
+            value={value}
             properties={circusDBProperties}
-            onChange={setSettings}
+            onChange={onChange}
+            renderStatus={renderStatus}
           />
         </PanelBody>
       </Panel>
-      <p className={u.textCenter}>
-        <Button
-          variant="primary"
-          onClick={saveClick}
-          disabled={!!changingVisibility}
-        >
-          Save
-        </Button>
-        <Button variant="link" onClick={loadSettings}>
-          Reset
-        </Button>
-      </p>
     </div>
   );
 };

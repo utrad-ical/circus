@@ -1,3 +1,4 @@
+import type { PreferenceChange } from '#utils/preferenceQueue.ts';
 import Button from '#components/Button.tsx';
 import type { Editor } from '#components/editorTypes.tsx';
 import Select from '#components/Select.tsx';
@@ -113,14 +114,10 @@ const ToolBar: React.FC<{
   toolOptions: ToolOptions;
   setToolOption: ToolOptionSetter;
   viewOptions: ViewOptions;
-  onChangeViewOptions: (viewOptions: ViewOptions) => void;
+  onPreferenceChange: PreferenceChange;
   onChangeLayoutKind: (kind: LayoutKind) => void;
   modifierKeyBehaviors: ModifierKeyBehaviors;
-  onChangeModifierKeyBehaviors: (
-    modifierKeyBehaviors: ModifierKeyBehaviors
-  ) => void;
   planeFigureOption: PlaneFigureOption;
-  onChangePlaneFigureOption: (planeFigureOption: PlaneFigureOption) => void;
   layoutEnabled: boolean;
   brushEnabled: boolean;
   wandEnabled: boolean;
@@ -138,12 +135,10 @@ const ToolBar: React.FC<{
     toolOptions,
     setToolOption,
     viewOptions,
-    onChangeViewOptions,
+    onPreferenceChange,
     onChangeLayoutKind,
     modifierKeyBehaviors,
-    onChangeModifierKeyBehaviors,
     planeFigureOption,
-    onChangePlaneFigureOption,
     layoutEnabled,
     brushEnabled,
     wandEnabled,
@@ -186,55 +181,37 @@ const ToolBar: React.FC<{
   useKeyboardShortcut('Q', handleLineWidth(true));
   useKeyboardShortcut('A', handleLineWidth(false));
 
-  const handleToggleReferenceLine = () => {
-    onChangeViewOptions({
-      ...viewOptions,
-      showReferenceLine: !viewOptions.showReferenceLine
-    });
-  };
+  const handleToggleReferenceLine = () =>
+    onPreferenceChange('referenceLine', !viewOptions.showReferenceLine);
   useKeyboardShortcut(';', handleToggleReferenceLine);
 
-  const handleToggleLockMaintainAspectRatio = () => {
-    onChangeModifierKeyBehaviors({
-      ...modifierKeyBehaviors,
-      lockMaintainAspectRatio: !modifierKeyBehaviors.lockMaintainAspectRatio
-    });
-  };
+  const handleToggleLockMaintainAspectRatio = () =>
+    onPreferenceChange(
+      'maintainAspectRatio',
+      !modifierKeyBehaviors.lockMaintainAspectRatio
+    );
 
-  const handleChangeZDimmedThreshold = (selection: any) => {
-    onChangePlaneFigureOption({
-      ...planeFigureOption,
-      zDimmedThreshold: zDimmedThresholdOptions.find(
-        zDimmedThresholdOption => zDimmedThresholdOption.key === selection
-      )!.value
-    });
-  };
-
-  const handleToggleLockFixCenterOfGravity = () => {
-    onChangeModifierKeyBehaviors({
-      ...modifierKeyBehaviors,
-      lockFixCenterOfGravity: !modifierKeyBehaviors.lockFixCenterOfGravity
-    });
-  };
+  const handleToggleLockFixCenterOfGravity = () =>
+    onPreferenceChange(
+      'fixCenterOfGravity',
+      !modifierKeyBehaviors.lockFixCenterOfGravity
+    );
 
   const handleToggleScrollbar =
-    (option: 'visibility' | 'size' | 'position') => (selection: any) => {
-      const scrollbar = { ...viewOptions.scrollbar, [option]: selection };
-      onChangeViewOptions({
-        ...viewOptions,
-        scrollbar: scrollbar as NonNullable<UserPreferences['scrollBarsInfo']>
+    (option: 'visibility' | 'size' | 'position') =>
+    (selection: string | number) =>
+      onPreferenceChange('scrollBarsInfo', {
+        ...viewOptions.scrollbar,
+        [option]: selection
       });
-    };
 
-  const handleToggleInterpolationMode = () => {
-    onChangeViewOptions({
-      ...viewOptions,
-      interpolationMode:
-        viewOptions.interpolationMode === 'trilinear'
-          ? 'nearestNeighbor'
-          : 'trilinear'
-    });
-  };
+  const handleToggleInterpolationMode = () =>
+    onPreferenceChange(
+      'interpolationMode',
+      viewOptions.interpolationMode === 'trilinear'
+        ? 'nearestNeighbor'
+        : 'trilinear'
+    );
 
   return (
     <>
@@ -287,7 +264,10 @@ const ToolBar: React.FC<{
             presets={windowPresets}
             scope={scope}
             onScopeChange={windowPropagationScope =>
-              onChangeViewOptions({ ...viewOptions, windowPropagationScope })
+              onPreferenceChange(
+                'windowPropagationScope',
+                windowPropagationScope
+              )
             }
             onApply={onApplyWindow}
             onDismiss={onDismissWindow}
@@ -494,7 +474,9 @@ const ToolBar: React.FC<{
               <MenuItem
                 key={l.key}
                 eventKey={l.key}
-                onSelect={handleChangeZDimmedThreshold}
+                onSelect={() =>
+                  onPreferenceChange('dimmedOutlineFor2DLabels', l.key)
+                }
               >
                 <CheckMark
                   checked={planeFigureOption.zDimmedThreshold === l.value}

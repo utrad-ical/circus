@@ -28,6 +28,22 @@ describe('PATCH', () => {
     assert.equal(res2.data.theme, 'mode_black');
   });
 
+  test('concurrent changes to different settings both survive', async () => {
+    const changes = [
+      { referenceLine: true },
+      { interpolationMode: 'trilinear' }
+    ];
+    const responses = await Promise.all(
+      changes.map(data =>
+        client.request({ url: 'api/preferences', method: 'patch', data })
+      )
+    );
+    for (const response of responses) assert.equal(response.status, 204);
+    const { data } = await client.get('api/preferences');
+    assert.equal(data.referenceLine, true);
+    assert.equal(data.interpolationMode, 'trilinear');
+  });
+
   test('saves a search preset with its sort order and page size', async () => {
     const preset = {
       name: 'CT',

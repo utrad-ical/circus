@@ -88,6 +88,8 @@ export const tokensQuery = () =>
 export const preferencesQuery = () =>
   queryOptions({
     queryKey: ['preferences'],
+    // The route loader already fetches fresh settings before editing.
+    refetchOnMount: false,
     queryFn: ({ signal }) => get<UserPreferences>('preferences', signal)
   });
 

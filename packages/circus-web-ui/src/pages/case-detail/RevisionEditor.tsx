@@ -864,19 +864,27 @@ const RevisionEditor: React.FC<{
     ]
   );
 
-  const handleViewerMouseDown = (id?: string | number) => {
-    if (suspendWand && !paging) {
-      // Let Pager finish the drag and release pointer lock before restoring Wand.
+  const holdPager = (event: React.MouseEvent | React.TouchEvent) => {
+    if (suspendWand && event.target instanceof HTMLCanvasElement) {
       setPaging(true);
-      window.addEventListener(
-        'mouseup',
-        () => requestAnimationFrame(() => setPaging(false)),
-        {
-          once: true,
-          capture: true
-        }
-      );
     }
+  };
+
+  useEffect(() => {
+    if (!paging) return;
+    // Let Pager finish the drag and release pointer lock before restoring Wand.
+    const controller = new AbortController();
+    const finish = () => requestAnimationFrame(() => setPaging(false));
+    for (const type of ['mouseup', 'touchend', 'touchcancel', 'blur']) {
+      window.addEventListener(type, finish, {
+        capture: type !== 'blur',
+        signal: controller.signal
+      });
+    }
+    return () => controller.abort();
+  }, [paging]);
+
+  const handleChangeActiveLayoutKey = (id?: string | number) => {
     if (!id || editingData.activeLayoutKey === id) return;
     const key = typeof id === 'string' ? id : editingData.layoutItems[id].key;
     const seriesIndex = editingData.layoutItems.find(
@@ -1069,7 +1077,11 @@ const RevisionEditor: React.FC<{
           </Collapser>
         )}
       </SideContainer>
-      <div className={styles.main}>
+      <div
+        className={styles.main}
+        onMouseDownCapture={holdPager}
+        onTouchStartCapture={holdPager}
+      >
         <ToolBar
           active={suspendWand ? 'pager' : activeToolName}
           onChangeTool={setActiveTool}
@@ -1111,7 +1123,7 @@ const RevisionEditor: React.FC<{
             onDestroyViewer={handleDestroyViewer}
             initialStateSetter={initialStateSetter}
             onViewStateChange={handleViewStateChange}
-            onMouseDown={handleViewerMouseDown}
+            onMouseDown={handleChangeActiveLayoutKey}
             multipleSeriesShown={multipleSeriesShown}
           />
         )}

@@ -1,6 +1,6 @@
 {
   "name": "@utrad-ical/circus-api",
-  "version": "2.0.0-alpha.5",
+  "version": "2.0.0-alpha.6",
   "type": "module",
   "description": "CIRCUS JSON API Server",
   "main": "server.ts",

@@ -4,8 +4,13 @@
   align-items: flex-start;
   gap: 10px;
   padding: 10px 15px;
-  border: 1px solid color-mix(in oklch, var(--alert-color) 40%, var(--bg));
-  background-color: color-mix(in oklch, var(--alert-color) 15%, var(--bg));
+  border: 1px solid
+    color-mix(in oklch, var(--alert-color) 40%, var(--tint-base));
+  background-color: color-mix(
+    in oklch,
+    var(--alert-color) 15%,
+    var(--tint-base)
+  );
   color: var(--text);
   animation: fade-in 0.5s linear;
   &.success {

@@ -10,7 +10,6 @@
 }
 
 .page {
-  --rule: color-mix(in oklch, var(--border) 60%, var(--bg));
   --secondary: color-mix(in oklch, var(--muted) 75%, var(--text));
   padding-block: 16px 32px;
   overflow-wrap: anywhere;
@@ -143,7 +142,7 @@
 
   h3 {
     margin: 16px 0 6px;
-    border-bottom: 1px solid var(--rule);
+    border-bottom: 1px solid var(--border-subtle);
     padding-bottom: 8px;
     font-size: 16px;
     font-weight: bold;
@@ -161,8 +160,8 @@
 
   span {
     padding: 3px 9px;
-    background: color-mix(in oklch, var(--theme) 14%, var(--bg));
-    color: color-mix(in oklch, var(--theme) 70%, var(--text));
+    background: var(--selected-bg);
+    color: color-mix(in oklch, var(--theme-fg) 70%, var(--text));
     font-size: 16px;
     border-radius: 4px;
     flex: none;
@@ -222,7 +221,7 @@
 .parameters {
   grid-column: 1 / -1;
   margin-top: 24px;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
   summary {
     background: var(--surface);
@@ -234,7 +233,7 @@
     grid-template-columns: min(44%, 330px) minmax(0, 1fr);
     padding: 6px 14px;
     font-size: 14px;
-    border-top: 1px solid var(--rule);
+    border-top: 1px solid var(--border-subtle);
   }
 }
 

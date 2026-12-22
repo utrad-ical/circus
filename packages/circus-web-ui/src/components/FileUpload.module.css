@@ -5,7 +5,7 @@
 .fileUpload {
   min-height: 20px;
   padding: 19px;
-  border: 1px solid color-mix(in oklch, var(--theme) 20%, var(--bg));
+  border: 1px solid var(--theme-border);
   background-color: var(--surface);
   box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.05);
   .uploadButtons {
@@ -20,7 +20,7 @@
 .uploading {
   margin: 10px 0;
   > :first-child {
-    color: var(--theme);
+    color: var(--theme-fg);
   }
 }
 

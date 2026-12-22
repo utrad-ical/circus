@@ -115,11 +115,14 @@
   }
 
   a {
-    color: var(--theme);
+    color: var(--theme-fg);
     text-decoration: none;
     &:hover,
     &:focus {
-      color: color-mix(in oklch, var(--theme), black 60%);
+      color: light-dark(
+        color-mix(in oklch, var(--theme), black 60%),
+        color-mix(in oklch, var(--theme-fg), white 40%)
+      );
       text-decoration: underline;
     }
   }

@@ -105,17 +105,20 @@
 }
 
 .series [role='menuitem']:has(.create) {
-  background: color-mix(in oklch, var(--theme) 12%, var(--bg));
+  background: color-mix(in oklch, var(--theme) 12%, var(--tint-base));
   &:hover,
   &:focus-visible {
-    background: color-mix(in oklch, var(--theme) 23%, var(--bg));
+    background: light-dark(
+      color-mix(in oklch, var(--theme) 23%, var(--bg)),
+      var(--selected-bg)
+    );
   }
 }
 
 .create {
   display: flex;
   align-items: center;
-  color: var(--theme);
+  color: var(--theme-fg);
   font-size: 1.05em;
   gap: 0.55em;
   padding-block: 0.2em;
@@ -133,7 +136,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.1em 0.6em;
   max-width: min(19em, 100vw - 64px);
-  color: var(--theme);
+  color: var(--theme-fg);
   > span {
     font-weight: bold;
     font-size: 0.9em;

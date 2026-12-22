@@ -22,7 +22,7 @@
   &:user-invalid,
   &[type='number']:focus:invalid {
     border-color: var(--danger);
-    background-color: color-mix(in oklch, var(--danger) 10%, var(--bg));
+    background-color: color-mix(in oklch, var(--danger) 10%, var(--tint-base));
   }
 }
 

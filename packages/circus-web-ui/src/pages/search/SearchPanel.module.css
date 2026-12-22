@@ -6,16 +6,12 @@
   padding: 0.5em;
   border: 1px solid color-mix(in oklch, var(--theme) 36%, var(--surface));
   border-radius: 4px;
-  background-color: color-mix(
-    in oklch,
-    var(--theme) 10%,
-    light-dark(var(--bg), var(--surface))
-  );
+  background-color: color-mix(in oklch, var(--theme) 10%, var(--tint-base));
 }
 
 .searchIcon {
   margin: 0.3em 0.15em;
-  color: color-mix(in oklch, var(--theme) 75%, var(--text));
+  color: color-mix(in oklch, var(--theme-fg) 75%, var(--text));
 }
 
 svg.bookmark,

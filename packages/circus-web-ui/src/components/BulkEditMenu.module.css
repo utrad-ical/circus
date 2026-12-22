@@ -14,7 +14,7 @@
   overflow-wrap: anywhere;
   &:hover,
   &:focus-within {
-    background: color-mix(in oklch, var(--bg), var(--text) 6%);
+    background: var(--hover-bg);
   }
 }
 
@@ -31,7 +31,7 @@
     padding: 0;
     width: 2.25em;
     min-height: 2em;
-    color: var(--theme);
+    color: var(--theme-fg);
     &:enabled:hover,
     &:focus-visible {
       background: var(--theme);

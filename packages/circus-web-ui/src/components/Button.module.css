@@ -16,12 +16,13 @@
   vertical-align: middle;
   cursor: pointer;
   user-select: none;
-  &:hover {
-    background-color: color-mix(in oklch, var(--bg), var(--text) 8%);
+  /* Keep hover and active at the same specificity as aria-pressed. */
+  &:where(:enabled):hover {
+    background-color: var(--hover-bg);
   }
-  &:active,
+  &:where(:enabled):active,
   &[aria-pressed='true'] {
-    background-color: color-mix(in oklch, var(--bg), var(--text) 16%);
+    background-color: var(--pressed-bg);
     box-shadow: inset 0 3px 5px rgb(0 0 0 / 0.125);
   }
   &:disabled {
@@ -35,12 +36,15 @@
 .danger {
   --button-color: var(--theme);
   background-color: var(--button-color);
-  border-color: oklch(from var(--button-color) calc(l - 0.06) c h);
+  border-color: light-dark(
+    oklch(from var(--button-color) calc(l - 0.06) c h),
+    color-mix(in srgb, var(--button-color), white 35%)
+  );
   color: contrast-color(var(--button-color));
-  &:hover {
+  &:where(:enabled):hover {
     background-color: oklch(from var(--button-color) calc(l - 0.06) c h);
   }
-  &:active,
+  &:where(:enabled):active,
   &[aria-pressed='true'] {
     background-color: oklch(from var(--button-color) calc(l - 0.12) c h);
   }
@@ -55,9 +59,9 @@
 .link {
   border-color: transparent;
   background-color: transparent;
-  color: var(--theme);
-  &:hover,
-  &:active,
+  color: var(--theme-fg);
+  &:where(:enabled):hover,
+  &:where(:enabled):active,
   &[aria-pressed='true'] {
     background-color: transparent;
     box-shadow: none;

@@ -46,7 +46,7 @@
 }
 
 .invalid {
-  background-color: color-mix(in oklch, var(--danger) 15%, var(--bg));
+  background-color: color-mix(in oklch, var(--danger) 15%, var(--tint-base));
 }
 
 .complaint {

@@ -10,7 +10,7 @@
   border: 1px solid transparent;
   border-radius: 4px 4px 0 0;
   background: none;
-  color: var(--theme);
+  color: var(--theme-fg);
   &:hover {
     background-color: var(--surface);
   }

@@ -15,8 +15,8 @@ export const MessageBox: FC<{
   const style: CSSProperties = {
     margin: '0 0 2px',
     padding: '10px 15px',
-    border: `1px solid color-mix(in oklch, ${color} 40%, var(--bg, white))`,
-    backgroundColor: `color-mix(in oklch, ${color} 15%, var(--bg, white))`,
+    border: `1px solid color-mix(in oklch, ${color} 40%, var(--tint-base, white))`,
+    backgroundColor: `color-mix(in oklch, ${color} 15%, var(--tint-base, white))`,
     color: 'var(--text, black)',
     font: 'inherit',
     whiteSpace: preformatted ? 'pre-wrap' : undefined

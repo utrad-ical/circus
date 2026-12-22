@@ -16,7 +16,7 @@ button.action,
 .tools button:not([popover] button) {
   border: none;
   padding-inline: 0.45em;
-  color: color-mix(in oklch, var(--theme) 75%, var(--text));
+  color: color-mix(in oklch, var(--theme-fg) 75%, var(--text));
 }
 
 button.action {
@@ -32,7 +32,7 @@ button.action {
     border-radius: 4px;
     &:enabled:hover,
     &:focus-visible {
-      background-color: color-mix(in oklch, var(--theme) 12%, transparent);
+      background-color: color-mix(in oklch, var(--theme-fg) 12%, transparent);
     }
     &:disabled {
       opacity: 0.45;
@@ -60,8 +60,8 @@ button.action {
     flex-wrap: wrap;
     justify-content: flex-start;
     text-align: start;
-    &:hover {
-      background-color: color-mix(in oklch, var(--surface), var(--text) 8%);
+    &:enabled:hover {
+      background-color: var(--hover-bg);
     }
   }
 }
@@ -82,13 +82,13 @@ button.action {
   cursor: pointer;
   &:hover {
     color: var(--text);
-    background-color: color-mix(in oklch, var(--surface), var(--text) 8%);
+    background-color: var(--hover-bg);
   }
 }
 
 /* A field name, wherever it is shown */
 .field {
-  color: var(--theme);
+  color: var(--theme-fg);
   font-weight: bold;
 }
 
@@ -247,7 +247,7 @@ button.action {
     cursor: pointer;
     &:hover,
     &:focus-visible {
-      background-color: color-mix(in oklch, var(--theme) 15%, var(--bg));
+      background-color: var(--selected-bg);
     }
     code {
       background: none;

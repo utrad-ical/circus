@@ -5,8 +5,8 @@
   overflow: hidden;
   padding: 0.1em 0.6em;
   border-radius: 0.25em;
-  background-color: color-mix(in oklch, var(--theme) 12%, var(--bg));
-  color: var(--theme);
+  background-color: color-mix(in oklch, var(--theme) 12%, var(--tint-base));
+  color: var(--theme-fg);
   font-weight: bold;
   isolation: isolate;
   &::before {
@@ -15,7 +15,7 @@
     inset: 0 auto 0 0;
     z-index: -1;
     width: 40%;
-    background-color: color-mix(in oklch, var(--theme) 28%, var(--bg));
+    background-color: color-mix(in oklch, var(--theme) 28%, var(--tint-base));
     animation: slide 1.5s ease-in-out infinite;
   }
 }

@@ -24,7 +24,7 @@
     flex-wrap: wrap;
     gap: 16px 28px;
     background: color-mix(in oklch, var(--surface) 65%, var(--bg));
-    border-bottom: 1px solid color-mix(in oklch, var(--border) 50%, transparent);
+    border-bottom: 1px solid var(--border-subtle);
   }
 }
 .identity {
@@ -63,7 +63,8 @@
     list-style: none;
     padding: 0;
     margin: 8px 0;
-    border-bottom: 1px solid color-mix(in oklch, var(--warning) 35%, var(--bg));
+    border-bottom: 1px solid
+      color-mix(in oklch, var(--warning) 35%, var(--tint-base));
   }
   li {
     display: grid;
@@ -71,7 +72,8 @@
     align-items: center;
     gap: 4px 18px;
     padding: 8px 0;
-    border-top: 1px solid color-mix(in oklch, var(--warning) 35%, var(--bg));
+    border-top: 1px solid
+      color-mix(in oklch, var(--warning) 35%, var(--tint-base));
   }
   code {
     color: inherit;
@@ -109,7 +111,7 @@
   &[data-status='degraded'] {
     --state: var(--warning);
   }
-  background: color-mix(in oklch, var(--state) 13%, var(--bg));
+  background: color-mix(in oklch, var(--state) 13%, var(--tint-base));
   color: color-mix(in oklch, var(--state) 63%, var(--text));
   border-radius: 20px;
   font-weight: 600;
@@ -129,7 +131,7 @@
   overflow: hidden;
   margin-top: 6px;
   border-radius: 5px;
-  background: color-mix(in oklch, var(--border) 58%, var(--bg));
+  background: var(--border-subtle);
 }
 .fill {
   height: 100%;

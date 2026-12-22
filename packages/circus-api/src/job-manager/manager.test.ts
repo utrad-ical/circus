@@ -246,7 +246,9 @@ test('streams inputs and logs over HTTP, validates nested results and acknowledg
 test('degraded runners can register and execute valid images but do not hide missing ones', async t => {
   const f = await setup(t);
   const { runner } = await f.host('local', [a, a]);
+  await f.host('backup', [a]);
   const m = f.manager();
+  m.setDisabledRunners(a, ['backup']);
   await f.jobs.insertMany([job('missing', b, 10), job('available', a)]);
   await m.tick();
   const [snapshot] = m.runners();
@@ -265,6 +267,8 @@ test('degraded runners can register and execute valid images but do not hide mis
   await m.refresh();
   assert.equal(m.runners()[0].status, 'unhealthy');
   assert.match(m.runners()[0].error!, /Docker/);
+  assert.equal(m.waitingReason(a), 'unavailable');
+  assert.equal(m.runners()[0].plugins[0].pluginId, a);
   assert.equal(m.canRegister(b), true);
   assert.equal(m.waitingReason(b), 'unavailable');
   await m.tick();

@@ -46,7 +46,8 @@ export const createRunnerPool = (connections: Connection[]) => {
           );
           running = result.running;
           status = result.status;
-          plugins = result.plugins;
+          // A skipped catalog check preserves the last known images for waiting reasons.
+          plugins = result.plugins ?? plugins;
           pluginErrors = result.pluginErrors;
           version = result.version;
           error = result.error;

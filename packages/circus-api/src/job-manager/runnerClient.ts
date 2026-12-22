@@ -176,7 +176,7 @@ export const createRunnerClient = (config: Connection) => {
         };
       const plugins =
         health.status === 'unhealthy'
-          ? []
+          ? null
           : await request('/plugins', signal, async (res, body) => {
               if (!res.ok) throw new Unavailable('Could not query runner');
               return z

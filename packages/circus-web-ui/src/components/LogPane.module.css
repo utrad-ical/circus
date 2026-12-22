@@ -3,7 +3,7 @@
   overflow-y: auto;
   margin: 8px 0;
   padding: 4px 8px;
-  border: 1px solid color-mix(in oklch, var(--theme) 20%, var(--bg));
+  border: 1px solid var(--theme-border);
   background-color: var(--bg);
   font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;
   font-size: 85%;

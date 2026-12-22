@@ -26,12 +26,12 @@
     border-radius: 4px;
     cursor: pointer;
     &:hover {
-      background: color-mix(in oklch, var(--theme) 8%, var(--bg));
+      background: color-mix(in oklch, var(--theme) 8%, var(--tint-base));
     }
     &:has(:checked) {
       border-color: var(--theme);
       box-shadow: inset 0 0 0 1px var(--theme);
-      background: color-mix(in oklch, var(--theme) 14%, var(--bg));
+      background: var(--selected-bg);
     }
     &:has(:focus-visible) {
       outline: 2px solid var(--theme);

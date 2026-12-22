@@ -22,8 +22,8 @@
   font: inherit;
   font-weight: bold;
   cursor: pointer;
-  &:hover:not(:disabled) {
-    background-color: color-mix(in oklch, var(--bg), var(--text) 8%);
+  &:where(:enabled):hover {
+    background-color: var(--hover-bg);
   }
   &:disabled {
     cursor: default;
@@ -58,8 +58,8 @@
   font: inherit;
   text-align: center;
   cursor: pointer;
-  &:hover {
-    background-color: color-mix(in oklch, var(--bg), var(--text) 8%);
+  &:where(:enabled):hover {
+    background-color: var(--hover-bg);
   }
   &.wide {
     padding: 0.5em 0;

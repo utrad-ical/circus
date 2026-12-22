@@ -10,7 +10,7 @@
     justify-content: space-between;
     :global(.lesion-candidate) {
       max-width: 600px;
-      border: 1px solid silver;
+      border: 1px solid var(--border);
       :global(.header) {
         padding: 3px;
         display: flex;

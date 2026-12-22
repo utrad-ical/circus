@@ -1,7 +1,7 @@
 .button {
   padding: 6px 7px;
-  border: 1px solid gray;
-  background-color: var(--circus-background, 'transparent');
+  border: 1px solid light-dark(gray, var(--border));
+  background-color: var(--circus-background);
   color: var(--button-color, var(--circus-background-text));
   font-size: inherit;
   vertical-align: middle;
@@ -16,13 +16,22 @@
   }
   &:global(.selected) {
     background-color: var(--button-color, var(--circus-brand-primary));
-    color: var(--circus-background, 'white');
+    color: light-dark(
+      var(--circus-background),
+      contrast-color(var(--button-color, var(--circus-brand-primary)))
+    );
   }
-  &:hover {
-    filter: brightness(80%);
+  &:enabled:hover {
+    background-color: light-dark(#cccccc, var(--hover-bg));
+    &:global(.selected) {
+      background-color: color-mix(
+        in srgb,
+        var(--button-color, var(--circus-brand-primary)) 80%,
+        black
+      );
+    }
   }
   &:disabled {
-    filter: none;
     opacity: 0.5;
   }
 }

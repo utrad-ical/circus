@@ -28,7 +28,11 @@
   align-items: center;
   gap: 0.45em;
   padding: 0.55em 0.8em;
-  background-color: color-mix(in oklch, var(--accent-color) 12%, var(--bg));
+  background-color: color-mix(
+    in oklch,
+    var(--accent-color) 12%,
+    var(--tint-base)
+  );
   font-weight: bold;
   > svg {
     color: var(--accent-color);

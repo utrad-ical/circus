@@ -29,7 +29,7 @@
     color: color-mix(in oklch, var(--muted) 70%, var(--text));
   }
   &[data-source='manager'] > span:first-of-type {
-    color: var(--theme);
+    color: var(--theme-fg);
   }
   &[data-source='stderr'] > span,
   &[data-source='failed'] > span {

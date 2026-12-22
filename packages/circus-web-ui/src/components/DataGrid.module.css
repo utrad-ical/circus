@@ -58,7 +58,7 @@
     background: var(--surface);
   }
   &.active {
-    background: color-mix(in oklch, var(--theme) 15%, var(--bg));
+    background: var(--selected-bg);
   }
 }
 

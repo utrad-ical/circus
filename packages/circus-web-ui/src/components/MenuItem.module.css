@@ -13,15 +13,16 @@
   cursor: pointer;
   &:hover,
   &:focus-visible {
-    background-color: color-mix(in oklch, var(--bg), var(--text) 8%);
+    background-color: var(--hover-bg);
     color: inherit;
     text-decoration: none;
   }
   &:focus-visible {
-    outline: none;
+    outline-offset: -2px;
+    outline-color: light-dark(transparent, var(--theme-fg));
   }
   &[role='menuitemradio'][aria-checked='true'] {
-    background-color: color-mix(in oklch, var(--theme) 15%, var(--bg));
+    background-color: var(--selected-bg);
   }
   &[aria-disabled='true'] {
     opacity: 0.5;

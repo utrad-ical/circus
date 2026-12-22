@@ -10,7 +10,7 @@
   position: relative;
   flex: 1;
   height: 0.6em;
-  background-color: color-mix(in oklch, var(--text) 10%, var(--bg));
+  background-color: var(--border-subtle);
   overflow: hidden;
   &.success {
     --bar-color: var(--success);

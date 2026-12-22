@@ -25,7 +25,7 @@
     border-top: 2px solid var(--border);
   }
   > tbody > tr.active {
-    background-color: color-mix(in oklch, var(--theme) 15%, var(--bg));
+    background-color: var(--selected-bg);
   }
 }
 

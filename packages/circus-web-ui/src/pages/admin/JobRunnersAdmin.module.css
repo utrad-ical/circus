@@ -53,8 +53,38 @@
 .check {
   margin-top: 4px;
 }
-.error {
-  color: var(--danger);
+.diagnostics {
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+  &:not(:last-child) {
+    margin-bottom: 16px;
+  }
+  ul {
+    list-style: none;
+    padding: 0;
+    margin: 8px 0;
+    border-bottom: 1px solid color-mix(in oklch, var(--warning) 35%, var(--bg));
+  }
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: center;
+    gap: 4px 18px;
+    padding: 8px 0;
+    border-top: 1px solid color-mix(in oklch, var(--warning) 35%, var(--bg));
+  }
+  code {
+    color: inherit;
+    font-weight: 600;
+    white-space: normal;
+  }
+}
+.imageId {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 90%;
+  font-variant-numeric: tabular-nums;
 }
 .jobs {
   display: flex;
@@ -75,7 +105,8 @@
   &[data-status='healthy'] {
     --state: var(--success);
   }
-  &[data-status='incompatible'] {
+  &[data-status='incompatible'],
+  &[data-status='degraded'] {
     --state: var(--warning);
   }
   background: color-mix(in oklch, var(--state) 13%, var(--bg));
@@ -182,6 +213,9 @@
   border-radius: 5px;
 }
 @media (max-width: 720px) {
+  .diagnostics li {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .capacity {
     flex-basis: 100%;
   }

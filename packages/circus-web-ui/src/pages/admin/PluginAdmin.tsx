@@ -1,6 +1,7 @@
 import EditorPage from './EditorPage.tsx';
 import React, { type FC } from 'react';
 import type { Plugin } from '@utrad-ical/circus-api-schema';
+import { isRunnerReady } from '@utrad-ical/circus-api-schema/job-manager';
 import BodyPartIcon from '#components/BodyPartIcon.tsx';
 import IconEditor from './IconEditor.tsx';
 import PluginInputsEditor from './PluginInputsEditor.tsx';
@@ -140,7 +141,7 @@ const AvailablePlugins = () => {
       queryClient.invalidateQueries({ queryKey: ['admin/plugins'] })
   });
   const images = runners
-    .filter(r => r.status === 'healthy')
+    .filter(r => isRunnerReady(r.status))
     .flatMap(r => r.plugins);
   const known = new Set(installed.map(p => p.pluginId));
   const candidates = [

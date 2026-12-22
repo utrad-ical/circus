@@ -12,12 +12,12 @@ import { createRunner } from './runner.ts';
 import { client } from './testHelper.ts';
 
 test('demultiplexes split Docker frames, including UTF-8 split across frames', async () => {
-  function frame(channel: number, data: Buffer) {
+  const frame = (channel: number, data: Buffer) => {
     const header = Buffer.alloc(8);
     header[0] = channel;
     header.writeUInt32BE(data.length, 4);
     return Buffer.concat([header, data]);
-  }
+  };
   const text = Buffer.from('肺');
   const bytes = Buffer.concat([
     frame(1, text.subarray(0, 1)),

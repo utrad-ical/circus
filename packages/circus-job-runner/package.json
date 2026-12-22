@@ -11,6 +11,7 @@
   "dependencies": {
     "@hono/node-server": "2.1.8",
     "@utrad-ical/circus-api-schema": "workspace:*",
+    "@utrad-ical/circus-lib": "workspace:*",
     "dockerode": "^2.5.8",
     "hono": "^4.13.19",
     "js-yaml": "^4.3.2",

@@ -2,6 +2,7 @@ import Docker from 'dockerode';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { createTarDecoder } from 'modern-tar';
+import { createNullLogger, type Logger } from '@utrad-ical/circus-lib';
 import {
   runnerPlugin,
   type RunnerPlugin
@@ -66,7 +67,10 @@ const remove = async (container: Docker.Container) => {
   }
 };
 
-export const dockerEngine = (config: RunnerConfig): Engine => {
+export const dockerEngine = (
+  config: RunnerConfig,
+  logger: Logger = createNullLogger()
+): Engine => {
   const docker = new Docker();
   const labels = { [owner]: config.id };
   const forFiles = (id: string) =>
@@ -108,7 +112,11 @@ export const dockerEngine = (config: RunnerConfig): Engine => {
         const stream = (await container.getArchive({
           path: '/displays/.'
         })) as Readable;
-        stream.once('close', () => void remove(container).catch(console.error));
+        stream.once('close', () => {
+          void remove(container).catch(err =>
+            logger.warn({ err, pluginId }, 'Failed to remove display container')
+          );
+        });
         return Readable.toWeb(stream) as ReadableStream<Uint8Array>;
       } catch (error) {
         await remove(container);
@@ -146,7 +154,12 @@ export const dockerEngine = (config: RunnerConfig): Engine => {
             // If a stop fails, never report a cancellation until wait confirms exit.
             await container.kill();
           })
-          .catch(console.error);
+          .catch(err =>
+            logger.error(
+              { err, requestId, pluginId },
+              'Failed to stop CAD container'
+            )
+          );
       };
       try {
         signal.throwIfAborted();

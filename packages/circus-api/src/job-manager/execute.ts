@@ -29,11 +29,11 @@ export const holdsSlot = (phase: Execution['phase']) =>
 
 // One attempt to advance a claimed job. On transport failures, the next
 // scheduler tick resumes from the same durable checkpoint as a restart.
-export async function execute(
+export const execute = async (
   ctx: Context,
   job: Processing,
   signal: AbortSignal
-) {
+) => {
   const { jobs, pool, graceMs, logger } = ctx;
   const { jobId, pluginId, execution } = job;
   const { requestId, runnerId } = execution;
@@ -227,4 +227,4 @@ export async function execute(
       return finish('failed', 'Could not store job files');
     throw error;
   }
-}
+};

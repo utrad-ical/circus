@@ -10,7 +10,7 @@ export const input = () =>
     }))
   );
 
-export function client(runner: Runner) {
+export const client = (runner: Runner) => {
   const app = createApp(runner, 'runner-test');
   const request = (url: string, init?: RequestInit) =>
     app.request(url, {
@@ -32,4 +32,4 @@ export function client(runner: Runner) {
       body: body ?? (await input())
     });
   return { app, request, submit };
-}
+};

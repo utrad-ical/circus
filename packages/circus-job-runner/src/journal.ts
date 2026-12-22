@@ -10,7 +10,7 @@ import {
 // from launching a second container after the files have been deleted.
 const digest = (id: string) => createHash('sha256').update(id).digest();
 
-export function openJournal(file: string) {
+export const openJournal = (file: string) => {
   const db = new DatabaseSync(file);
   // Lock before Docker cleanup. A second process must not kill a live runner's jobs.
   try {
@@ -132,4 +132,4 @@ export function openJournal(file: string) {
       });
     }
   };
-}
+};

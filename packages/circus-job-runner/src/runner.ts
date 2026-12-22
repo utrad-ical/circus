@@ -2,6 +2,7 @@ import { lstatSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { RunnerPlugin } from '@utrad-ical/circus-api-schema/job-runner';
+import { createNullLogger, type Logger } from '@utrad-ical/circus-lib';
 import { receiveInput, resultArchive } from './archive.ts';
 import type { RunnerConfig, PluginConfig } from './config.ts';
 import type { Engine } from './docker.ts';
@@ -9,7 +10,11 @@ import { openJournal } from './journal.ts';
 
 export type Runner = Awaited<ReturnType<typeof createRunner>>;
 
-export async function createRunner(config: RunnerConfig, engine: Engine) {
+export const createRunner = async (
+  config: RunnerConfig,
+  engine: Engine,
+  logger: Logger = createNullLogger()
+) => {
   const root = path.join(config.workDir, config.id);
   const work = (id: string) => path.join(root, 'run-' + id);
   await fs.mkdir(root, { recursive: true, mode: 0o700 });
@@ -42,7 +47,10 @@ export async function createRunner(config: RunnerConfig, engine: Engine) {
     for (const id of expired) await discard(id);
   };
   try {
-    await engine.cleanup();
+    await engine.cleanup().catch(err => {
+      logger.warn('Failed to clean up Docker containers during startup');
+      throw err;
+    });
     for (const id of journal.uploads()) {
       await removeFiles(work(id));
       journal.forgetUpload(id);
@@ -55,12 +63,24 @@ export async function createRunner(config: RunnerConfig, engine: Engine) {
         null,
         'Job runner restarted during execution'
       );
+      logger.warn(
+        { requestId: id },
+        'Marked interrupted execution as failed after restart'
+      );
     }
     await sweep();
-    for (const options of config.plugins) {
-      const plugin = await engine.inspect(options.image);
-      if (plugins.has(plugin.pluginId))
+    for (const [pluginIndex, options] of config.plugins.entries()) {
+      const plugin = await engine.inspect(options.image).catch(err => {
+        logger.warn({ pluginIndex }, 'Failed to inspect configured CAD image');
+        throw err;
+      });
+      if (plugins.has(plugin.pluginId)) {
+        logger.warn(
+          { pluginIndex, pluginId: plugin.pluginId },
+          'Duplicate CAD image'
+        );
         throw new Error('Duplicate image: ' + options.image);
+      }
       plugins.set(plugin.pluginId, { plugin, options });
     }
   } catch (error) {
@@ -74,12 +94,15 @@ export async function createRunner(config: RunnerConfig, engine: Engine) {
     options: PluginConfig,
     control: AbortController
   ) => {
+    const log = logger.child({ requestId, pluginId });
+    log.info('CAD execution started');
     const { signal } = control;
     const timer = options.timeout
       ? setTimeout(() => control.abort('timeout'), options.timeout * 1000)
       : undefined;
     let code: number | null = null;
     let error: string | null = null;
+    let cause: unknown;
     try {
       code = await engine.run({
         requestId,
@@ -90,21 +113,22 @@ export async function createRunner(config: RunnerConfig, engine: Engine) {
       });
       if (code !== 0) error = `CAD exited with code ${code}`;
     } catch (e) {
-      if (!signal.aborted) console.error('CAD execution failed', requestId, e);
+      if (!signal.aborted) cause = e;
       error = 'Could not run CAD';
     } finally {
       clearTimeout(timer);
     }
-    await removeFiles(path.join(work(requestId), 'in')).catch(console.error);
+    await removeFiles(path.join(work(requestId), 'in')).catch(err =>
+      log.warn({ err }, 'Failed to remove CAD input files')
+    );
     if (signal.reason === 'timeout') error = 'CAD execution timed out';
     const cancelled = signal.reason === 'cancel';
-    journal.finish(
-      requestId,
-      cancelled ? 'cancelled' : error ? 'failed' : 'finished',
-      code,
-      cancelled ? null : error
-    );
+    const status = cancelled ? 'cancelled' : error ? 'failed' : 'finished';
+    journal.finish(requestId, status, code, cancelled ? null : error);
     active.delete(requestId);
+    if (error && !cancelled)
+      log.error({ err: cause, exitCode: code, status }, error);
+    else log.info({ status, exitCode: code }, 'CAD execution ended');
   };
 
   const submit = async (
@@ -155,11 +179,17 @@ export async function createRunner(config: RunnerConfig, engine: Engine) {
       }
     }
     // Execution deliberately outlives the POST and any log subscribers.
-    void run(id, pluginId, target.options, control).catch(console.error);
+    void run(id, pluginId, target.options, control).catch(err =>
+      logger.error(
+        { err, requestId: id, pluginId },
+        'Failed to finalize CAD execution'
+      )
+    );
     return 'accepted';
   };
 
   return {
+    logger,
     plugins,
     engine,
     config,
@@ -179,4 +209,4 @@ export async function createRunner(config: RunnerConfig, engine: Engine) {
     },
     close: journal.close
   };
-}
+};

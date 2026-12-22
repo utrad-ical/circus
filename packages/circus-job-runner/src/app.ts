@@ -1,5 +1,7 @@
 import { Hono } from 'hono';
 import { bearerAuth } from 'hono/bearer-auth';
+import { HTTPException } from 'hono/http-exception';
+import { matchedRoutes } from 'hono/route';
 import { streamSSE } from 'hono/streaming';
 import { z } from 'zod';
 import {
@@ -18,11 +20,31 @@ const archive = (stream: ReadableStream<Uint8Array>) =>
     headers: { 'Content-Type': archiveType, 'Cache-Control': 'no-store' }
   });
 
-export function createApp(runner: Runner, token: string) {
+export const createApp = (runner: Runner, token: string) => {
   const app = new Hono();
+  const { logger } = runner;
+  app.onError((err, c) =>
+    err instanceof HTTPException
+      ? err.getResponse()
+      : c.text('Internal Server Error', 500)
+  );
   app.use('*', async (c, next) => {
+    const startedAt = performance.now();
     c.header('Cache-Control', 'no-store');
     await next();
+    // Authentication can reject the request before the route handler runs.
+    const route = matchedRoutes(c).at(-1);
+    const status = c.res.status;
+    const fields = {
+      method: c.req.method,
+      route: route && route.method !== 'ALL' ? route.path : null,
+      status,
+      durationMs: performance.now() - startedAt
+    };
+    if (status >= 500)
+      logger.error({ ...fields, err: c.error }, 'HTTP request failed');
+    else if (status >= 400) logger.warn(fields, 'HTTP request rejected');
+    else logger.debug(fields, 'HTTP request completed');
   });
   app.use(
     '*',
@@ -37,7 +59,10 @@ export function createApp(runner: Runner, token: string) {
   app.get('/health', async c => {
     const healthy = await runner.engine.ping().then(
       () => true,
-      () => false
+      err => {
+        c.error = err;
+        return false;
+      }
     );
     return c.json(
       runnerHealth.parse({
@@ -126,32 +151,36 @@ export function createApp(runner: Runner, token: string) {
     const id = job.requestId;
     c.header('X-Accel-Buffering', 'no');
     return streamSSE(c, async stream => {
-      let after = cursor.data;
-      let lastSent = Date.now();
-      while (!stream.aborted) {
-        const events = runner.events(id, after);
-        if (events.length) {
-          for (const event of events) {
-            if (stream.aborted) return;
-            await stream.writeSSE({
-              id: String(event.id),
-              event: event.type,
-              data: JSON.stringify(event)
-            });
-            after = event.id;
+      try {
+        let after = cursor.data;
+        let lastSent = Date.now();
+        while (!stream.aborted) {
+          const events = runner.events(id, after);
+          if (events.length) {
+            for (const event of events) {
+              if (stream.aborted) return;
+              await stream.writeSSE({
+                id: String(event.id),
+                event: event.type,
+                data: JSON.stringify(event)
+              });
+              after = event.id;
+            }
+            lastSent = Date.now();
+            continue;
           }
-          lastSent = Date.now();
-          continue;
+          const current = runner.status(id);
+          if (!current || current.finishedAt) return;
+          if (Date.now() - lastSent >= 10000) {
+            await stream.write(': heartbeat\n\n');
+            lastSent = Date.now();
+          }
+          await stream.sleep(200);
         }
-        const current = runner.status(id);
-        if (!current || current.finishedAt) return;
-        if (Date.now() - lastSent >= 10000) {
-          await stream.write(': heartbeat\n\n');
-          lastSent = Date.now();
-        }
-        await stream.sleep(200);
+      } catch (err) {
+        logger.error({ err, requestId: id }, 'Failed to stream execution logs');
       }
     });
   });
   return app;
-}
+};

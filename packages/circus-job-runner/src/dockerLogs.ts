@@ -4,10 +4,10 @@ export type Output = (type: 'stdout' | 'stderr', message: string) => void;
 
 // Docker's non-TTY attach stream uses 8-byte headers. Both the header and
 // a UTF-8 character may span reads, even across frames on different channels.
-export async function readDockerLogs(
+export const readDockerLogs = async (
   stream: AsyncIterable<Buffer>,
   write: Output
-) {
+) => {
   const channels = { stdout: new StringDecoder(), stderr: new StringDecoder() };
   const header = Buffer.alloc(8);
   let offset = 0;
@@ -39,4 +39,4 @@ export async function readDockerLogs(
     const tail = channels[type].end();
     if (tail) write(type, tail);
   }
-}
+};

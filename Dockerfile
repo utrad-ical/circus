@@ -62,8 +62,8 @@ CMD ["node", "server.ts"]
 
 # ---------------------------------------------------------------------------
 # job-runner -> circus-job-runner
-# Only the runner and its wire schemas are needed. Keep the workspace links
-# so Node can run their TypeScript sources outside node_modules.
+# Keep the workspace links so Node can run the TypeScript sources outside
+# node_modules.
 # ---------------------------------------------------------------------------
 FROM node:${NODE_VERSION}-bookworm-slim AS runner-deps
 
@@ -71,6 +71,7 @@ WORKDIR /var/circus
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/circus-api-schema/package.json packages/circus-api-schema/
 COPY packages/circus-job-runner/package.json packages/circus-job-runner/
+COPY packages/circus-lib/package.json packages/circus-lib/
 RUN npm install -g "$(node -p 'require("./package.json").packageManager')" && \
     pnpm --filter @utrad-ical/circus-job-runner... install --prod --frozen-lockfile
 
@@ -80,6 +81,7 @@ WORKDIR /var/circus
 COPY --from=runner-deps /var/circus/ ./
 COPY packages/circus-api-schema/src packages/circus-api-schema/src
 COPY packages/circus-job-runner/src packages/circus-job-runner/src
+COPY packages/circus-lib/src packages/circus-lib/src
 COPY packages/circus-job-runner/runner.example.yaml runner.yaml
 
 EXPOSE 8080

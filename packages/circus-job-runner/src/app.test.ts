@@ -4,6 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import { packTar } from 'modern-tar';
+import { createStdoutLogger, type Logger } from '@utrad-ical/circus-lib';
 import { runnerConfig } from './config.ts';
 import { createRunner } from './runner.ts';
 import type { Engine } from './docker.ts';
@@ -12,7 +13,11 @@ import { client, input } from './testHelper.ts';
 
 const pluginId = 'a'.repeat(64);
 const manifest = { pluginName: 'Test', version: '1.0.0' };
-async function setup(t: TestContext, run: Engine['run'] = async () => 0) {
+async function setup(
+  t: TestContext,
+  run: Engine['run'] = async () => 0,
+  logger?: Logger
+) {
   const workDir = await fs.mkdtemp(
     path.join(os.tmpdir(), 'circus-job-runner-')
   );
@@ -29,13 +34,60 @@ async function setup(t: TestContext, run: Engine['run'] = async () => 0) {
     displays: async () => new Response('display').body,
     run
   };
-  const runner = await createRunner(config, engine);
+  const runner = await createRunner(config, engine, logger);
   t.after(async () => {
     runner.close();
     await fs.rm(workDir, { recursive: true, force: true });
   });
   return { ...client(runner), runner, engine, config };
 }
+
+test('keeps CAD output and raw request and error data out of service logs', async t => {
+  const lines: string[] = [];
+  const logger = createStdoutLogger('job-runner', 'info', {
+    write: line => lines.push(line)
+  });
+  const { request, submit, engine } = await setup(
+    t,
+    async ({ write }) => {
+      write('stderr', 'private CAD output');
+      throw new Error('private Docker error');
+    },
+    logger
+  );
+  await request('/health');
+  await request('/plugins');
+  assert.equal(lines.length, 0);
+  await submit('job', pluginId);
+  const logs = await (await request('/logs/job')).text();
+  assert.match(logs, /private CAD output/);
+  assert.match(logs, /event: failed/);
+  engine.displays = async () => {
+    throw new Error('private display error');
+  };
+  const res = await request(`/plugins/${pluginId}/displays?private=query`);
+  assert.equal(res.status, 500);
+  assert.doesNotMatch(lines.join(''), /private|runner-test/);
+  const [start, failure, http] = lines.map(line => JSON.parse(line));
+  assert.partialDeepStrictEqual(start, {
+    level: 30,
+    requestId: 'job',
+    pluginId
+  });
+  assert.partialDeepStrictEqual(failure, {
+    level: 50,
+    requestId: 'job',
+    pluginId,
+    status: 'failed',
+    err: { type: 'Error' }
+  });
+  assert.partialDeepStrictEqual(http, {
+    level: 50,
+    status: 500,
+    route: '/plugins/:pluginId/displays',
+    err: { type: 'Error' }
+  });
+});
 
 test('protects even health and manifests and only serves configured images', async t => {
   const { app, request, engine, submit } = await setup(t);

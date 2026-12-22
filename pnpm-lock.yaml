@@ -420,6 +420,9 @@ importers:
       '@utrad-ical/circus-api-schema':
         specifier: workspace:*
         version: link:../circus-api-schema
+      '@utrad-ical/circus-lib':
+        specifier: workspace:*
+        version: link:../circus-lib
       dockerode:
         specifier: ^2.5.8
         version: 2.5.8(supports-color@5.5.0)

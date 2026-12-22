@@ -243,6 +243,38 @@ test('streams inputs and logs over HTTP, validates nested results and acknowledg
   assert.ok(!JSON.stringify(m.runners()).includes('test-only-token'));
 });
 
+test('degraded runners can register and execute valid images but do not hide missing ones', async t => {
+  const f = await setup(t);
+  const { runner } = await f.host('local', [a, a]);
+  await f.host('backup', [a]);
+  const m = f.manager();
+  m.setDisabledRunners(a, ['backup']);
+  await f.jobs.insertMany([job('missing', b, 10), job('available', a)]);
+  await m.tick();
+  const [snapshot] = m.runners();
+  assert.equal(snapshot.status, 'degraded');
+  assert.equal(snapshot.pluginErrors[0].code, 'duplicate_image');
+  assert.equal(m.canRegister(b), false);
+  assert.equal(m.waitingReason(b), 'missing');
+  assert.equal((await f.get('missing')).status, 'in_queue');
+  assert.equal(m.canRegister(a), true);
+  assert.equal((await m.loadPlugin(a, async () => {}))?.pluginName, 'Test');
+  await f.waitFor('available', 'finished');
+
+  runner.engine.ping = async () => {
+    throw new Error('offline');
+  };
+  await m.refresh();
+  assert.equal(m.runners()[0].status, 'unhealthy');
+  assert.match(m.runners()[0].error!, /Docker/);
+  assert.equal(m.waitingReason(a), 'unavailable');
+  assert.equal(m.runners()[0].plugins[0].pluginId, a);
+  assert.equal(m.canRegister(b), true);
+  assert.equal(m.waitingReason(b), 'unavailable');
+  await m.tick();
+  assert.equal((await f.get('missing')).status, 'in_queue');
+});
+
 test('loads a plug-in from the next matching runner if the first goes offline', async t => {
   const f = await setup(t);
   const first = await f.host('first', [a]);

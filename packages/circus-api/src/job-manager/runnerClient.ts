@@ -115,7 +115,12 @@ export const createRunnerClient = (config: Connection) => {
       const res = await fetch(base + path, init).catch(() => {
         throw new Unavailable('No response from runner');
       });
-      if (res.status >= 500 || res.status === 401 || res.status === 403) {
+      const healthReport = path === '/health' && res.status === 503;
+      if (
+        (res.status >= 500 && !healthReport) ||
+        res.status === 401 ||
+        res.status === 403
+      ) {
         await res.body?.cancel();
         throw new Unavailable(
           res.status === 401 || res.status === 403
@@ -140,17 +145,23 @@ export const createRunnerClient = (config: Connection) => {
     }
   };
 
-  const get = <T>(path: string, signal: AbortSignal, schema: z.ZodType<T>) =>
-    request(path, signal, async (res, body) => {
-      if (!res.ok) throw new Unavailable('Could not query runner');
-      return schema.parse(await new Response(body).json());
-    });
-
   return {
     id,
     maxConcurrency,
     async probe(signal: AbortSignal) {
-      const health = await get('/health', signal, runnerHealth);
+      const health = await request('/health', signal, async (res, body) => {
+        if (res.status !== 200 && res.status !== 503)
+          throw new Unavailable('Could not query runner');
+        const report = runnerHealth.safeParse(
+          await new Response(body).json().catch(() => null)
+        );
+        if (
+          !report.success ||
+          (res.status === 503 && report.data.status !== 'unhealthy')
+        )
+          throw new Unavailable(`Invalid health response (HTTP ${res.status})`);
+        return report.data;
+      });
       if (health.id !== id || health.version !== pkg.version)
         return {
           status: 'incompatible' as const,
@@ -160,15 +171,23 @@ export const createRunnerClient = (config: Connection) => {
               ? 'Runner ID mismatch'
               : 'Expected version ' + pkg.version,
           plugins: [],
+          pluginErrors: [],
           running: null
         };
-      if (health.status !== 'healthy')
-        throw new Unavailable('Runner reported unhealthy status');
-      const plugins = await get('/plugins', signal, z.array(runnerPlugin));
+      const plugins =
+        health.status === 'unhealthy'
+          ? null
+          : await request('/plugins', signal, async (res, body) => {
+              if (!res.ok) throw new Unavailable('Could not query runner');
+              return z
+                .array(runnerPlugin)
+                .parse(await new Response(body).json());
+            });
       return {
-        status: 'healthy' as const,
+        status: health.status,
         version: health.version,
-        error: null,
+        error: health.error,
+        pluginErrors: health.pluginErrors,
         plugins,
         running: health.running
       };

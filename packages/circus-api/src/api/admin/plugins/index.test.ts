@@ -288,7 +288,14 @@ describe('admin/plugins', () => {
         maxConcurrency: 1,
         retryAt: null,
         endpoint: 'http://job-runner:8080',
-        status: 'healthy',
+        status: 'degraded',
+        pluginErrors: [
+          {
+            image: 'unknown:1',
+            code: 'image_not_found',
+            message: 'Docker image not found.'
+          }
+        ],
         plugins: [
           {
             pluginId: 'a'.repeat(64),
@@ -304,6 +311,8 @@ describe('admin/plugins', () => {
     ]);
     const res = await client.get(url);
     assert.equal(res.status, 200);
+    assert.equal(res.data[0].status, 'degraded');
+    assert.equal(res.data[0].pluginErrors[0].code, 'image_not_found');
     assert.deepEqual(res.data[0].plugins, [
       {
         pluginName: 'Test',

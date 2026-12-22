@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import { pluginJobDoc } from './pluginJob.ts';
 import { dateField } from './formats.ts';
-import { imageId, runnerEvent } from './jobRunner.ts';
+import {
+  imageId,
+  runnerEvent,
+  runnerHealth,
+  runnerPluginError
+} from './jobRunner.ts';
 
 export { resultsSchema } from './pluginResults.ts';
 
@@ -53,7 +58,10 @@ export const jobRunners = z.array(
     version: z.string().nullable(),
     checkedAt: dateField().nullable(),
     error: z.string().nullable(),
-    status: z.enum(['healthy', 'incompatible', 'unavailable']),
+    status: runnerHealth.shape.status.or(
+      z.enum(['incompatible', 'unavailable'])
+    ),
+    pluginErrors: z.array(runnerPluginError),
     retryAt: dateField().nullable(),
     plugins: z.array(
       z.strictObject({
@@ -66,6 +74,8 @@ export const jobRunners = z.array(
   })
 );
 export type JobRunners = z.input<typeof jobRunners>;
+export const isRunnerReady = (status: JobRunners[number]['status']) =>
+  status === 'healthy' || status === 'degraded';
 export const runnerPluginPatch = z.strictObject({
   enabled: z.boolean(),
   confirmDisableLast: z.literal(true).optional()

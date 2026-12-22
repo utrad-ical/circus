@@ -59,7 +59,9 @@ test(
       workDir,
       id: randomUUID(),
       plugins: [
+        { image: 'circus-missing-' + randomUUID() },
         { image: 'circus-mock-succeed' },
+        { image: 'circus-mock-succeed', timeout: 1 },
         { image: 'circus-mock-error' },
         { image: 'circus-mock-timeout', timeout: 1 }
       ]
@@ -68,7 +70,24 @@ test(
     t.after(() => runner.close());
     const { request, submit } = client(runner);
     const [success, error, timeout] = [...runner.plugins.keys()];
-    assert.equal((await request('/health')).status, 200);
+    const health = await request('/health');
+    assert.equal(health.status, 200);
+    assert.partialDeepStrictEqual(await health.json(), {
+      status: 'degraded',
+      pluginErrors: [
+        { image: config.plugins[0].image, code: 'image_not_found' },
+        {
+          image: 'circus-mock-succeed',
+          pluginId: success,
+          code: 'duplicate_image'
+        }
+      ]
+    });
+    assert.equal(
+      runner.plugins.get(success)?.options.timeout,
+      config.plugins[1].timeout
+    );
+    assert.equal((await (await request('/plugins')).json()).length, 3);
     assert.equal((await request(`/plugins/${success}/displays`)).status, 404);
     assert.equal((await submit('success', success)).status, 202);
     const logs = await (await request('/logs/success')).text();

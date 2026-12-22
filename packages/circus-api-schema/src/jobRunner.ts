@@ -10,10 +10,26 @@ export const runHeaders = z.object({
   'x-plugin-id': imageId
 });
 
+export const runnerPluginError = z.strictObject({
+  image: z.string(),
+  pluginId: imageId.optional(),
+  code: z.enum([
+    'image_not_found',
+    'manifest_missing',
+    'manifest_invalid',
+    'duplicate_image',
+    'inspection_failed'
+  ]),
+  message: z.string()
+});
+export type RunnerPluginError = z.infer<typeof runnerPluginError>;
+
 export const runnerHealth = z.strictObject({
   id: z.string(),
   version: z.string(),
-  status: z.enum(['healthy', 'unhealthy']),
+  status: z.enum(['healthy', 'degraded', 'unhealthy']),
+  error: z.string().nullable().default(null),
+  pluginErrors: z.array(runnerPluginError).default([]),
   running: z.int().nonnegative()
 });
 

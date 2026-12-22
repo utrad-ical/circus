@@ -99,7 +99,7 @@ export const execute = async (
         logger.warn({ jobId }, 'Could not remove result staging directory')
       );
     // Only acknowledge after the final log entry, files and database are saved.
-    if (files.cursor.terminal && runner?.healthy && client) {
+    if (files.cursor.terminal && runner?.ready && client) {
       await client
         .acknowledge(requestId, signal)
         .catch(() =>
@@ -109,7 +109,7 @@ export const execute = async (
   };
 
   const submit = async () => {
-    if (!runner?.healthy || !client) throw new Unavailable();
+    if (!runner?.ready || !client) throw new Unavailable();
     if (execution.cancelRequested) return finish('cancelled', null);
     if (execution.phase === 'preparing' && !(await checkpoint('submitting')))
       return;
@@ -145,7 +145,7 @@ export const execute = async (
   const track = async () => {
     if (execution.phase === 'preparing' && execution.cancelRequested)
       return finish('cancelled', null);
-    if (!runner?.healthy || !client) throw new Unavailable();
+    if (!runner?.ready || !client) throw new Unavailable();
     if (execution.phase === 'preparing') {
       if (!(await submit())) return;
     } else if (execution.phase !== 'collectingLogs') {
@@ -193,7 +193,7 @@ export const execute = async (
       if (!(await checkpoint('retrieving'))) return;
     }
     if (execution.phase === 'retrieving') {
-      if (!runner?.healthy || !client) throw new Unavailable();
+      if (!runner?.ready || !client) throw new Unavailable();
       await files.note('Receiving CAD results');
       await client.result(requestId, signal, body =>
         files.extract(body, recordContact)

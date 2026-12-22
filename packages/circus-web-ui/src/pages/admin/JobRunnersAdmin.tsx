@@ -5,9 +5,14 @@ import {
   useQueryClient
 } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import type { JobRunners } from '@utrad-ical/circus-api-schema/job-manager';
+import {
+  isRunnerReady,
+  type JobRunners
+} from '@utrad-ical/circus-api-schema/job-manager';
 import type { Plugin } from '@utrad-ical/circus-api-schema';
+import Alert from '#components/Alert.tsx';
 import BodyPartIcon from '#components/BodyPartIcon.tsx';
+import CopyToClipboardButton from '#components/CopyToClipboardButton.tsx';
 import Icon from '#components/Icon.tsx';
 import Button from '#components/Button.tsx';
 import { confirm } from '#components/dialogs.tsx';
@@ -24,6 +29,44 @@ type RunnerProps = {
   registered: Map<string, Plugin>;
 };
 type RunnerPlugins = JobRunners[number]['plugins'];
+
+const statusLabels = {
+  healthy: 'Healthy',
+  degraded: 'Degraded',
+  unhealthy: 'Unhealthy',
+  incompatible: 'Incompatible',
+  unavailable: 'Unavailable'
+};
+
+const ConfigurationErrors = (props: {
+  errors: JobRunners[number]['pluginErrors'];
+}) => {
+  const { errors } = props;
+  return (
+    <Alert variant="warning" className={styles.diagnostics}>
+      <strong>
+        <Icon icon="material-warning" /> Configuration Errors ({errors.length})
+      </strong>
+      <ul>
+        {errors.map(({ image, pluginId, message }, index) => (
+          <li key={index}>
+            <div>
+              <code>{image}</code>
+              {pluginId && (
+                <span className={styles.imageId}>
+                  Image ID <span title={pluginId}>{pluginId.slice(0, 12)}</span>
+                  <CopyToClipboardButton size="xsmall" string={pluginId} />
+                </span>
+              )}
+            </div>
+            <div>{message}</div>
+          </li>
+        ))}
+      </ul>
+      Fix the configuration or images and restart the runner.
+    </Alert>
+  );
+};
 
 const PluginList = (props: {
   plugins: RunnerPlugins;
@@ -101,6 +144,7 @@ const Runner = (props: RunnerProps) => {
     endpoint,
     status,
     plugins,
+    pluginErrors,
     slotJobIds,
     maxConcurrency,
     checkedAt,
@@ -108,7 +152,7 @@ const Runner = (props: RunnerProps) => {
     error
   } = runner;
   const reserved = slotJobIds.length;
-  const healthy = status === 'healthy';
+  const ready = isRunnerReady(status);
   const client = useQueryClient();
   const toggle = useMutation({
     mutationFn: async ({
@@ -186,13 +230,13 @@ const Runner = (props: RunnerProps) => {
         <div>
           <span className={styles.health} data-status={status}>
             <Icon
-              icon={healthy ? 'material-check_circle' : 'material-warning'}
+              icon={
+                status === 'healthy'
+                  ? 'material-check_circle'
+                  : 'material-warning'
+              }
             />
-            {status === 'healthy'
-              ? 'Healthy'
-              : status === 'incompatible'
-                ? 'Incompatible'
-                : 'Unavailable'}
+            {statusLabels[status]}
           </span>
           <div className={styles.check}>
             {version && <>v{version} · </>}
@@ -202,7 +246,6 @@ const Runner = (props: RunnerProps) => {
               'Awaiting health check'
             )}
           </div>
-          {error && <div className={styles.error}>{error}</div>}
         </div>
         <div className={styles.capacity}>
           <div>
@@ -221,7 +264,7 @@ const Runner = (props: RunnerProps) => {
           >
             <div
               className={styles.fill}
-              data-active={healthy && reserved > 0}
+              data-active={ready && reserved > 0}
               style={{
                 width: Math.min(100, (reserved / maxConcurrency) * 100) + '%'
               }}
@@ -230,6 +273,14 @@ const Runner = (props: RunnerProps) => {
         </div>
       </header>
       <div className={styles.catalog}>
+        {error && (
+          <Alert variant="danger" className={styles.diagnostics}>
+            <Icon icon="material-warning" /> {error}
+          </Alert>
+        )}
+        {pluginErrors.length > 0 && (
+          <ConfigurationErrors errors={pluginErrors} />
+        )}
         {reserved > 0 && (
           <div className={styles.jobs}>
             <strong>Job IDs</strong>
@@ -238,8 +289,15 @@ const Runner = (props: RunnerProps) => {
             ))}
           </div>
         )}
-        {!healthy && <p>Showing the last known plug-in list.</p>}
-        <strong>Active Plug-ins ({active.length})</strong>
+        {!ready && plugins.length > 0 && (
+          <p>Showing the last known plug-in list.</p>
+        )}
+        {(ready || plugins.length > 0) && (
+          <strong>
+            {ready ? 'Active Plug-ins' : 'Previously Active Plug-ins'} (
+            {active.length})
+          </strong>
+        )}
         <PluginList plugins={active} {...listProps} />
         {disabled.length > 0 && (
           <details open>
@@ -251,7 +309,7 @@ const Runner = (props: RunnerProps) => {
           <details>
             <summary>Unregistered ({unregistered.length})</summary>
             <PluginList plugins={unregistered} {...listProps} />
-            {healthy && (
+            {ready && (
               <Link to="/admin/plugins">
                 Register in CAD Plug-ins <Icon icon="material-chevron_right" />
               </Link>

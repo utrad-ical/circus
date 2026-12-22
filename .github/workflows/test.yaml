@@ -47,6 +47,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Start mongod
+        timeout-minutes: 2
         shell: bash
         run: |
           docker run --name mongo -p 27017:27017 -d \

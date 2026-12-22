@@ -23,15 +23,15 @@ const a = 'a'.repeat(64);
 const b = 'b'.repeat(64);
 const c = 'c'.repeat(64);
 
-async function until(check: () => unknown, message: string) {
+const until = async (check: () => unknown, message: string) => {
   for (let n = 0; n < 250; n++) {
     if (await check()) return;
     await sleep(15);
   }
   assert.fail('Timed out: ' + message);
-}
+};
 
-function job(jobId: string, pluginId = a, priority = 0): ManagedJob {
+const job = (jobId: string, pluginId = a, priority = 0): ManagedJob => {
   const now = new Date();
   return {
     jobId,
@@ -53,13 +53,13 @@ function job(jobId: string, pluginId = a, priority = 0): ManagedJob {
     createdAt: now,
     updatedAt: now
   };
-}
+};
 
 type Intercept = (
   req: Request,
   send: () => Promise<Response>
 ) => Promise<Response>;
-async function setup(t: TestContext) {
+const setup = async (t: TestContext) => {
   const database = await connectMongo();
   const { db } = database;
   const jobs = db.collection<ManagedJob>('pluginJobs');
@@ -204,7 +204,7 @@ async function setup(t: TestContext) {
     requests,
     pluginResultsPath
   };
-}
+};
 
 test('streams inputs and logs over HTTP, validates nested results and acknowledges storage', async t => {
   const f = await setup(t);

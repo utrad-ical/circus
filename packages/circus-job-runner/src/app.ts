@@ -20,7 +20,7 @@ const archive = (stream: ReadableStream<Uint8Array>) =>
     headers: { 'Content-Type': archiveType, 'Cache-Control': 'no-store' }
   });
 
-export function createApp(runner: Runner, token: string) {
+export const createApp = (runner: Runner, token: string) => {
   const app = new Hono();
   const { logger } = runner;
   app.onError((err, c) =>
@@ -183,4 +183,4 @@ export function createApp(runner: Runner, token: string) {
     });
   });
   return app;
-}
+};

@@ -13,11 +13,11 @@ import { client, input } from './testHelper.ts';
 
 const pluginId = 'a'.repeat(64);
 const manifest = { pluginName: 'Test', version: '1.0.0' };
-async function setup(
+const setup = async (
   t: TestContext,
   run: Engine['run'] = async () => 0,
   logger?: Logger
-) {
+) => {
   const workDir = await fs.mkdtemp(
     path.join(os.tmpdir(), 'circus-job-runner-')
   );
@@ -40,7 +40,7 @@ async function setup(
     await fs.rm(workDir, { recursive: true, force: true });
   });
   return { ...client(runner), runner, engine, config };
-}
+};
 
 test('keeps CAD output and raw request and error data out of service logs', async t => {
   const lines: string[] = [];

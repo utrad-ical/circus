@@ -46,7 +46,7 @@ async function* readEvents(source: ReadableStream<Uint8Array>) {
   throw new Unavailable('Log stream disconnected');
 }
 
-export function createRunnerClient(config: Connection) {
+export const createRunnerClient = (config: Connection) => {
   const { id, endpoint, token, maxConcurrency } = config;
   const base = endpoint.replace(/\/+$/, '');
   const request = async <T>(
@@ -300,4 +300,4 @@ export function createRunnerClient(config: Connection) {
       );
     }
   };
-}
+};

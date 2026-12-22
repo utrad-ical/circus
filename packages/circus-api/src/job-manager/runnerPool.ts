@@ -2,7 +2,7 @@ import type { Connection } from '@utrad-ical/circus-api-schema/job-manager';
 import type { RunnerPlugin } from '@utrad-ical/circus-api-schema/job-runner';
 import { createRunnerClient, Unavailable } from './runnerClient.ts';
 
-export function createRunnerPool(connections: Connection[]) {
+export const createRunnerPool = (connections: Connection[]) => {
   const disabled = new Map<string, Set<string>>();
   const entries = connections.map(connection => {
     const client = createRunnerClient(connection);
@@ -95,6 +95,6 @@ export function createRunnerPool(connections: Connection[]) {
       return 'missing';
     }
   };
-}
+};
 
 export type Pool = ReturnType<typeof createRunnerPool>;

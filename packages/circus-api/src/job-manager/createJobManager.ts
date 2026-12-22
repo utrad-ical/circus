@@ -21,7 +21,7 @@ type Dependencies = Pick<
   'logger' | 'dicomVoxelDumper' | 'pluginResultsPath'
 > & { db: Db };
 
-export function createJobManager(options: unknown, deps: Dependencies) {
+export const createJobManager = (options: unknown, deps: Dependencies) => {
   const config = jobManagerConfig.parse(options);
   const jobs = deps.db.collection<ManagedJob>('pluginJobs');
   const pool = createRunnerPool(config.runners);
@@ -294,4 +294,4 @@ export function createJobManager(options: unknown, deps: Dependencies) {
       return true;
     }
   };
-}
+};

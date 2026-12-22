@@ -19,7 +19,7 @@ const logName = 'job-log.jsonl';
 
 // The last complete line on disk is authoritative, including after a crash
 // between receiving an SSE event and updating MongoDB.
-async function resumeLog(file: string) {
+const resumeLog = async (file: string) => {
   let after = 0;
   let terminal: Extract<RunnerEvent, { exitCode: number | null }> | undefined;
   let length = 0;
@@ -37,14 +37,14 @@ async function resumeLog(file: string) {
   }
   if (partial) await fs.truncate(file, length);
   return { after, terminal };
-}
+};
 
-export async function extractArchive(
+export const extractArchive = async (
   body: ReadableStream<Uint8Array>,
   dir: string,
   onProgress?: () => Promise<void>,
   displays = false
-) {
+) => {
   // Strict decoding detects broken entries, but EOF between two entries
   // also needs to be distinguished from the two zero blocks at the end.
   let size = 0;
@@ -103,9 +103,9 @@ export async function extractArchive(
   }
   if (size < minimum || size % 512 || zeros < 1024)
     throw new Unavailable('Truncated result archive');
-}
+};
 
-export async function jobFiles(base: string, jobId: string, id: string) {
+export const jobFiles = async (base: string, jobId: string, id: string) => {
   const dir = path.join(base, requestId.parse(jobId));
   const staging = path.join(base, '.incoming-' + requestId.parse(id));
   await fs.mkdir(dir, { recursive: true });
@@ -160,4 +160,4 @@ export async function jobFiles(base: string, jobId: string, id: string) {
       return results;
     }
   };
-}
+};

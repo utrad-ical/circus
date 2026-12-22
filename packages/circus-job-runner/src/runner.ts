@@ -10,11 +10,11 @@ import { openJournal } from './journal.ts';
 
 export type Runner = Awaited<ReturnType<typeof createRunner>>;
 
-export async function createRunner(
+export const createRunner = async (
   config: RunnerConfig,
   engine: Engine,
   logger: Logger = createNullLogger()
-) {
+) => {
   const root = path.join(config.workDir, config.id);
   const work = (id: string) => path.join(root, 'run-' + id);
   await fs.mkdir(root, { recursive: true, mode: 0o700 });
@@ -209,4 +209,4 @@ export async function createRunner(
     },
     close: journal.close
   };
-}
+};

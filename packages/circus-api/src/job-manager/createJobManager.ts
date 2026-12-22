@@ -1,5 +1,6 @@
 import {
   jobManagerConfig,
+  isRunnerReady,
   type Execution,
   type ManagedJob
 } from '@utrad-ical/circus-api-schema/job-manager';
@@ -120,7 +121,7 @@ export const createJobManager = (options: unknown, deps: Dependencies) => {
       if (
         uploading(execution.phase) &&
         !execution.cancelRequested &&
-        pool.find(execution.runnerId)?.healthy
+        pool.find(execution.runnerId)?.ready
       ) {
         if (uploads >= config.maxConcurrentUploads) continue;
         uploads++;
@@ -206,7 +207,7 @@ export const createJobManager = (options: unknown, deps: Dependencies) => {
     ) {
       let lastError: Unavailable | undefined;
       for (const runner of pool.snapshots()) {
-        if (runner.status !== 'healthy') continue;
+        if (!isRunnerReady(runner.status)) continue;
         const candidate = runner.plugins.find(p => p.pluginId === pluginId);
         if (!candidate) continue;
         const client = pool.find(runner.id)!.client;

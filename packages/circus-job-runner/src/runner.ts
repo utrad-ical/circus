@@ -1,7 +1,10 @@
 import { lstatSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import type { RunnerPlugin } from '@utrad-ical/circus-api-schema/job-runner';
+import type {
+  RunnerPlugin,
+  RunnerPluginError
+} from '@utrad-ical/circus-api-schema/job-runner';
 import { createNullLogger, type Logger } from '@utrad-ical/circus-lib';
 import { receiveInput, resultArchive } from './archive.ts';
 import type { RunnerConfig, PluginConfig } from './config.ts';
@@ -9,6 +12,14 @@ import type { Engine } from './docker.ts';
 import { openJournal } from './journal.ts';
 
 export type Runner = Awaited<ReturnType<typeof createRunner>>;
+
+const dockerError = (err: unknown) => {
+  const code = (err as NodeJS.ErrnoException)?.code;
+  if (code === 'EACCES' || code === 'EPERM')
+    return 'Permission denied when connecting to Docker.';
+  if (code === 'ENOENT') return 'Docker socket not found.';
+  return 'Could not connect to Docker.';
+};
 
 export const createRunner = async (
   config: RunnerConfig,
@@ -23,6 +34,7 @@ export const createRunner = async (
     string,
     { plugin: RunnerPlugin; options: PluginConfig }
   >();
+  const pluginErrors: RunnerPluginError[] = [];
   const active = new Map<string, AbortController>();
   const deleting = new Set<string>();
   const removeFiles = (dir: string) =>
@@ -46,11 +58,28 @@ export const createRunner = async (
     );
     for (const id of expired) await discard(id);
   };
-  try {
-    await engine.cleanup().catch(err => {
-      logger.warn('Failed to clean up Docker containers during startup');
-      throw err;
-    });
+  const checkDocker = async () => {
+    try {
+      await engine.ping();
+      return null;
+    } catch (err) {
+      logger.error({ err }, 'Docker health check failed');
+      return dockerError(err);
+    }
+  };
+  const initialize = async () => {
+    const connectionError = await checkDocker();
+    if (connectionError) return connectionError;
+    try {
+      await engine.cleanup();
+    } catch (err) {
+      logger.error(
+        { err },
+        'Failed to clean up Docker containers during startup'
+      );
+      return 'Could not clean up containers from the previous run.';
+    }
+    // The old containers must be gone before touching their input files.
     for (const id of journal.uploads()) {
       await removeFiles(work(id));
       journal.forgetUpload(id);
@@ -70,23 +99,65 @@ export const createRunner = async (
     }
     await sweep();
     for (const [pluginIndex, options] of config.plugins.entries()) {
-      const plugin = await engine.inspect(options.image).catch(err => {
-        logger.warn({ pluginIndex }, 'Failed to inspect configured CAD image');
-        throw err;
-      });
-      if (plugins.has(plugin.pluginId)) {
+      const { image } = options;
+      const result = await engine.inspect(image).catch(err => {
         logger.warn(
-          { pluginIndex, pluginId: plugin.pluginId },
-          'Duplicate CAD image'
+          { err, pluginIndex },
+          'Failed to inspect configured CAD image'
         );
-        throw new Error('Duplicate image: ' + options.image);
+        return {
+          code: 'inspection_failed' as const,
+          message: 'Could not inspect this image.'
+        };
+      });
+      if ('manifest' in result && !plugins.has(result.pluginId)) {
+        plugins.set(result.pluginId, { plugin: result, options });
+        continue;
       }
-      plugins.set(plugin.pluginId, { plugin, options });
+      const issue: RunnerPluginError =
+        'code' in result
+          ? { image, ...result }
+          : {
+              image,
+              pluginId: result.pluginId,
+              code: 'duplicate_image',
+              message: 'Duplicate image. Using the first entry.'
+            };
+      if (issue.code === 'inspection_failed') {
+        // An incomplete scan must not be mistaken for a missing image.
+        const failure = await checkDocker();
+        if (failure) return failure;
+      } else {
+        logger.warn(
+          { pluginIndex, code: issue.code },
+          'Skipped configured CAD image'
+        );
+      }
+      pluginErrors.push(issue);
     }
-  } catch (error) {
+    return null;
+  };
+  const startupError = await initialize().catch(error => {
     journal.close();
     throw error;
-  }
+  });
+  let healthError = startupError;
+  const health = async () => {
+    // Startup checks run once. A later ping cannot complete a failed initialization.
+    healthError = startupError ?? (await checkDocker());
+    const status = healthError
+      ? 'unhealthy'
+      : pluginErrors.length
+        ? 'degraded'
+        : 'healthy';
+    return {
+      status,
+      error: startupError
+        ? startupError + ' Restart the runner after fixing the problem.'
+        : healthError,
+      pluginErrors
+    };
+  };
 
   const run = async (
     requestId: string,
@@ -136,6 +207,7 @@ export const createRunner = async (
     pluginId: string,
     body: ReadableStream<Uint8Array>
   ) => {
+    if (healthError) return 'unavailable';
     const existing = journal.status(id);
     if (deleting.has(id) || journal.retired(id)) return 'retired';
     if (existing)
@@ -190,6 +262,8 @@ export const createRunner = async (
 
   return {
     logger,
+    health,
+    startupError,
     plugins,
     engine,
     config,

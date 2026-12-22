@@ -125,6 +125,48 @@ test('protects even health and manifests and only serves configured images', asy
     throw new Error('offline');
   };
   assert.equal((await request('/health')).status, 503);
+  assert.equal((await submit('offline', pluginId)).status, 503);
+});
+
+test('startup Docker failures leave only authenticated diagnostics until restart', async t => {
+  const { config, engine, runner } = await setup(t);
+  runner.close();
+  const db = openJournal(path.join(config.workDir, config.id, 'runner.sqlite'));
+  db.start('interrupted', pluginId);
+  db.close();
+  for (const step of ['ping', 'cleanup'] as const) {
+    const failing = {
+      ...engine,
+      [step]: async () => {
+        throw Object.assign(new Error('private Docker error'), {
+          code: 'EACCES'
+        });
+      }
+    };
+    const stopped = await createRunner(config, failing);
+    try {
+      failing[step] = engine[step];
+      const { app, request, submit } = client(stopped);
+      assert.equal((await app.request('/health')).status, 401);
+      const res = await request('/health');
+      assert.equal(res.status, 503);
+      const health = await res.json();
+      assert.equal(health.status, 'unhealthy');
+      assert.match(
+        health.error,
+        step === 'ping' ? /Permission denied/ : /clean up/
+      );
+      assert.doesNotMatch(health.error, /private/);
+      assert.equal((await submit('new', pluginId)).status, 503);
+      assert.equal(stopped.status('interrupted')?.status, 'running');
+    } finally {
+      stopped.close();
+    }
+  }
+  const restored = await createRunner({ ...config, plugins: [] }, engine);
+  t.after(() => restored.close());
+  assert.equal((await restored.health()).status, 'healthy');
+  assert.equal(restored.status('interrupted')?.status, 'failed');
 });
 
 test('rejects unsafe, incomplete or interrupted archives and frees the reservation', async t => {

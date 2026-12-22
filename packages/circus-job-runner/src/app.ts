@@ -33,11 +33,11 @@ export const createApp = (runner: Runner, token: string) => {
     c.header('Cache-Control', 'no-store');
     await next();
     // Authentication can reject the request before the route handler runs.
-    const route = matchedRoutes(c).at(-1);
+    const route = matchedRoutes(c).find(r => r.method !== 'ALL');
     const status = c.res.status;
     const fields = {
       method: c.req.method,
-      route: route && route.method !== 'ALL' ? route.path : null,
+      route: route?.path ?? null,
       status,
       durationMs: performance.now() - startedAt
     };
@@ -57,23 +57,19 @@ export const createApp = (runner: Runner, token: string) => {
   );
 
   app.get('/health', async c => {
-    const healthy = await runner.engine.ping().then(
-      () => true,
-      err => {
-        c.error = err;
-        return false;
-      }
-    );
+    const health = await runner.health();
     return c.json(
       runnerHealth.parse({
         id: runner.config.id,
         version: pkg.version,
-        status: healthy ? 'healthy' : 'unhealthy',
+        ...health,
         running: runner.running()
       }),
-      healthy ? 200 : 503
+      health.status === 'unhealthy' ? 503 : 200
     );
   });
+  if (runner.startupError)
+    app.use('*', async c => c.text('Runner initialization failed', 503));
   app.get('/plugins', c =>
     c.json([...runner.plugins.values()].map(v => v.plugin))
   );
@@ -95,6 +91,8 @@ export const createApp = (runner: Runner, token: string) => {
     const { 'x-request-id': id, 'x-plugin-id': pluginId } = headers.data;
     const outcome = await runner.submit(id, pluginId, c.req.raw.body);
     switch (outcome) {
+      case 'unavailable':
+        return c.text('Docker unavailable', 503);
       case 'unknown':
         return c.notFound();
       case 'retired':

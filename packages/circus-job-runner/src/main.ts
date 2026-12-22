@@ -32,13 +32,14 @@ try {
     logger
   );
   const app = createApp(runner, token);
-  setInterval(() => {
-    void runner
-      .sweep()
-      .catch(err =>
-        logger.error({ err }, 'Failed to remove expired executions')
-      );
-  }, 30000).unref();
+  if (!runner.startupError)
+    setInterval(() => {
+      void runner
+        .sweep()
+        .catch(err =>
+          logger.error({ err }, 'Failed to remove expired executions')
+        );
+    }, 30000).unref();
   const server = serve({
     fetch: app.fetch,
     port,

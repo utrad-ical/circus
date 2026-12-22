@@ -1,13 +1,21 @@
-import type { Connection } from '@utrad-ical/circus-api-schema/job-manager';
-import type { RunnerPlugin } from '@utrad-ical/circus-api-schema/job-runner';
+import {
+  isRunnerReady,
+  type Connection,
+  type JobRunners
+} from '@utrad-ical/circus-api-schema/job-manager';
+import type {
+  RunnerPlugin,
+  RunnerPluginError
+} from '@utrad-ical/circus-api-schema/job-runner';
 import { createRunnerClient, Unavailable } from './runnerClient.ts';
 
 export const createRunnerPool = (connections: Connection[]) => {
   const disabled = new Map<string, Set<string>>();
   const entries = connections.map(connection => {
     const client = createRunnerClient(connection);
-    let status: 'healthy' | 'unavailable' | 'incompatible' = 'unavailable';
+    let status: JobRunners[number]['status'] = 'unavailable';
     let plugins: RunnerPlugin[] = [];
+    let pluginErrors: RunnerPluginError[] = [];
     let running: number | null = null;
     let retryAt = 0;
     let version: string | null = null;
@@ -18,8 +26,8 @@ export const createRunnerPool = (connections: Connection[]) => {
     const supports = (id: string) => plugins.some(p => p.pluginId === id);
     return {
       client,
-      get healthy() {
-        return status === 'healthy';
+      get ready() {
+        return isRunnerReady(status);
       },
       get busy() {
         return retryAt > Date.now();
@@ -39,11 +47,13 @@ export const createRunnerPool = (connections: Connection[]) => {
           running = result.running;
           status = result.status;
           plugins = result.plugins;
+          pluginErrors = result.pluginErrors;
           version = result.version;
           error = result.error;
         } catch (err) {
           running = null;
           status = 'unavailable';
+          pluginErrors = [];
           error =
             err instanceof Unavailable
               ? err.message
@@ -62,6 +72,7 @@ export const createRunnerPool = (connections: Connection[]) => {
         version,
         checkedAt,
         error,
+        pluginErrors,
         plugins: plugins.map(p => ({ ...p, enabled: enabled(p.pluginId) })),
         running,
         retryAt: retryAt > Date.now() ? new Date(retryAt) : null
@@ -72,7 +83,7 @@ export const createRunnerPool = (connections: Connection[]) => {
   const available = (used: Map<string, string[]>) =>
     entries.filter(
       r =>
-        r.healthy &&
+        r.ready &&
         !r.busy &&
         (used.get(r.client.id)?.length ?? 0) < r.client.maxConcurrency
     );
@@ -89,9 +100,9 @@ export const createRunnerPool = (connections: Connection[]) => {
     availability(pluginId: string) {
       const matching = entries.filter(r => r.supports(pluginId));
       const enabled = matching.filter(r => r.enabled(pluginId));
-      if (enabled.some(r => r.healthy)) return 'available';
+      if (enabled.some(r => r.ready)) return 'available';
       if (matching.length && !enabled.length) return 'disabled';
-      if (entries.some(r => !r.healthy)) return 'unavailable';
+      if (entries.some(r => !r.ready)) return 'unavailable';
       return 'missing';
     }
   };

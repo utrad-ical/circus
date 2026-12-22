@@ -4,8 +4,10 @@ import { Readable } from 'node:stream';
 import { createTarDecoder } from 'modern-tar';
 import { createNullLogger, type Logger } from '@utrad-ical/circus-lib';
 import {
+  imageId,
   runnerPlugin,
-  type RunnerPlugin
+  type RunnerPlugin,
+  type RunnerPluginError
 } from '@utrad-ical/circus-api-schema/job-runner';
 import type { PluginConfig, RunnerConfig } from './config.ts';
 import { readDockerLogs, type Output } from './dockerLogs.ts';
@@ -13,8 +15,10 @@ import { readDockerLogs, type Output } from './dockerLogs.ts';
 const owner = 'net.circus-project.runner-id';
 const request = 'net.circus-project.request-id';
 
+type Inspection = RunnerPlugin | Omit<RunnerPluginError, 'image'>;
+
 export interface Engine {
-  inspect: (image: string) => Promise<RunnerPlugin>;
+  inspect: (image: string) => Promise<Inspection>;
   displays: (pluginId: string) => Promise<ReadableStream<Uint8Array> | null>;
   cleanup: () => Promise<void>;
   ping: () => Promise<void>;
@@ -40,8 +44,24 @@ export const gpuRequests = (
   ];
 };
 
-const readManifest = async (container: Docker.Container) => {
-  const stream = await container.getArchive({ path: '/plugin.json' });
+const missingOn404 = (err: unknown) => {
+  if ((err as { statusCode?: number })?.statusCode === 404) return null;
+  throw err;
+};
+
+const readManifest = async (
+  container: Docker.Container,
+  pluginId: string
+): Promise<Inspection> => {
+  const stream = await container
+    .getArchive({ path: '/plugin.json' })
+    .catch(missingOn404);
+  if (!stream)
+    return {
+      pluginId,
+      code: 'manifest_missing',
+      message: 'No /plugin.json in this image.'
+    };
   const source = Readable.toWeb(
     stream as Readable
   ) as ReadableStream<Uint8Array>;
@@ -53,57 +73,83 @@ const readManifest = async (container: Docker.Container) => {
       header.name !== 'plugin.json' ||
       header.size > 1024 * 1024
     )
-      throw new Error('Expected a regular /plugin.json file up to 1 MiB');
-    manifest = await new Response(body).json();
+      return {
+        pluginId,
+        code: 'manifest_invalid',
+        message: 'Expected a regular /plugin.json file up to 1 MiB.'
+      };
+    try {
+      manifest = await new Response(body).json();
+    } catch (err) {
+      if (!(err instanceof SyntaxError)) throw err;
+      return {
+        pluginId,
+        code: 'manifest_invalid',
+        message: 'Invalid JSON in /plugin.json.'
+      };
+    }
   }
-  return manifest;
+  const result = runnerPlugin.safeParse({ pluginId, manifest });
+  if (result.success) return result.data;
+  const field = result.error.issues[0].path.slice(1).join('.');
+  return {
+    pluginId,
+    code: 'manifest_invalid',
+    message: field
+      ? `Invalid or missing field in /plugin.json: ${field}.`
+      : 'Invalid /plugin.json.'
+  };
 };
 
 const remove = async (container: Docker.Container) => {
-  try {
-    await container.remove({ force: true, v: true });
-  } catch (error) {
-    if ((error as { statusCode?: number }).statusCode !== 404) throw error;
-  }
+  await container.remove({ force: true, v: true }).catch(missingOn404);
 };
 
 export const dockerEngine = (
   config: RunnerConfig,
   logger: Logger = createNullLogger()
 ): Engine => {
-  const docker = new Docker();
+  let client: Docker | undefined;
+  const docker = () => (client ??= new Docker());
   const labels = { [owner]: config.id };
   const forFiles = (id: string) =>
-    docker.createContainer({
+    docker().createContainer({
       Image: 'sha256:' + id,
       Labels: labels,
       NetworkDisabled: true
     });
   return {
     async ping() {
-      await docker.ping();
+      await docker().ping();
     },
     async cleanup() {
-      const containers = await docker.listContainers({
+      const containers = await docker().listContainers({
         all: true,
         filters: { label: [`${owner}=${config.id}`] }
       });
       for (const info of containers) {
         if (info.Labels[owner] === config.id)
-          await remove(docker.getContainer(info.Id));
+          await remove(docker().getContainer(info.Id));
       }
     },
     async inspect(image) {
-      const info = await docker.getImage(image).inspect();
-      const pluginId = info.Id.replace(/^sha256:/, '');
-      const container = await forFiles(pluginId);
+      const info = await docker().getImage(image).inspect().catch(missingOn404);
+      if (!info)
+        return { code: 'image_not_found', message: 'Docker image not found.' };
+      const pluginId = imageId.parse(info.Id.replace(/^sha256:/, ''));
+      let container: Docker.Container | undefined;
       try {
-        return runnerPlugin.parse({
+        container = await forFiles(pluginId);
+        return await readManifest(container, pluginId);
+      } catch (err) {
+        logger.warn({ err, pluginId }, 'Could not read the CAD manifest');
+        return {
           pluginId,
-          manifest: await readManifest(container)
-        });
+          code: 'inspection_failed',
+          message: 'Could not read /plugin.json from this image.'
+        };
       } finally {
-        await remove(container);
+        if (container) await remove(container);
       }
     },
     async displays(pluginId) {
@@ -130,7 +176,7 @@ export const dockerEngine = (
         config.id,
         'run-' + requestId
       );
-      const container = await docker.createContainer({
+      const container = await docker().createContainer({
         Image: 'sha256:' + pluginId,
         Labels: { ...labels, [request]: requestId },
         NetworkDisabled: true,

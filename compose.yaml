@@ -35,8 +35,9 @@ services:
             rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] });
           }
           quit(db.hello().isWritablePrimary ? 0 : 1);
-      interval: 5s
       start_period: 30s
+      start_interval: 5s
+      interval: 5m
     restart: unless-stopped
 
   api:

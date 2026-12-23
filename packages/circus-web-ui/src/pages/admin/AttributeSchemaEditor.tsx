@@ -8,6 +8,7 @@ import Alert from '#components/Alert.tsx';
 import { AddItemButton } from '#components/ArrayEditor.tsx';
 import Button from '#components/Button.tsx';
 import Input from '#components/Input.tsx';
+import NumberInput from '#components/NumberInput.tsx';
 import Select from '#components/Select.tsx';
 import type { Editor } from '#components/editorTypes.tsx';
 import styles from './AttributeSchemaEditor.module.css';
@@ -44,12 +45,24 @@ const nextKey = (rows: Entry[]) => {
   return 'attribute' + n;
 };
 
+const isNumeric = (type: AttributeSchema['type']) =>
+  type === 'number' || type === 'integer';
+
+const invalidOptions = ({ type, enum: options }: AttributeSchema) =>
+  isNumeric(type) &&
+  options?.some(value =>
+    type === 'integer' ? !Number.isSafeInteger(value) : !Number.isFinite(value)
+  );
+
 const Options = (props: {
+  type: AttributeSchema['type'];
   name: string;
   options: (string | number)[];
   onChange: (options: (string | number)[]) => void;
 }) => {
-  const { name, options, onChange } = props;
+  const { name, type, options, onChange } = props;
+  const replace = (index: number, value: string | number) =>
+    onChange(options.map((option, i) => (i === index ? value : option)));
   const summary = options.join(', ') || 'Add options';
   return (
     <ActionPopover
@@ -64,15 +77,20 @@ const Options = (props: {
         <div className={styles.choices}>
           {options.map((option, i) => (
             <div key={i}>
-              <Input
-                aria-label={`Option ${i + 1}`}
-                value={option}
-                onChange={ev =>
-                  onChange(
-                    options.map((o, j) => (j === i ? ev.target.value : o))
-                  )
-                }
-              />
+              {isNumeric(type) ? (
+                <NumberInput
+                  aria-label={`Option ${i + 1}`}
+                  step={type === 'integer' ? 1 : 'any'}
+                  value={typeof option === 'number' ? option : undefined}
+                  onChange={value => replace(i, value ?? '')}
+                />
+              ) : (
+                <Input
+                  aria-label={`Option ${i + 1}`}
+                  value={option}
+                  onChange={ev => replace(i, ev.target.value)}
+                />
+              )}
               <Button
                 icon="material-close"
                 variant="link"
@@ -108,8 +126,10 @@ const AttributeSchemaEditor: Editor<AttributesSchema> = props => {
       keys.add(key);
     }
     setDraft({ rows: next, duplicates: repeated });
-    onValidate?.(repeated.size === 0);
-    if (repeated.size) return;
+    const valid =
+      !repeated.size && !next.some(row => invalidOptions(row.schema));
+    onValidate?.(valid);
+    if (!valid) return;
     onChange({
       type: 'object',
       properties: Object.fromEntries(next.map(row => [row.key, row.schema])),
@@ -160,13 +180,23 @@ const AttributeSchemaEditor: Editor<AttributesSchema> = props => {
               Required
             </label>
             {schema.enum && (
-              <Options
-                name={key}
-                options={schema.enum}
-                onChange={options =>
-                  edit({ schema: { ...schema, enum: options } })
-                }
-              />
+              <div className={styles.optionsField}>
+                <Options
+                  type={schema.type}
+                  name={key}
+                  options={schema.enum}
+                  onChange={options =>
+                    edit({ schema: { ...schema, enum: options } })
+                  }
+                />
+                {invalidOptions(schema) && (
+                  <small role="alert">
+                    {schema.type === 'integer'
+                      ? 'Enter an integer for each option.'
+                      : 'Enter a number for each option.'}
+                  </small>
+                )}
+              </div>
             )}
             <Button
               className={styles.remove}

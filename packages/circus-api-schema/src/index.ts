@@ -10,7 +10,10 @@ export {
   globalPrivilege,
   groupCreate,
   groupDoc,
-  groupPatch
+  groupPatch,
+  permissionsUpdate,
+  type PermissionPatch,
+  type PermissionsUpdate
 } from './group.ts';
 export { icon } from './icon.ts';
 export { attributeSchema, jsonSchemaSubset } from './jsonSchemaSubset.ts';

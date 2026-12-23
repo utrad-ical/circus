@@ -1,4 +1,10 @@
 import { httpError } from '../../../middleware/errorHandler.ts';
+import {
+  csRoleNames,
+  dbRoleNames,
+  type GroupCreate,
+  type PermissionPatch
+} from '@utrad-ical/circus-api-schema';
 import status from 'http-status';
 import { globalPrivileges } from '../../../privilegeUtils.ts';
 import type { RouteMiddleware } from '../../../typings/middlewares.ts';
@@ -28,53 +34,81 @@ export const handleGet: RouteMiddleware<typeof routes.getGroup> = ({
   };
 };
 
-const permissionsDependencies = {
-  writeProjects: ['readProjects'],
-  viewPersonalInfoProjects: ['readProjects'],
-  moderateProjects: ['readProjects'],
-  addSeriesProjects: ['readProjects'],
-  executePlugin: ['readPlugin'],
-  manageJobs: ['readPlugin'],
-  inputPersonalFeedback: ['readPlugin'],
-  inputConsensualFeedback: ['readPlugin'],
-  manageFeedback: ['readPlugin'],
-  viewPersonalInfo: ['readPlugin']
-};
-
-const checkPermissionsConsistency = (permissions: any) => {
-  for (const [permission, dependencies] of Object.entries(
-    permissionsDependencies
-  )) {
-    const ids = permissions[permission] || [];
-
-    for (const dependency of dependencies) {
-      const dependentIds = permissions[dependency] || [];
-
-      const inconsistentIds = ids.filter(
-        (id: any) => !dependentIds.includes(id)
-      );
-      if (inconsistentIds.length > 0) {
-        throw new Error(
-          `All items with ${permission} must have ${dependency}. Inconsistent IDs: ${inconsistentIds.join(
-            ', '
-          )}`
+const checkPermissions = (group: GroupCreate) => {
+  const check = (
+    read: 'readProjects' | 'readPlugin',
+    keys: readonly (keyof PermissionPatch)[]
+  ) => {
+    const allowed = new Set(group[read]);
+    for (const key of keys) {
+      if (key === read) continue;
+      const missing = group[key].filter(id => !allowed.has(id));
+      if (missing.length)
+        throw httpError(
+          400,
+          `All items with ${key} must have ${read}. Inconsistent IDs: ${missing.join(', ')}`
         );
-      }
     }
-  }
+  };
+  check('readPlugin', csRoleNames);
+  check(
+    'readProjects',
+    dbRoleNames.map(role => `${role}Projects` as const)
+  );
 };
 
 export const handlePatch: RouteMiddleware<typeof routes.patchGroup> = ({
-  models
+  transactionManager
 }) => {
   return async ctx => {
-    try {
-      checkPermissionsConsistency(ctx.req.valid('json'));
-    } catch (err: any) {
-      throw httpError(status.BAD_REQUEST, err.message);
-    }
     const groupId = parseInt(ctx.req.param().groupId);
-    await models.group.modifyOne(groupId, ctx.req.valid('json'));
+    const patch = ctx.req.valid('json');
+    await transactionManager.withTransaction(async models => {
+      const group = await models.group.findByIdOrFail(groupId);
+      checkPermissions({ ...group, ...patch });
+      await models.group.modifyOne(groupId, patch);
+    });
+    return ctx.body(null, 204);
+  };
+};
+
+export const handlePermissions: RouteMiddleware<
+  typeof routes.patchPermissions
+> = ({ transactionManager }) => {
+  return async ctx => {
+    const { groups } = ctx.req.valid('json');
+    if (new Set(groups.map(g => g.groupId)).size !== groups.length)
+      throw httpError(400, 'Duplicate group in permission update.');
+
+    await transactionManager.withTransaction(async models => {
+      const plugins = new Set<string>();
+      const projects = new Set<string>();
+      for (const { groupId, updatedAt, permissions } of groups) {
+        const group = await models.group.findByIdOrFail(groupId);
+        if (group.updatedAt.getTime() !== updatedAt.getTime())
+          throw httpError(
+            409,
+            'Group settings have changed. Reload the page and review your changes.'
+          );
+        checkPermissions({ ...group, ...permissions });
+        for (const id of permissions.readPlugin ?? []) plugins.add(id);
+        for (const id of permissions.readProjects ?? []) projects.add(id);
+        await models.group.modifyOne(groupId, permissions);
+      }
+      // All grants require Read. Check each target once for the entire batch.
+      if (
+        plugins.size &&
+        (await models.plugin.findAll({ pluginId: { $in: [...plugins] } }))
+          .length !== plugins.size
+      )
+        throw httpError(400, 'Unknown plug-in in permission update.');
+      if (
+        projects.size &&
+        (await models.project.findAll({ projectId: { $in: [...projects] } }))
+          .length !== projects.size
+      )
+        throw httpError(400, 'Unknown project in permission update.');
+    });
     return ctx.body(null, 204);
   };
 };
@@ -83,6 +117,7 @@ export const handlePost: RouteMiddleware<typeof routes.postGroup> = ({
   models
 }) => {
   return async (ctx, json) => {
+    checkPermissions(ctx.req.valid('json'));
     const groupId = await models.group.newSequentialId();
     const inserting = { ...ctx.req.valid('json'), groupId };
     await models.group.insert(inserting);

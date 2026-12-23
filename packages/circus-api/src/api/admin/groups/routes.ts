@@ -5,11 +5,13 @@ import {
   globalPrivileges,
   groupCreate,
   groupDoc,
-  groupPatch
+  groupPatch,
+  permissionsUpdate
 } from '@utrad-ical/circus-api-schema';
 import {
   handleGet,
   handlePatch,
+  handlePermissions,
   handlePost,
   handleSearch,
   listGlobalPrivileges
@@ -39,6 +41,15 @@ export const patchGroup = defineRoute({
   request: groupPatch
 });
 
+export const patchPermissions = defineRoute({
+  verb: 'patch',
+  path: '/admin/permissions',
+  description:
+    'Updates project and plug-in permissions atomically. Rejects stale group versions.',
+  requiredGlobalPrivilege: 'manageServer',
+  request: permissionsUpdate
+});
+
 export const postGroup = defineRoute({
   verb: 'post',
   path: '/admin/groups',
@@ -63,6 +74,7 @@ export default defineRouteGroup({
     route(getGroups, handleSearch),
     route(getGroup, handleGet),
     route(patchGroup, handlePatch),
+    route(patchPermissions, handlePermissions),
     route(postGroup, handlePost),
     route(getGlobalPrivileges, listGlobalPrivileges)
   ]

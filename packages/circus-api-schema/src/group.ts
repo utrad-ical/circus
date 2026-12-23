@@ -71,3 +71,22 @@ export const groupCreate = groupDoc.omit({
 });
 
 export const groupPatch = groupCreate.partial();
+
+export const permissionPatch = groupPatch.omit({
+  groupName: true,
+  privileges: true,
+  domains: true
+});
+
+export const permissionsUpdate = z.strictObject({
+  groups: z
+    .array(
+      groupDoc.pick({ groupId: true, updatedAt: true }).extend({
+        permissions: permissionPatch.refine(p => Object.keys(p).length > 0)
+      })
+    )
+    .min(1)
+});
+
+export type PermissionPatch = z.input<typeof permissionPatch>;
+export type PermissionsUpdate = z.input<typeof permissionsUpdate>;

@@ -165,4 +165,105 @@ test('lists global privileges with captions', async () => {
   );
 });
 
-// test.skip('rejects an unknown field', () => {});
+const pluginId =
+  'd135e1fbb368e35f940ae8e6deb171e90273958dc3938de5a8237b73bb42d9c2';
+const projectId = '8883fdef6f5144f50eb2a83cd34baa44';
+
+test('checks Read on creation and on the merged state of a partial update', async () => {
+  const created = await client.request({
+    method: 'post',
+    url: 'api/admin/groups',
+    data: { ...basicGroupData, writeProjects: [projectId] }
+  });
+  assert.equal(created.status, 400);
+  const patch = (data: object) =>
+    client.request({
+      method: 'patch',
+      url: 'api/admin/groups/2',
+      data
+    });
+  assert.equal((await patch({ manageJobs: [pluginId] })).status, 204);
+  assert.equal((await patch({ readPlugin: [] })).status, 400);
+  assert.equal((await patch({ readProjects: [] })).status, 400);
+});
+
+describe('batch permission updates', () => {
+  const get = async (id: number) =>
+    (await client.get('api/admin/groups/' + id)).data;
+  const change = async (groupId: number, permissions: object) => ({
+    groupId,
+    updatedAt: (await get(groupId)).updatedAt,
+    permissions
+  });
+  const save = (groups: object[], user = client) =>
+    user.request({
+      method: 'patch',
+      url: 'api/admin/permissions',
+      data: { groups }
+    });
+
+  test('changes permissions across groups and leaves unrelated settings intact', async () => {
+    const response = await save([
+      await change(2, { executePlugin: [] }),
+      await change(3, {
+        readPlugin: [pluginId],
+        executePlugin: [pluginId],
+        readProjects: [projectId]
+      })
+    ]);
+    assert.equal(response.status, 204);
+    const group = await get(2);
+    assert.deepEqual(group.executePlugin, []);
+    assert.deepEqual(group.readPlugin, [pluginId]);
+    assert.deepEqual(group.writeProjects, [projectId]);
+    assert.equal(group.groupName, 'powerUser');
+    assert.deepEqual((await get(3)).executePlugin, [pluginId]);
+  });
+
+  test('rolls back all groups on invalid permissions or a stale edit', async () => {
+    const first = await change(2, { executePlugin: [] });
+    const other = await change(3, { readPlugin: [pluginId] });
+    assert.equal(
+      (await save([first, await change(3, { executePlugin: [pluginId] })]))
+        .status,
+      400
+    );
+    assert.equal(
+      (await save([first, await change(3, { readProjects: ['absent'] })]))
+        .status,
+      400
+    );
+    assert.equal(
+      (await save([first, { ...other, updatedAt: '2000-01-01T00:00:00.000Z' }]))
+        .status,
+      409
+    );
+    assert.deepEqual((await get(2)).executePlugin, [pluginId]);
+    assert.deepEqual((await get(3)).readProjects, []);
+  });
+
+  test('can edit visible targets when an old Read grant references a missing target', async () => {
+    const oldId = 'a'.repeat(64);
+    await apiTest.database.db
+      .collection('groups')
+      .updateOne({ groupId: 3 }, { $set: { readPlugin: [oldId] } });
+    const response = await save([
+      await change(3, {
+        readPlugin: [oldId, pluginId],
+        executePlugin: [pluginId]
+      })
+    ]);
+    assert.equal(response.status, 204);
+    assert.deepEqual((await get(3)).readPlugin, [oldId, pluginId]);
+  });
+
+  test('requires manageServer and only accepts permissions once per group', async () => {
+    const entry = await change(2, { executePlugin: [] });
+    assert.equal((await save([entry], apiTest.clients.bob)).status, 403);
+    assert.equal((await save([entry, entry])).status, 400);
+    assert.equal(
+      (await save([await change(3, { privileges: ['manageServer'] })])).status,
+      400
+    );
+  });
+});

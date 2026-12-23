@@ -1,22 +1,12 @@
-import type {
-  Group,
-  GroupCreate,
-  Project
-} from '@utrad-ical/circus-api-schema';
+import type { Group, GroupCreate } from '@utrad-ical/circus-api-schema';
 import Badge from '#components/Badge.tsx';
 import { multiSelectEditor } from '#components/MultiSelect.tsx';
 import * as et from '#components/editorTypes.tsx';
 import type { DataGridColumnDefinition } from '#components/DataGrid.tsx';
-import PluginSelectorMultiple from '#components/PluginSelectorMultiple.tsx';
-import ProjectSelectorMultiple from '#components/ProjectSelectorMultiple.tsx';
+import { GroupPermissions } from './PermissionLinks.tsx';
 import React, { useMemo } from 'react';
 import { useSuspenseQuery } from '@tanstack/react-query';
-import {
-  allPluginsQuery,
-  allProjectsQuery,
-  domainsQuery,
-  globalPrivilegesQuery
-} from '../../queries.ts';
+import { domainsQuery, globalPrivilegesQuery } from '../../queries.ts';
 import EditorPage from './EditorPage.tsx';
 
 const makeEmptyItem = (): GroupCreate => {
@@ -72,111 +62,28 @@ const listColumns: DataGridColumnDefinition<Group>[] = [
   }
 ];
 
-const GroupAdmin: React.FC<any> = props => {
+const GroupAdmin = () => {
   const { data: domains } = useSuspenseQuery(domainsQuery());
   const { data: privList } = useSuspenseQuery(globalPrivilegesQuery());
-  const { data: projects } = useSuspenseQuery(allProjectsQuery());
-  const { data: plugins } = useSuspenseQuery(allPluginsQuery());
-
-  const editorProperties = useMemo<any>(() => {
-    const privileges: { [name: string]: string } = {};
-    for (const p of privList) privileges[p.privilege] = p.caption;
-
-    const projectOptions = projects.map(project => ({
-      projectId: project.projectId,
-      project
-    }));
-    const projectSelect: React.FC<any> = props => (
-      <ProjectSelectorMultiple projects={projectOptions} {...props} />
-    );
-
-    const pluginOptions = plugins.map(plugin => ({
-      pluginId: plugin.pluginId,
-      plugin
-    }));
-    const pluginSelect: React.FC<any> = props => (
-      <PluginSelectorMultiple plugins={pluginOptions} {...props} />
-    );
-    return [
-      [
-        { key: 'groupName', caption: 'Group Name', editor: et.text() }, // 0
-        {
-          key: 'privileges',
-          caption: 'Privileges',
-          editor: multiSelectEditor(privileges, { type: 'checkbox' })
-        },
-        {
-          key: 'domains',
-          caption: 'Accessible Domains',
-          editor: multiSelectEditor(domains, { type: 'checkbox' })
-        }
-      ],
-      [
-        {
-          key: 'readProjects',
-          caption: 'Read Cases',
-          editor: projectSelect
-        },
-        {
-          key: 'writeProjects',
-          caption: 'Write New Cases',
-          editor: projectSelect
-        },
-        {
-          key: 'addSeriesProjects',
-          caption: 'Add Series',
-          editor: projectSelect
-        },
-        {
-          key: 'viewPersonalInfoProjects',
-          caption: 'View Personal Info',
-          editor: projectSelect
-        },
-        {
-          key: 'moderateProjects',
-          caption: 'Moderate Cases',
-          editor: projectSelect
-        }
-      ],
-      [
-        {
-          key: 'readPlugin',
-          caption: 'Read Results',
-          editor: pluginSelect
-        },
-        {
-          key: 'executePlugin',
-          caption: 'Execute New Plug-in Jobs',
-          editor: pluginSelect
-        },
-        {
-          key: 'manageJobs',
-          caption: 'Manage Plug-in Jobs',
-          editor: pluginSelect
-        },
-        {
-          key: 'inputPersonalFeedback',
-          caption: 'Input Personal Feedback',
-          editor: pluginSelect
-        },
-        {
-          key: 'inputConsensualFeedback',
-          caption: 'Input Consensual Feedback',
-          editor: pluginSelect
-        },
-        {
-          key: 'manageFeedback',
-          caption: 'Manage Feedback',
-          editor: pluginSelect
-        },
-        {
-          key: 'viewPersonalInfo',
-          caption: 'View Personal Info',
-          editor: pluginSelect
-        }
-      ]
-    ];
-  }, [domains, privList, projects, plugins]);
+  const editorProperties = useMemo(
+    () => [
+      { key: 'groupName', caption: 'Group Name', editor: et.text() },
+      {
+        key: 'privileges',
+        caption: 'Global Privileges',
+        editor: multiSelectEditor(
+          Object.fromEntries(privList.map(p => [p.privilege, p.caption])),
+          { type: 'checkbox' }
+        )
+      },
+      {
+        key: 'domains',
+        caption: 'Accessible Domains',
+        editor: multiSelectEditor(domains, { type: 'checkbox' })
+      }
+    ],
+    [domains, privList]
+  );
 
   return (
     <EditorPage
@@ -187,11 +94,7 @@ const GroupAdmin: React.FC<any> = props => {
       listColumns={listColumns}
       makeEmptyItem={makeEmptyItem}
       targetName={item => item.groupName}
-      subtitles={[
-        { icon: 'material-radio_button_checked', title: 'General' },
-        { icon: 'circus-case', title: 'CIRCUS DB (Project based preferences)' },
-        { icon: 'circus-job', title: 'CIRCUS CS (Plug-in based preferences)' }
-      ]}
+      listActions={GroupPermissions}
     />
   );
 };

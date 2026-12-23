@@ -1,3 +1,4 @@
+import { PluginPermissions } from './PermissionLinks.tsx';
 import EditorPage from './EditorPage.tsx';
 import React, { type FC } from 'react';
 import type { Plugin } from '@utrad-ical/circus-api-schema';
@@ -85,6 +86,7 @@ const PluginActions = (props: { value: Plugin }) => {
     <>
       <CopyToClipboardButton size="xsmall" string={value.pluginId} />
       <RefreshDisplays plugin={value} />
+      <PluginPermissions value={value} />
     </>
   );
 };

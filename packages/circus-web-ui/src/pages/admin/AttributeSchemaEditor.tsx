@@ -1,33 +1,17 @@
-import classnames from 'classnames';
-import Input from '#components/Input.tsx';
 import React, { useState } from 'react';
-import Alert from '#components/Alert.tsx';
-import Select from '#components/Select.tsx';
-import * as et from '#components/editorTypes.tsx';
 import type {
   AttributeSchema,
   AttributesSchema
 } from '@utrad-ical/circus-api-schema';
+import { ActionPopover, PopoverPanel } from '#components/ActionPopover.tsx';
+import Alert from '#components/Alert.tsx';
+import { AddItemButton } from '#components/ArrayEditor.tsx';
+import Button from '#components/Button.tsx';
+import Input from '#components/Input.tsx';
+import NumberInput from '#components/NumberInput.tsx';
+import Select from '#components/Select.tsx';
+import type { Editor } from '#components/editorTypes.tsx';
 import styles from './AttributeSchemaEditor.module.css';
-
-const TextArrayEditor = et.arrayOf(et.text(), () => '');
-
-const SelectSpecEditor: React.FC<{
-  value: { enum: string[] };
-  onChange: (value: { enum: string[] }) => void;
-}> = props => {
-  return (
-    <div className={styles.selectSpec}>
-      Options:
-      <TextArrayEditor
-        value={props.value.enum}
-        onChange={(v: string[]) => props.onChange({ enum: v })}
-      />
-    </div>
-  );
-};
-
-const NullSpecEditor: React.FC<{}> = props => null;
 
 const typeOptions = {
   string: 'Text',
@@ -37,155 +21,204 @@ const typeOptions = {
   select: 'Select'
 };
 
-type SchemaEntryType = NonNullable<AttributeSchema['type']>;
-
-interface SchemaEntryEditorValue {
+type Entry = {
   key: string;
   schema: AttributeSchema;
   required: boolean;
-}
+};
 
-const SchemaEntryEditor: React.FC<{
-  value: SchemaEntryEditorValue;
-  onChange: (value: SchemaEntryEditorValue) => void;
-}> = props => {
-  const {
-    value: { key, schema, required },
-    onChange
-  } = props;
-  const normalizedType = Array.isArray(schema.enum)
-    ? 'select'
-    : (schema.type ?? 'string');
+const entriesOf = ({
+  properties = {},
+  required = []
+}: AttributesSchema): Entry[] =>
+  Object.entries(properties).map(([key, schema]) => ({
+    key,
+    schema,
+    required: required.includes(key)
+  }));
 
-  const SpecEditor: React.FC<{
-    value: any;
-    onChange: (value: any) => void;
-  }> = {
-    string: NullSpecEditor,
-    number: NullSpecEditor,
-    integer: NullSpecEditor,
-    boolean: NullSpecEditor,
-    select: SelectSpecEditor
-  }[normalizedType];
+const nextKey = (rows: Entry[]) => {
+  const keys = new Set(rows.map(row => row.key));
+  if (!keys.has('attribute')) return 'attribute';
+  let n = 1;
+  while (keys.has('attribute' + n)) n++;
+  return 'attribute' + n;
+};
 
-  const handleKeyChange = (ev: React.ChangeEvent<HTMLInputElement>) => {
-    const newAttribute: SchemaEntryEditorValue = {
-      ...props.value,
-      key: ev.target.value
-    };
-    onChange(newAttribute);
-  };
+const isNumeric = (type: AttributeSchema['type']) =>
+  type === 'number' || type === 'integer';
 
-  const handleTypeChange = (value: string | number) => {
-    const newType = value as SchemaEntryType | 'select';
-    if (normalizedType !== newType) {
-      const normalizedNewType = newType === 'select' ? 'string' : newType;
-      const newAttribute: SchemaEntryEditorValue = {
-        ...props.value,
-        schema: { type: normalizedNewType }
-      };
-      if (newType === 'select') newAttribute.schema.enum = [];
-      onChange(newAttribute);
-    }
-  };
+const invalidOptions = ({ type, enum: options }: AttributeSchema) =>
+  isNumeric(type) &&
+  options?.some(value =>
+    type === 'integer' ? !Number.isSafeInteger(value) : !Number.isFinite(value)
+  );
 
-  const handleRequiredChange = (ev: React.ChangeEvent<HTMLInputElement>) => {
-    const required = !!ev.target.checked;
-    console.log(required, 'desu');
-    onChange({ ...props.value, required });
-  };
-
-  const handleSpecChange = (newSpec: AttributeSchema) => {
-    const newAttribute: SchemaEntryEditorValue = {
-      ...props.value,
-      schema: newSpec
-    };
-    onChange(newAttribute);
-  };
-
+const Options = (props: {
+  type: AttributeSchema['type'];
+  name: string;
+  options: (string | number)[];
+  onChange: (options: (string | number)[]) => void;
+}) => {
+  const { name, type, options, onChange } = props;
+  const replace = (index: number, value: string | number) =>
+    onChange(options.map((option, i) => (i === index ? value : option)));
+  const summary = options.join(', ') || 'Add options';
   return (
-    <span className={styles.row}>
-      <div className={styles.key}>
-        <Input
-          placeholder="Attribute key"
-          value={key}
-          onChange={handleKeyChange}
-        />
-      </div>
-      <div className={styles.required}>
-        <input
-          type="checkbox"
-          checked={required}
-          onChange={handleRequiredChange}
-          title="Required"
-        />
-      </div>
-      <div className={styles.type}>
-        <Select
-          block
-          options={typeOptions}
-          value={normalizedType}
-          onChange={handleTypeChange}
-        />
-      </div>
-      <div className={styles.spec}>
-        <SpecEditor value={schema} onChange={handleSpecChange} />
-      </div>
-    </span>
+    <ActionPopover
+      className={styles.options}
+      title={<span>{summary}</span>}
+      buttonTitle={summary}
+      popupLabel={`Options for ${name}`}
+      noCaret={false}
+      align="end"
+    >
+      <PopoverPanel heading={`Options for ${name}`}>
+        <div className={styles.choices}>
+          {options.map((option, i) => (
+            <div key={i}>
+              {isNumeric(type) ? (
+                <NumberInput
+                  aria-label={`Option ${i + 1}`}
+                  step={type === 'integer' ? 1 : 'any'}
+                  value={typeof option === 'number' ? option : undefined}
+                  onChange={value => replace(i, value ?? '')}
+                />
+              ) : (
+                <Input
+                  aria-label={`Option ${i + 1}`}
+                  value={option}
+                  onChange={ev => replace(i, ev.target.value)}
+                />
+              )}
+              <Button
+                icon="material-close"
+                variant="link"
+                size="xsmall"
+                title="Remove option"
+                onClick={() => onChange(options.filter((_, j) => j !== i))}
+              />
+            </div>
+          ))}
+          <AddItemButton onClick={() => onChange([...options, ''])}>
+            Add option
+          </AddItemButton>
+        </div>
+      </PopoverPanel>
+    </ActionPopover>
   );
 };
 
-export const newAttributeItem = (items: SchemaEntryEditorValue[]) => {
-  let num = 0;
-  const name = (num: number) => 'attribute' + (num === 0 ? '' : num);
-  for (;;) {
-    if (!items.some(item => name(num) === item.key)) break;
-    num++;
-  }
-  return {
-    key: name(num),
-    schema: { type: 'string' }
-  } as SchemaEntryEditorValue;
-};
-
-const ArrayOfAttributeSchema = et.arrayOf(SchemaEntryEditor, newAttributeItem);
-
-const AttributeSchemaEditor: React.FC<{
-  value: AttributesSchema;
-  onChange: (value: AttributesSchema) => void;
-}> = props => {
-  const { value, onChange } = props;
-  // The editor is created for each item, so this is the saved schema
-  const [initialValue] = useState(value);
-  const changed = JSON.stringify(initialValue) !== JSON.stringify(value);
-
-  const handleChange = (val: SchemaEntryEditorValue[]) => {
-    const newValue: AttributesSchema &
-      Required<Pick<AttributesSchema, 'properties'>> = {
+const AttributeSchemaEditor: Editor<AttributesSchema> = props => {
+  const { value, onChange, onValidate, disabled } = props;
+  const [original] = useState(() => entriesOf(value));
+  // Keep rows independent while two keys temporarily match during a rename.
+  const [{ rows, duplicates }, setDraft] = useState({
+    rows: original,
+    duplicates: new Set<string>()
+  });
+  const changed = JSON.stringify(original) !== JSON.stringify(rows);
+  const update = (next: Entry[]) => {
+    const keys = new Set<string>();
+    const repeated = new Set<string>();
+    for (const { key } of next) {
+      if (keys.has(key)) repeated.add(key);
+      keys.add(key);
+    }
+    setDraft({ rows: next, duplicates: repeated });
+    const valid =
+      !repeated.size && !next.some(row => invalidOptions(row.schema));
+    onValidate?.(valid);
+    if (!valid) return;
+    onChange({
       type: 'object',
-      properties: {},
-      required: val.filter(v => v.required).map(v => v.key)
-    };
-    val.forEach(entry => (newValue.properties[entry.key] = entry.schema));
-    onChange(newValue);
+      properties: Object.fromEntries(next.map(row => [row.key, row.schema])),
+      required: next.filter(row => row.required).map(row => row.key)
+    });
   };
 
-  const { properties = {}, required = [] } = value;
-  const items: SchemaEntryEditorValue[] = Object.keys(properties).map(k => ({
-    key: k,
-    required: required.indexOf(k) >= 0,
-    schema: properties[k]
-  }));
-
   return (
-    <div>
-      <span className={classnames(styles.row, styles.legend)}>
-        <div className={styles.key}>Key</div>
-        <div className={styles.required}>Required</div>
-        <div className={styles.type}>Type</div>
-        <div className={styles.spec}>Spec</div>
-      </span>
-      <ArrayOfAttributeSchema value={items} onChange={handleChange} />
+    <fieldset className={styles.editor} disabled={disabled}>
+      {rows.map((row, i) => {
+        const { key, required, schema } = row;
+        const type = schema.enum ? 'select' : (schema.type ?? 'string');
+        const duplicate = duplicates.has(key);
+        const edit = (patch: Partial<Entry>) =>
+          update(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+        return (
+          <div className={styles.row} key={i}>
+            <div className={styles.key}>
+              <Input
+                aria-label="Attribute key"
+                placeholder="Attribute key"
+                value={key}
+                aria-invalid={duplicate}
+                onChange={ev => edit({ key: ev.target.value })}
+              />
+              {duplicate && <small role="alert">Duplicate key</small>}
+            </div>
+            <Select<keyof typeof typeOptions>
+              block
+              options={typeOptions}
+              value={type}
+              onChange={next => {
+                if (next !== type)
+                  edit({
+                    schema:
+                      next === 'select'
+                        ? { type: 'string', enum: [] }
+                        : { type: next }
+                  });
+              }}
+            />
+            <label className={styles.required}>
+              <input
+                type="checkbox"
+                checked={required}
+                onChange={ev => edit({ required: ev.target.checked })}
+              />
+              Required
+            </label>
+            {schema.enum && (
+              <div className={styles.optionsField}>
+                <Options
+                  type={schema.type}
+                  name={key}
+                  options={schema.enum}
+                  onChange={options =>
+                    edit({ schema: { ...schema, enum: options } })
+                  }
+                />
+                {invalidOptions(schema) && (
+                  <small role="alert">
+                    {schema.type === 'integer'
+                      ? 'Enter an integer for each option.'
+                      : 'Enter a number for each option.'}
+                  </small>
+                )}
+              </div>
+            )}
+            <Button
+              className={styles.remove}
+              icon="material-close"
+              variant="link"
+              size="xsmall"
+              title="Remove attribute"
+              onClick={() => update(rows.filter((_, j) => j !== i))}
+            />
+          </div>
+        );
+      })}
+      <AddItemButton
+        onClick={() =>
+          update([
+            ...rows,
+            { key: nextKey(rows), schema: { type: 'string' }, required: false }
+          ])
+        }
+      >
+        Add attribute
+      </AddItemButton>
       {changed && (
         <Alert variant="warning">
           Changing the attributes may make the values of existing cases or
@@ -195,7 +228,7 @@ const AttributeSchemaEditor: React.FC<{
           the existing values.
         </Alert>
       )}
-    </div>
+    </fieldset>
   );
 };
 

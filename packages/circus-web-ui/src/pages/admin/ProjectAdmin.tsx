@@ -74,13 +74,11 @@ const editorProperties = [
   {
     key: 'caseAttributesSchema',
     caption: 'Case Attribute Schema',
-    className: 'attribute-schema-prop',
     editor: AttributeSchemaEditor
   },
   {
     key: 'labelAttributesSchema',
     caption: 'Label Attribute Schema',
-    className: 'attribute-schema-prop',
     editor: AttributeSchemaEditor
   }
 ];

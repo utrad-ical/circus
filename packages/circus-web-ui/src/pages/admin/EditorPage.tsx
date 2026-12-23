@@ -43,7 +43,9 @@ const EditorPage = <Item extends object>(props: {
   children?: ReactNode;
 }) => {
   const [editing, setEditing] = useState<
-    { isNew: false; item: Item } | { isNew: true; item: object } | null
+    | { isNew: false; item: Item }
+    | { isNew: true; item: object; draft: number }
+    | null
   >(null);
   const [complaints, setComplaints] = useState<{
     [key: string]: string;
@@ -139,7 +141,15 @@ const EditorPage = <Item extends object>(props: {
   };
 
   const handleCreateItemClick = () => {
-    setEditing({ isNew: true, item: makeEmptyItem() });
+    const item = makeEmptyItem();
+    // Repeated creation must also reset editors with their own drafts.
+    setEditing(prev => ({
+      isNew: true,
+      item,
+      draft: prev?.isNew ? prev.draft + 1 : 0
+    }));
+    setErrorMessage(undefined);
+    setComplaints({});
   };
 
   return (
@@ -174,7 +184,7 @@ const EditorPage = <Item extends object>(props: {
       )}
       {editing && (
         <Editor
-          key={targetId}
+          key={editing.isNew ? `new:${editing.draft}` : targetId}
           item={editing.item}
           complaints={complaints}
           target={targetTitle}
@@ -254,8 +264,10 @@ const Editor: React.FC<{
     setCurrentData(pickProperties(item, properties));
   }, [properties, item]);
 
+  const [validity, setValidity] = useState<Record<string, boolean>>({});
+  const invalid = Object.values(validity).includes(false);
   const handleSave = () => {
-    onSaveClick(currentData);
+    if (!invalid) onSaveClick(currentData);
   };
 
   const filteredProperties = (targetProperties: any) =>
@@ -280,6 +292,9 @@ const Editor: React.FC<{
           complaints={complaints ?? undefined}
           properties={filteredProperties(properties)}
           onChange={setCurrentData}
+          onValidate={(key, valid) =>
+            setValidity(prev => ({ ...prev, [key]: valid }))
+          }
         />
         {errorMessage && (
           <>
@@ -294,7 +309,7 @@ const Editor: React.FC<{
         <Button variant="link" onClick={onCancelClick}>
           Cancel
         </Button>
-        <Button variant="primary" onClick={handleSave}>
+        <Button variant="primary" disabled={invalid} onClick={handleSave}>
           Save
         </Button>
       </PanelFooter>

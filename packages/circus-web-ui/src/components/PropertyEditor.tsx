@@ -21,6 +21,7 @@ interface Props<P extends object> {
   value: P;
   complaints?: { [key in keyof P]?: string };
   onChange: (value: P, key: keyof P) => void;
+  onValidate?: (key: keyof P, valid: boolean) => void;
   renderStatus?: (key: keyof P) => ReactNode;
   disabled?: boolean;
   className?: string;
@@ -35,6 +36,7 @@ const PropertyEditor = <P extends object>(props: Props<P>): ReactElement => {
     value,
     complaints,
     renderStatus,
+    onValidate,
     onChange,
     disabled = false,
     className
@@ -77,6 +79,7 @@ const PropertyEditor = <P extends object>(props: Props<P>): ReactElement => {
                 disabled={disabled}
                 value={value[key]}
                 onChange={val => handleChange(key, val)}
+                onValidate={onValidate && (valid => onValidate(key, valid))}
               />
               {renderStatus && (
                 <span className={styles.status}>{renderStatus(key)}</span>

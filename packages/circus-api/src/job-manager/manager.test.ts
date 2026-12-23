@@ -19,6 +19,12 @@ import type { Engine } from '../../../circus-job-runner/src/docker.ts';
 import { input } from '../../../circus-job-runner/src/testHelper.ts';
 import { createJobManager } from './createJobManager.ts';
 
+const autoRun = {
+  ruleId: 'test',
+  ruleName: 'Test',
+  primarySeriesUid: '1.2',
+  attempt: 1
+};
 const a = 'a'.repeat(64);
 const b = 'b'.repeat(64);
 const c = 'c'.repeat(64);
@@ -544,6 +550,7 @@ test('keeps an offline execution pinned and allows explicit or timed abandonment
   const m = f.manager();
   const offline = (jobId: string, ago: number): ManagedJob => ({
     ...job(jobId),
+    autoRun: { ...autoRun, ruleId: jobId },
     status: 'processing',
     execution: {
       runnerId: 'offline',
@@ -555,7 +562,10 @@ test('keeps an offline execution pinned and allows explicit or timed abandonment
   await f.jobs.insertMany([offline('recent', 3000), offline('old', 601000)]);
   assert.equal(await m.abandon('recent'), false);
   await m.tick();
-  await f.waitFor('old', 'failed');
+  assert.equal(
+    (await f.waitFor('old', 'failed')).autoRun?.retryable,
+    undefined
+  );
   await until(
     async () => !!(await f.get('recent')).execution?.unreachableSince,
     'offline'
@@ -577,9 +587,9 @@ test('treats bad results and nonzero exit codes as failures and keeps the logs',
     return 3;
   };
   const m = f.manager();
-  await f.jobs.insertOne(job('nonzero'));
+  await f.jobs.insertOne({ ...job('nonzero'), autoRun });
   await m.tick();
-  await f.waitFor('nonzero', 'failed');
+  assert.equal((await f.waitFor('nonzero', 'failed')).autoRun?.retryable, true);
   assert.ok(!f.requests.some(r => r.startsWith('GET /result/')));
   assert.ok((await f.log('nonzero')).some(e => e.type === 'stderr'));
   engine.run = async j => {

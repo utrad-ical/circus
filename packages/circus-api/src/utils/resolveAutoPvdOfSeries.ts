@@ -18,7 +18,7 @@ export interface AutoPvdSeriesEntry {
 const resolveAutoPvdOfSeries = async (
   seriesList: AutoPvdSeriesEntry[],
   models: Models,
-  userPrivileges: UserPrivilegeInfo,
+  userPrivileges: Pick<UserPrivilegeInfo, 'domains'>,
   seriesOrientationResolver: SeriesOrientationResolver
 ): Promise<SeriesEntry[]> => {
   const resolvedSeries: SeriesEntry[] = [];

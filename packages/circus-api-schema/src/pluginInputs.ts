@@ -147,14 +147,15 @@ function matches(node: SearchNode, values: InputValues): boolean {
   }
 }
 
-export function matchesInput(
+export const compileInputFilter = (text: string) => {
+  const node = parseFilter(text);
+  return (series: InputSeries, selection: Selection) =>
+    !node ||
+    matches(node, { ...series, ...imageCounts(series.images, selection) });
+};
+
+export const matchesInput = (
   text: string,
   series: InputSeries,
   selection: Selection
-) {
-  const node = parseFilter(text);
-  return (
-    !node ||
-    matches(node, { ...series, ...imageCounts(series.images, selection) })
-  );
-}
+) => compileInputFilter(text)(series, selection);

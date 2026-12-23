@@ -29,6 +29,7 @@ export const makeModels = (
       pk: string;
     };
   } = {
+    autoRunRule: { schema: s.autoRuleDoc, col: 'autoRunRules', pk: 'ruleId' },
     user: { schema: s.userDoc, col: 'users', pk: 'userEmail' },
     group: { schema: s.groupDoc, col: 'groups', pk: 'groupId' },
     project: { schema: s.projectDoc, col: 'projects', pk: 'projectId' },

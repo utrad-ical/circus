@@ -85,11 +85,13 @@ export const JobId = (props: { value: Pick<PluginJob, 'jobId'> }) => {
   return <IdDisplay value={ids} />;
 };
 
-export const Executer = (props: { value: Pick<PluginJob, 'userEmail'> }) => {
+export const Executer = (props: {
+  value: Pick<PluginJob, 'userEmail' | 'autoRun'>;
+}) => {
   const {
-    value: { userEmail }
+    value: { userEmail, autoRun }
   } = props;
-  return <UserDisplay userEmail={userEmail} />;
+  return <UserDisplay userEmail={userEmail} autoRun={autoRun} />;
 };
 
 export const Status = (props: { value: Pick<PluginJob, 'status'> }) => {

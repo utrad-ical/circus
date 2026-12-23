@@ -112,6 +112,13 @@ const AddCondition: FC<{
   );
 };
 
+export const SearchFrame = (props: { children: ReactNode }) => (
+  <search className={styles.panel}>
+    <Icon icon="material-search" className={styles.searchIcon} />
+    <div>{props.children}</div>
+  </search>
+);
+
 const emptyGroup: Group = { op: 'or', items: [], negated: false };
 
 /**

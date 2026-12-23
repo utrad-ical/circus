@@ -1,0 +1,118 @@
+:global(.page-container):has(.page) {
+  width: 100%;
+  max-width: var(--page-max-width);
+}
+.page {
+  padding-bottom: 24px;
+  small {
+    color: var(--muted);
+    font-size: 0.875em;
+  }
+  .scheduleToggle,
+  .toolbar label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  input[type='number'] {
+    width: 6.25em;
+  }
+  input[type='time'] {
+    width: auto;
+    height: var(--control-height);
+  }
+  [role='menu'] {
+    max-height: 50dvh;
+    overflow: auto;
+  }
+}
+.row,
+.toolbar,
+.days {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.scheduleToggle {
+  align-self: flex-start;
+  min-height: var(--control-height);
+  margin: 0;
+  font-weight: normal;
+  > input {
+    margin: 0;
+  }
+}
+.days {
+  gap: 3px;
+}
+.toolbar {
+  justify-content: space-between;
+  > label {
+    margin: 0;
+    font-weight: bold;
+  }
+}
+.page .deleteRule {
+  color: inherit;
+  padding-block: 0;
+  min-height: 1lh;
+}
+.editor,
+.preview {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+.advanced {
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 12px;
+  > summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+}
+.scheduleHint {
+  display: block;
+  margin-top: 6px;
+}
+.duration {
+  display: grid;
+  align-items: baseline;
+  grid-template-columns: auto 2.3em minmax(0, 1fr);
+  gap: 4px 8px;
+  @media (width < 768px) {
+    small {
+      grid-column: 1/-1;
+    }
+  }
+}
+.input {
+  min-width: 0;
+  > .row {
+    margin-bottom: 5px;
+  }
+  code {
+    overflow-wrap: anywhere;
+  }
+}
+.preview {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  table {
+    font-size: 0.9em;
+  }
+  caption {
+    text-align: left;
+    color: var(--muted);
+    padding-bottom: 6px;
+  }
+  td {
+    overflow-wrap: anywhere;
+  }
+  td:nth-child(2) {
+    font-family: var(--font-mono);
+  }
+}

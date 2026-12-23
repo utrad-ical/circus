@@ -102,7 +102,7 @@ export const determineUserAccessInfo = async (models: Models, user: any) => {
 };
 
 export const assertSeriesDomainAccess = (
-  userPrivileges: UserPrivilegeInfo,
+  userPrivileges: Pick<UserPrivilegeInfo, 'domains'>,
   domain: string
 ) => {
   if (!userPrivileges.domains.includes(domain)) {
@@ -149,20 +149,21 @@ export const getAccessibleSeriesDomains = async (
 
 /**
  * Check domain and image range for each series.
- * Each series will be locked so that the relevant series will no be
- * accidentally deleted.
+ * Each series is locked during registration so it cannot be
+ * accidentally deleted. A read-only preview skips the locks.
  * @param models Session-enabled Models object
  */
 export const fetchAndLockAccessibleSeries = async (
-  models: Models, // must be session-enabled
-  userPrivileges: UserPrivilegeInfo,
-  series: SeriesEntry[]
+  models: Models, // requires a session when locking
+  userPrivileges: Pick<UserPrivilegeInfo, 'domains'>,
+  series: SeriesEntry[],
+  withLock = true
 ) => {
   const seriesData: any[] = [];
 
   for (const seriesEntry of series) {
     const { seriesUid, partialVolumeDescriptor } = seriesEntry;
-    const item = await models.series.findById(seriesUid, { withLock: true });
+    const item = await models.series.findById(seriesUid, { withLock });
     if (!item) {
       throw httpError(status.BAD_REQUEST, 'Nonexistent series.');
     }

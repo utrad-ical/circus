@@ -7,7 +7,7 @@ import { useCsResults } from '@utrad-ical/circus-ui-kit';
 import Icon from '#components/Icon.tsx';
 import { DialogBody, DialogHeader } from '#components/Dialog.tsx';
 import Tabs, { Tab } from '#components/Tabs.tsx';
-import type { Series } from '@utrad-ical/circus-api-schema';
+import type { PluginJob, Series } from '@utrad-ical/circus-api-schema';
 import SeriesInfoPopover from '#components/SeriesInfoPopover.tsx';
 import type { SeriesEntry } from '#components/SeriesSelector.tsx';
 import TimeDisplay from '#components/TimeDisplay.tsx';
@@ -18,8 +18,9 @@ import styles from './InvestigateJobModal.module.css';
 
 const InvestigateJobModal: React.FC<{
   seriesData: Record<string, Series>;
+  autoRun?: PluginJob['autoRun'];
 }> = React.memo(props => {
-  const { seriesData } = props;
+  const { seriesData, autoRun } = props;
   const { job, loadAttachment } = useCsResults();
   const { results, series, feedbacks } = job;
 
@@ -63,7 +64,8 @@ const InvestigateJobModal: React.FC<{
                 <tr>
                   <th>Started by</th>
                   <td>
-                    <UserDisplay userEmail={job.userEmail} />
+                    <UserDisplay userEmail={job.userEmail} autoRun={autoRun} />
+                    {autoRun && ' (attempt ' + autoRun.attempt + ')'}
                   </td>
                 </tr>
               </tbody>

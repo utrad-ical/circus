@@ -14,13 +14,7 @@ import type {
 } from '#components/DataGrid.tsx';
 import DataGrid from '#components/DataGrid.tsx';
 import ResultsView from '#components/ResultsView.tsx';
-import React, {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState
-} from 'react';
+import React, { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { adminPageQuery } from '../../queries.ts';
@@ -90,21 +84,6 @@ const EditorPage = <Item extends object>(props: {
     setComplaints({});
   }, []);
 
-  const grid = useMemo(() => {
-    return (props: { value: Item[]; active?: Item }) => (
-      <DataGrid
-        value={props.value}
-        columns={listColumns}
-        label={title}
-        actions={listActions}
-        className={styles.list}
-        itemPrimaryKey={resource.primaryKey}
-        onItemClick={handleEditStart}
-        active={props.active}
-      />
-    );
-  }, [listColumns, listActions, title, handleEditStart, resource.primaryKey]);
-
   const commitItem = async (item: Record<string, unknown>) => {
     const url =
       targetId === null
@@ -154,34 +133,29 @@ const EditorPage = <Item extends object>(props: {
 
   return (
     <AdminContainer title={title} icon={icon} className="admin-editor">
-      <ResultsView
+      <EditorList
+        title={title}
         items={data.items as Item[]}
-        totalItems={data.totalItems}
-        page={page}
-        limit={limit}
-        onPageChange={page => changePage({ page: page > 1 ? page : undefined })}
-        onLimitChange={limit =>
-          changePage({
-            page: undefined,
-            limit: limit !== defaultLimit ? limit : undefined
-          })
-        }
-        busy={isFetching}
-        dataView={grid}
+        primaryKey={resource.primaryKey}
+        listColumns={listColumns}
+        listActions={listActions}
+        onEdit={handleEditStart}
+        onCreate={enableNewItem ? handleCreateItemClick : undefined}
         active={target ?? undefined}
+        pagination={{
+          totalItems: data.totalItems,
+          page,
+          limit,
+          busy: isFetching,
+          onPageChange: page =>
+            changePage({ page: page > 1 ? page : undefined }),
+          onLimitChange: limit =>
+            changePage({
+              page: undefined,
+              limit: limit !== defaultLimit ? limit : undefined
+            })
+        }}
       />
-      {enableNewItem && (
-        <p className={u.textRight}>
-          <Button
-            icon="material-add"
-            variant="primary"
-            size="small"
-            onClick={handleCreateItemClick}
-          >
-            Create new
-          </Button>
-        </p>
-      )}
       {editing && (
         <Editor
           key={editing.isNew ? `new:${editing.draft}` : targetId}
@@ -201,6 +175,79 @@ const EditorPage = <Item extends object>(props: {
 };
 
 export default EditorPage;
+
+export const EditorList = <Item extends object>(props: {
+  title: string;
+  items: Item[];
+  primaryKey: keyof Item;
+  listColumns: DataGridColumnDefinition<Item>[];
+  listActions?: DataGridRenderer<Item>;
+  onEdit: (index: number, item: Item) => void;
+  onCreate?: () => void;
+  active?: Item;
+  pagination?: {
+    page: number;
+    limit: number;
+    totalItems: number;
+    busy?: boolean;
+    onPageChange: (page: number) => void;
+    onLimitChange: (limit: number) => void;
+  };
+}) => {
+  const {
+    title,
+    items,
+    primaryKey,
+    listColumns,
+    listActions,
+    onEdit,
+    onCreate,
+    active,
+    pagination
+  } = props;
+  const renderGrid = useCallback(
+    (props: { value: Item[]; active?: Item }) => (
+      <DataGrid
+        value={props.value}
+        columns={listColumns}
+        label={title}
+        actions={listActions}
+        className={styles.list}
+        itemPrimaryKey={primaryKey}
+        onItemClick={onEdit}
+        active={props.active}
+      />
+    ),
+    [listColumns, listActions, title, onEdit, primaryKey]
+  );
+
+  return (
+    <>
+      {pagination ? (
+        <ResultsView
+          items={items}
+          {...pagination}
+          dataView={renderGrid}
+          active={active}
+        />
+      ) : (
+        renderGrid({ value: items, active })
+      )}
+      {onCreate && (
+        <p className={u.textRight}>
+          <Button
+            icon="material-add"
+            variant="primary"
+            size="small"
+            onClick={onCreate}
+          >
+            Create new
+          </Button>
+        </p>
+      )}
+    </>
+  );
+};
 
 const pickProperties = (
   item: object,
@@ -276,8 +323,54 @@ const Editor: React.FC<{
     );
 
   return (
+    <EditorPanel
+      target={target}
+      invalid={invalid}
+      onSaveClick={handleSave}
+      onCancelClick={onCancelClick}
+    >
+      <PropertyEditor
+        value={currentData}
+        complaints={complaints ?? undefined}
+        properties={filteredProperties(properties)}
+        onChange={setCurrentData}
+        onValidate={(key, valid) =>
+          setValidity(prev => ({ ...prev, [key]: valid }))
+        }
+      />
+      {errorMessage && (
+        <>
+          <hr />
+          <Alert variant="danger">
+            <strong>Error:</strong> {errorMessage}
+          </Alert>
+        </>
+      )}
+    </EditorPanel>
+  );
+};
+
+export const EditorPanel = (props: {
+  target: string | null;
+  headerAction?: ReactNode;
+  children: ReactNode;
+  invalid: boolean;
+  onSaveClick: () => void;
+  onCancelClick: () => void;
+}) => {
+  const {
+    target,
+    headerAction,
+    children,
+    invalid,
+    onSaveClick,
+    onCancelClick
+  } = props;
+  return (
     <Panel variant="primary">
-      <PanelHeader>
+      <PanelHeader
+        className={headerAction ? styles.headerWithAction : undefined}
+      >
         {target ? (
           <span>
             Updating: <strong>{target}</strong>
@@ -285,31 +378,14 @@ const Editor: React.FC<{
         ) : (
           'Creating new item'
         )}
+        {headerAction}
       </PanelHeader>
-      <PanelBody>
-        <PropertyEditor
-          value={currentData}
-          complaints={complaints ?? undefined}
-          properties={filteredProperties(properties)}
-          onChange={setCurrentData}
-          onValidate={(key, valid) =>
-            setValidity(prev => ({ ...prev, [key]: valid }))
-          }
-        />
-        {errorMessage && (
-          <>
-            <hr />
-            <Alert variant="danger">
-              <strong>Error:</strong> {errorMessage}
-            </Alert>
-          </>
-        )}
-      </PanelBody>
+      <PanelBody>{children}</PanelBody>
       <PanelFooter className={u.textCenter}>
         <Button variant="link" onClick={onCancelClick}>
           Cancel
         </Button>
-        <Button variant="primary" disabled={invalid} onClick={handleSave}>
+        <Button variant="primary" disabled={invalid} onClick={onSaveClick}>
           Save
         </Button>
       </PanelFooter>

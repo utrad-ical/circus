@@ -15,55 +15,57 @@ import { seriesUiFields } from '#utils/searchFields.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
 import styles from './PluginInputsEditor.module.css';
 
+export const inputUiFields = (domains: string[]): UiFields => [
+  ...seriesUiFields(domains).filter(f => Object.hasOwn(inputFields, f.key)),
+  { key: 'bodyPart', label: 'Body part', category: 'Series', kind: 'text' },
+  {
+    key: 'manufacturer',
+    label: 'Manufacturer',
+    category: 'Equipment',
+    kind: 'text'
+  },
+  {
+    key: 'modelName',
+    label: 'Model name',
+    category: 'Equipment',
+    kind: 'text'
+  },
+  {
+    key: 'stationName',
+    label: 'Station name',
+    category: 'Equipment',
+    kind: 'text'
+  },
+  {
+    key: 'width',
+    label: 'Width (pixels)',
+    category: 'Images',
+    kind: 'number'
+  },
+  {
+    key: 'height',
+    label: 'Height (pixels)',
+    category: 'Images',
+    kind: 'number'
+  },
+  {
+    key: 'imageCount',
+    label: 'Images in series',
+    category: 'Images',
+    kind: 'number'
+  },
+  {
+    key: 'inputImageCount',
+    label: 'Images in selected range',
+    category: 'Images',
+    kind: 'number'
+  }
+];
+
 const PluginInputsEditor: Editor<PluginInputs | undefined> = props => {
   const { value = {}, onChange } = props;
   const { domains } = useLoginUser();
-  const fields: UiFields = [
-    ...seriesUiFields(domains).filter(f => Object.hasOwn(inputFields, f.key)),
-    { key: 'bodyPart', label: 'Body part', category: 'Series', kind: 'text' },
-    {
-      key: 'manufacturer',
-      label: 'Manufacturer',
-      category: 'Equipment',
-      kind: 'text'
-    },
-    {
-      key: 'modelName',
-      label: 'Model name',
-      category: 'Equipment',
-      kind: 'text'
-    },
-    {
-      key: 'stationName',
-      label: 'Station name',
-      category: 'Equipment',
-      kind: 'text'
-    },
-    {
-      key: 'width',
-      label: 'Width (pixels)',
-      category: 'Images',
-      kind: 'number'
-    },
-    {
-      key: 'height',
-      label: 'Height (pixels)',
-      category: 'Images',
-      kind: 'number'
-    },
-    {
-      key: 'imageCount',
-      label: 'Images in series',
-      category: 'Images',
-      kind: 'number'
-    },
-    {
-      key: 'inputImageCount',
-      label: 'Images in selected range',
-      category: 'Images',
-      kind: 'number'
-    }
-  ];
+  const fields = inputUiFields(domains);
   const { minSeries, maxSeries, filters = '' } = value;
   const ordered = Array.isArray(filters);
   const rows = ordered && filters.length ? filters : [ordered ? '' : filters];

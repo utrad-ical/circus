@@ -450,7 +450,10 @@ const JobResults = ({ job }: { job: PluginJob }) => {
             open={showInvestigateModal}
             onClose={() => setShowInvestigateModal(false)}
           >
-            <InvestigateJobModal seriesData={seriesData} />
+            <InvestigateJobModal
+              seriesData={seriesData}
+              autoRun={job.autoRun}
+            />
           </Dialog>
           <Dialog
             size="large"

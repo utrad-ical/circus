@@ -40,6 +40,15 @@ export const pluginJobDoc = z
     jobId: z.string().describe('The unique ID of the job.'),
     pluginId: z.string(),
     userEmail: z.string(),
+    autoRun: z
+      .strictObject({
+        ruleId: z.string(),
+        ruleName: z.string(),
+        primarySeriesUid: z.string(),
+        attempt: z.int().positive(),
+        retryable: z.boolean().optional()
+      })
+      .optional(),
     status: pluginJobStatus,
     // Older jobs have no queue priority or execution record.
     priority: z.int().optional(),

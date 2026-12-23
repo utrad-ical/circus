@@ -17,6 +17,9 @@
     /* Align single-line controls and search expressions. */
     --control-padding-block: 0.375em;
     --control-padding-inline: 0.75em;
+    --control-height: calc(
+      var(--line-height) * 1em + 2 * var(--control-padding-block) + 2px
+    );
     --control-sm-padding-block: 0.35em;
     --control-sm-padding-inline: 0.7em;
     --control-sm-font-size: 0.875em;

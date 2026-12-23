@@ -242,6 +242,21 @@ describe('batch permission updates', () => {
     assert.deepEqual((await get(3)).readProjects, []);
   });
 
+  test('can edit visible targets when an old Read grant references a missing target', async () => {
+    const oldId = 'a'.repeat(64);
+    await apiTest.database.db
+      .collection('groups')
+      .updateOne({ groupId: 3 }, { $set: { readPlugin: [oldId] } });
+    const response = await save([
+      await change(3, {
+        readPlugin: [oldId, pluginId],
+        executePlugin: [pluginId]
+      })
+    ]);
+    assert.equal(response.status, 204);
+    assert.deepEqual((await get(3)).readPlugin, [oldId, pluginId]);
+  });
+
   test('requires manageServer and only accepts permissions once per group', async () => {
     const entry = await change(2, { executePlugin: [] });
     assert.equal((await save([entry], apiTest.clients.bob)).status, 403);

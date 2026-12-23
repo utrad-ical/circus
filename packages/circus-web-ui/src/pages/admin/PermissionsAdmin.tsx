@@ -114,16 +114,24 @@ const Editor = (props: {
       notify('Permissions saved.');
     }
   });
-  useBlocker({
-    disabled: !count,
-    enableBeforeUnload: () => count > 0,
-    shouldBlockFn: () =>
-      save.isPending || !window.confirm('Discard unsaved permission changes?')
-  });
   const reset = () => {
     save.reset();
     setDraft(undefined);
   };
+  useBlocker({
+    disabled: !count,
+    enableBeforeUnload: () => count > 0,
+    shouldBlockFn: () => {
+      if (
+        save.isPending ||
+        !window.confirm('Discard unsaved permission changes?')
+      )
+        return true;
+      // Navigating to the default view may keep the same editor mounted.
+      reset();
+      return false;
+    }
+  });
   const update = (next: Matrix) => {
     const edited = current.map(m => (m.kind === next.kind ? next : m));
     const updates = changesFor(edited);

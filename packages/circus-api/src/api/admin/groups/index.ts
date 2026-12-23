@@ -91,11 +91,14 @@ export const handlePermissions: RouteMiddleware<
             'Group settings have changed. Reload the page and review your changes.'
           );
         checkPermissions({ ...group, ...permissions });
-        for (const id of permissions.readPlugin ?? []) plugins.add(id);
-        for (const id of permissions.readProjects ?? []) projects.add(id);
+        // A replacement list can retain old IDs that the grid cannot display.
+        for (const id of permissions.readPlugin ?? [])
+          if (!group.readPlugin.includes(id)) plugins.add(id);
+        for (const id of permissions.readProjects ?? [])
+          if (!group.readProjects.includes(id)) projects.add(id);
         await models.group.modifyOne(groupId, permissions);
       }
-      // All grants require Read. Check each target once for the entire batch.
+      // Check each new Read target once for the entire batch.
       if (
         plugins.size &&
         (await models.plugin.findAll({ pluginId: { $in: [...plugins] } }))

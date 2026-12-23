@@ -1,8 +1,8 @@
 .button {
   padding: 6px 7px;
-  border: 1px solid light-dark(gray, var(--border));
-  background-color: var(--circus-background);
-  color: var(--button-color, var(--circus-background-text));
+  border: 1px solid var(--border);
+  background-color: var(--bg);
+  color: var(--button-color, var(--text));
   font-size: inherit;
   vertical-align: middle;
   /* :where() keeps the specificity of a single class */
@@ -15,18 +15,18 @@
     font-size: 12px;
   }
   &:global(.selected) {
-    background-color: var(--button-color, var(--circus-brand-primary));
+    background-color: var(--button-color, var(--theme));
     color: light-dark(
-      var(--circus-background),
-      contrast-color(var(--button-color, var(--circus-brand-primary)))
+      var(--bg),
+      contrast-color(var(--button-color, var(--theme)))
     );
   }
   &:enabled:hover {
-    background-color: light-dark(#cccccc, var(--hover-bg));
+    background-color: var(--hover-bg);
     &:global(.selected) {
       background-color: color-mix(
         in srgb,
-        var(--button-color, var(--circus-brand-primary)) 80%,
+        var(--button-color, var(--theme)) 80%,
         black
       );
     }

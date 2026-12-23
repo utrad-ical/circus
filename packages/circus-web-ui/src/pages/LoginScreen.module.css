@@ -4,21 +4,21 @@
   margin: 0 auto;
   margin-top: 3em;
   .panel {
-    box-shadow: 3px 3px 30px silver;
+    box-shadow: 3px 3px 30px var(--border);
   }
   h1 {
-    text-shadow: 2px 2px 3px silver;
+    text-shadow: 2px 2px 3px var(--border);
     font-size: 36px;
     border: none;
   }
   .input {
     margin: 1em 0;
-    background-color: #d0e6e4;
+    background-color: var(--selected-bg);
     border-radius: 7px;
   }
   .critical {
-    background-color: red;
-    color: white;
+    background-color: var(--danger);
+    color: contrast-color(var(--danger));
     margin-bottom: 10px;
     padding: 15px;
     border-radius: 7px;

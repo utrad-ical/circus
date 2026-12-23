@@ -12,7 +12,7 @@
     padding: 12px;
     list-style-type: none;
     border: 1px solid var(--border);
-    background: var(--circus-secondary-background);
+    background: var(--surface);
     min-height: 200px;
     > a {
       display: flex;
@@ -23,7 +23,7 @@
       flex: 1;
       &:hover {
         text-decoration: none;
-        color: var(--circus-highlight-color);
+        color: var(--accent);
       }
       .folder {
         font-size: 4.8em;

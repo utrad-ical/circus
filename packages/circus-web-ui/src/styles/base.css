@@ -131,8 +131,8 @@
   code {
     padding: 2px 4px;
     font-size: 90%;
-    color: #c7254e;
-    background-color: color-mix(in oklch, #c7254e 6%, var(--bg));
+    color: color-mix(in oklch, var(--theme-fg) 85%, var(--text));
+    background-color: color-mix(in oklch, var(--theme) 8%, var(--tint-base));
   }
   pre {
     display: block;

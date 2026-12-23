@@ -30,7 +30,7 @@
     &.active {
       background: var(--theme);
       &:focus {
-        background: var(--circus-brand-primary-dark);
+        background: var(--theme-dark);
       }
     }
     &.center {

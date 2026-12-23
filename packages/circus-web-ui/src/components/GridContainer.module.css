@@ -22,7 +22,7 @@
     pointer-events: none;
     display: none;
     position: absolute;
-    background: #88888888;
+    background: color-mix(in srgb, var(--muted) 53%, transparent);
     left: 0;
     top: 0;
     right: 0;
@@ -33,6 +33,6 @@
     pointer-events: none;
     display: none;
     position: absolute;
-    background: #8888ff88;
+    background: color-mix(in srgb, var(--theme-fg) 53%, transparent);
   }
 }

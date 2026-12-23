@@ -25,8 +25,8 @@
 }
 
 .menuBar {
-  border-bottom: 1px solid var(--circus-border);
-  border-top: 1px solid var(--circus-border);
+  border-bottom: 1px solid var(--border);
+  border-top: 1px solid var(--border);
   display: flex;
   flex-flow: row wrap;
   justify-content: space-between;

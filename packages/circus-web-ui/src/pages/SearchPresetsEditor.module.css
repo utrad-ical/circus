@@ -28,7 +28,7 @@
     border-top: 1px solid var(--border);
   }
   &:hover {
-    background-color: var(--circus-secondary-background);
+    background-color: var(--surface);
   }
 }
 

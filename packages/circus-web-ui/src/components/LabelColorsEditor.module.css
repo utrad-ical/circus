@@ -3,6 +3,6 @@
   gap: 5px;
   align-items: center;
   [role='listbox'] > [aria-selected='true'] {
-    outline: solid 2px var(--circus-highlight-color);
+    outline: solid 2px var(--accent);
   }
 }

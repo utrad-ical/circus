@@ -118,13 +118,13 @@
 .readout {
   display: flex;
   align-items: center;
-  background: #242a2c;
+  background: var(--viewer-bg);
   min-height: 34px;
   padding: 6px 12px;
   border-radius: 0 0 5px 5px;
   gap: 4px 12px;
   flex-wrap: wrap;
-  color: #c3cccf;
+  color: oklch(from var(--theme) 84% 0.012 h);
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 

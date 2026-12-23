@@ -6,10 +6,10 @@
   flex: none;
   width: 100%;
   margin: 0 auto;
-  background-color: var(--circus-brand-primary-dark);
-  border-bottom: 1px solid var(--circus-brand-primary-darker);
+  background-color: var(--theme-dark);
+  border-bottom: 1px solid color-mix(in oklch, var(--theme), black 50%);
   line-height: 39px;
-  color: white;
+  color: var(--theme-dark-text);
 }
 
 .menu {
@@ -31,11 +31,11 @@
       outline: none;
     }
     &:focus-visible {
-      outline-color: white;
+      outline-color: currentColor;
     }
   }
   &:hover {
-    color: var(--accent);
+    color: var(--theme-text);
     background-color: var(--theme);
   }
 }
@@ -51,7 +51,7 @@
 
 .menu .nextPrevious {
   display: flex;
-  border-bottom: 1px solid gray;
+  border-bottom: 1px solid var(--border);
   > a,
   > span {
     flex: 0 0 50%;

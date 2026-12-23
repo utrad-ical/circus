@@ -21,7 +21,7 @@
   cursor: pointer;
   &:hover {
     z-index: 1;
-    border-color: gray;
+    border-color: var(--theme);
   }
   &[aria-selected='true'] {
     z-index: 2;
@@ -45,5 +45,5 @@
   display: inline-block;
   width: 1.5em;
   height: 1em;
-  border: 1px solid gray;
+  border: 1px solid var(--muted);
 }

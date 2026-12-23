@@ -4,8 +4,8 @@
     margin-top: 0px;
   }
   .header {
-    background-color: var(--circus-brand-primary);
-    color: white;
+    background-color: var(--theme);
+    color: var(--theme-text);
     height: 30px;
     padding: 0 10px;
     line-height: 30px;

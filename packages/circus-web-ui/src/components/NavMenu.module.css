@@ -4,7 +4,7 @@
   padding: 0 5px;
   &:hover,
   &:has(:focus-visible) {
-    color: var(--accent);
+    color: var(--theme-text);
     background-color: var(--theme);
   }
 }
@@ -26,7 +26,7 @@
     outline: none;
   }
   &:focus-visible {
-    outline-color: white;
+    outline-color: currentColor;
   }
 }
 
@@ -51,9 +51,9 @@
   padding: 0;
   list-style: none;
   line-height: 35px;
-  background-color: rgb(240 240 240 / 0.9);
-  border: 1px solid #bbb;
-  color: black;
+  background-color: color-mix(in srgb, var(--surface) 95%, transparent);
+  border: 1px solid var(--border);
+  color: var(--text);
   display: none;
   .item:hover > &,
   .open > & {
@@ -89,8 +89,8 @@
 }
 
 .menuHeader {
-  border-top: 1px solid #bbb;
+  border-top: 1px solid var(--border);
   line-height: 20px;
   padding: 5px 8px 0 8px;
-  color: gray;
+  color: color-mix(in oklch, var(--muted) 70%, var(--text));
 }

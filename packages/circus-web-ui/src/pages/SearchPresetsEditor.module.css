@@ -38,7 +38,7 @@
 }
 
 .query {
-  font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;
+  font-family: var(--font-mono);
   font-variant-ligatures: none;
   font-size: 0.9em;
   overflow-wrap: anywhere;

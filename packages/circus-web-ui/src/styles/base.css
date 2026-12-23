@@ -131,7 +131,7 @@
   kbd,
   pre,
   samp {
-    font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;
+    font-family: var(--font-mono);
   }
   code {
     padding: 2px 4px;

@@ -9,6 +9,8 @@
  */
 @layer base {
   :root {
+    --font-mono: Menlo, Monaco, Consolas, 'Courier New', monospace;
+
     /*
      * Dark enough that white text wins clearly with any contrast algorithm
      * (WCAG 2: 5.03 for white against 4.17 for black)

@@ -270,6 +270,19 @@ test('requires both time restrictions and applies acquisition age at registratio
   assert.deepEqual(preview.samples, []);
 });
 
+test('a malformed image range does not block other series in the same scan', async () => {
+  await app.database.db
+    .collection('series')
+    .updateOne(
+      { seriesUid: '1.0' },
+      { $set: { images: '1-9007199254740993', updatedAt: ago(6) } }
+    );
+  const result = await run(rule);
+  assert.equal(result.eligible, 1);
+  const [job] = await deps.models.pluginJob.findAll();
+  assert.equal(job.series[0].seriesUid, '1.1');
+});
+
 test('checks the plug-in input filters and runner availability again during registration', async t => {
   const plugin = await deps.models.plugin.findById(rule.pluginId);
   await deps.models.plugin.modifyOne(rule.pluginId, {

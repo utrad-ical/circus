@@ -259,7 +259,15 @@ export const scan = async (
   for await (const primary of cursor) {
     for (const { rule, matches } of rules) {
       if (!preview && mode.signal?.aborted) return result;
-      if (!matches(primary, 'auto')) continue;
+      try {
+        if (!matches(primary, 'auto')) continue;
+      } catch (err) {
+        deps.logger.warn(
+          { err, ruleId: rule.ruleId },
+          'Could not evaluate target series'
+        );
+        continue;
+      }
       let reason: string;
       try {
         reason = preview

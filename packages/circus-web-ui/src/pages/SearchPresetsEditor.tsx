@@ -7,7 +7,7 @@ import {
   NameEditor
 } from '#components/ActionPopover.tsx';
 import Icon from '#components/Icon.tsx';
-import { defaultLimit } from '#components/ResultsView.tsx';
+import { defaultLimit } from '#utils/listView.ts';
 import {
   type PresetSearchName,
   type SearchPreset,

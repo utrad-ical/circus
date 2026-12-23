@@ -8,10 +8,11 @@ import type {
   DataGridRenderer,
   RowLinkProps
 } from '#components/DataGrid.tsx';
-import DataGrid from '#components/DataGrid.tsx';
 import MenuItem from '#components/MenuItem.tsx';
 import MyListDropdown from '#components/MyListDropdown.tsx';
-import SearchResultsView from '#components/SearchResultsView.tsx';
+import SearchResultsView, {
+  createResultGrid
+} from '#components/SearchResultsView.tsx';
 import { searchPages } from '#utils/searchPresets.ts';
 import React, { type FC } from 'react';
 import { Link } from '@tanstack/react-router';
@@ -58,7 +59,8 @@ const Operation: DataGridRenderer<PluginJobSearchItem> = props => {
   );
 };
 
-const PluginName: DataGridRenderer<PluginJobSearchItem> = ({ value }) => {
+const PluginName: DataGridRenderer<PluginJobSearchItem> = props => {
+  const { value } = props;
   const plugin = useAccessiblePlugin(value.pluginId);
   return (
     <ResultName
@@ -124,27 +126,13 @@ const columns: DataGridColumnDefinition<PluginJobSearchItem>[] = [
   }
 ];
 
-const DataView: FC<{
-  value: PluginJobSearchItem[];
-  selected: string[];
-  onSelectionChange: (id: string, isSelected: boolean) => void;
-}> = props => {
-  const { value, selected, onSelectionChange } = props;
-  return (
-    <DataGrid
-      className={styles.jobs}
-      label="Plug-in jobs"
-      rowLink={JobLink}
-      actions={Operation}
-      columns={columns}
-      itemPrimaryKey="jobId"
-      value={value}
-      itemSelectable={true}
-      selectedItems={selected}
-      onSelectionChange={onSelectionChange}
-    />
-  );
-};
+const grid = createResultGrid<PluginJobSearchItem>('jobId', {
+  className: styles.jobs,
+  label: 'Plug-in jobs',
+  rowLink: JobLink,
+  actions: Operation,
+  columns
+});
 
 const { sortOptions } = searchPages.pluginJob;
 
@@ -158,15 +146,12 @@ const PluginSearchResults: FC<{
   return (
     <SearchResultsView
       list={list}
-      primaryKey="jobId"
+      {...grid}
       sortOptions={sortOptions}
-      dataView={DataView}
       refreshable={refreshable}
     >
       {selected.length > 0 && (
-        <>
-          <MyListDropdown resourceType="pluginJobs" list={list} />
-        </>
+        <MyListDropdown resourceType="pluginJobs" list={list} />
       )}
     </SearchResultsView>
   );

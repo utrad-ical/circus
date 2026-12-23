@@ -8,6 +8,7 @@ import {
   seriesSearchFields
 } from '@utrad-ical/circus-api-schema/searchQuery';
 import type { UserPreferences } from '@utrad-ical/circus-api-schema';
+import { listView, type ListSearch } from './listView.ts';
 
 type SearchPresetKey = Extract<keyof UserPreferences, `${string}SearchPresets`>;
 
@@ -88,30 +89,53 @@ export type SearchPreset = NonNullable<
   UserPreferences['seriesSearchPresets']
 >[number];
 
-/** A saved preset; `undefined` if not found */
-export const findPreset = (
-  preferences: UserPreferences | undefined,
-  searchName: PresetSearchName,
-  presetName: string
-): SearchPreset | undefined =>
-  preferences?.[`${searchName}SearchPresets`]?.find(
-    preset => preset.name === presetName
-  );
-
 /**
  * Reads a condition; an invalid one has no filter and an error to show.
  */
-export const readCondition = (
+const readCondition = (
   query: string,
   fields: SearchFields
 ): { node: SearchNode | null; filter?: object; error?: string } => {
   try {
     const node = parseSearchQuery(query);
-    return { node, filter: node ? compileSearchQuery(node, fields) : {} };
-  } catch (err: any) {
-    return { node: null, error: err.message };
+    return { node, filter: compileSearchQuery(node, fields) };
+  } catch (err) {
+    return {
+      node: null,
+      error: err instanceof Error ? err.message : String(err)
+    };
   }
 };
+
+/** URL values override the preset. Only the list needs the page defaults. */
+export const resolveSearch = (
+  searchName: PresetSearchName,
+  search: ListSearch,
+  presetName: string | undefined,
+  preferences: UserPreferences | undefined
+) => {
+  const { fields, defaultSort } = searchPages[searchName];
+  const presets = preferences?.[`${searchName}SearchPresets`] ?? [];
+  const preset = presetName
+    ? presets.find(p => p.name === presetName)
+    : undefined;
+  const query = search.q ?? preset?.query ?? '';
+  const sort = search.sort ?? preset?.sort;
+  const limit = search.limit ?? preset?.limit;
+  return {
+    searchName,
+    presetName,
+    presets,
+    preset,
+    query,
+    sort,
+    limit,
+    view: listView({ sort, limit, page: search.page }, defaultSort),
+    ...readCondition(query, fields)
+  };
+};
+
+export type ResolvedSearch = ReturnType<typeof resolveSearch>;
 
 /** The lists of the other pages, with the view in the URL */
 export const listPages = {

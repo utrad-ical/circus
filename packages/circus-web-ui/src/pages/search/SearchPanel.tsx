@@ -2,7 +2,7 @@ import {
   printSearchQuery,
   type SearchNode
 } from '@utrad-ical/circus-api-schema/searchQuery';
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { useAtomValue } from 'jotai';
 import React, { type FC, useEffect } from 'react';
 import {
@@ -10,60 +10,55 @@ import {
   ConfirmPanel,
   NameEditor
 } from '#components/ActionPopover.tsx';
-import useLoginUser from '#utils/useLoginUser.ts';
 import Icon from '#components/Icon.tsx';
 import type { UiFields } from '#components/searchCondition/model.ts';
 import SearchConditionBar from '#components/searchCondition/SearchConditionBar.tsx';
 import Tooltip from '#components/Tooltip.tsx';
+import type { ListSearch } from '#utils/listView.ts';
 import { useLoginManager } from '#utils/loginManager.ts';
 import {
-  type ListSearch,
   presetOriginsAtom,
   rememberSearch,
   setPresetOrigin
 } from '#utils/searchList.ts';
-import { type PresetSearchName, searchPages } from '#utils/searchPresets.ts';
+import { type ResolvedSearch, searchPages } from '#utils/searchPresets.ts';
 import styles from './SearchPanel.module.css';
 import { deletePreset, savePreset } from './presetActions.ts';
-import useSearchCondition from './useSearchCondition.ts';
 
 /**
  * The search condition of a search page.
  * The condition is kept in the URL (`?q=`) as text.
  */
 const SearchPanel: FC<{
-  searchName: PresetSearchName;
+  condition: ResolvedSearch;
   fields: UiFields;
 }> = props => {
-  const { searchName, fields } = props;
-  const { path, presetPath, fields: schemaFields } = searchPages[searchName];
-
-  const search = useSearch({ strict: false }) as ListSearch;
-  const navigate = useNavigate();
-  const loginManager = useLoginManager();
+  const { condition, fields } = props;
   const {
+    searchName,
     presetName: pathPresetName,
+    presets,
     preset,
     query,
+    sort,
+    limit,
     node,
     error
-  } = useSearchCondition(searchName);
+  } = condition;
+  const { path, presetPath, fields: schemaFields } = searchPages[searchName];
+  const navigate = useNavigate();
+  const loginManager = useLoginManager();
   // An unknown preset (e.g., deleted) opens with an empty condition
   const presetName = preset ? pathPresetName : undefined;
   const presetAction = presetName
     ? `Remove search preset "${presetName}"`
     : 'Save as search preset';
-  // Those of the preset, if not in the URL
-  const sort = search.sort ?? preset?.sort;
-  const limit = search.limit ?? preset?.limit;
   const presetOrigin = useAtomValue(presetOriginsAtom)[searchName];
 
   // Opened again without a search; that of a preset is its condition
-  const searchKey = JSON.stringify([search, query, sort, limit]);
   useEffect(() => {
     rememberSearch(searchName, { q: query || undefined, sort, limit });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchName, searchKey]);
+  }, [searchName, query, sort, limit]);
 
   /**
    * Searches with another condition, leaving the preset if any.
@@ -80,8 +75,6 @@ const SearchPanel: FC<{
   const handleChange = (node: SearchNode | null) =>
     goTo(printSearchQuery(node), presetName);
 
-  const presets =
-    useLoginUser().preferences[`${searchName}SearchPresets`] ?? [];
   const exists = (name: string) => presets.some(p => p.name === name);
   const defaultName = presetOrigin && exists(presetOrigin) ? presetOrigin : '';
   const remove = async () => {

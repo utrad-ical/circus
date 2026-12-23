@@ -10,11 +10,11 @@ export type MaskOperation = {
 };
 
 // Only packed buffers cross the worker boundary. Keep the operation in source coordinates.
-export function combineMasks({
+export const combineMasks = ({
   left,
   right,
   operation
-}: MaskOperation): PackedMask {
+}: MaskOperation): PackedMask => {
   if (!left || !right) {
     if (operation === 'intersect') return null;
     return operation === 'add' ? (left ?? right) : left;
@@ -56,4 +56,4 @@ export function combineMasks({
     }
   });
   return { origin, size, data: result.data };
-}
+};

@@ -1,12 +1,12 @@
 import Button from '#components/Button.tsx';
 import { DialogBody, DialogFooter, DialogHeader } from '#components/Dialog.tsx';
 import ProgressBar from '#components/ProgressBar.tsx';
-import React, { useState } from 'react';
+import React, { type FC, useState } from 'react';
 import type { ProcessorProgress, Editor } from './processor-types.ts';
 import type { InternalLabel } from '../labelData.ts';
 import styles from './ProcessorModal.module.css';
 
-const ProcessorModal: React.FC<{
+const ProcessorModal: FC<{
   title: string;
   optionsEditor: Editor<any>;
   initialOptions: any;

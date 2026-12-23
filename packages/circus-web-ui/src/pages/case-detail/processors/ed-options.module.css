@@ -12,9 +12,9 @@
     width: 5em;
   }
   .square {
-    background: var(--circus-background);
-    color: var(--circus-background-text);
-    border: 1px solid var(--circus-border);
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
     height: 30px;
     width: 30px;
     font-size: 20px;
@@ -25,16 +25,16 @@
     text-align: center;
     &:focus {
       outline: none;
-      background: var(--circus-secondary-background);
+      background: var(--surface);
     }
     &.active {
-      background: var(--circus-brand-primary);
+      background: var(--theme);
       &:focus {
         background: var(--circus-brand-primary-dark);
       }
     }
     &.center {
-      background: var(--circus-highlight-color);
+      background: var(--accent);
     }
   }
   .structureCaption {

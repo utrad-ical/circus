@@ -254,8 +254,10 @@ const Editor: React.FC<{
     setCurrentData(pickProperties(item, properties));
   }, [properties, item]);
 
+  const [validity, setValidity] = useState<Record<string, boolean>>({});
+  const invalid = Object.values(validity).includes(false);
   const handleSave = () => {
-    onSaveClick(currentData);
+    if (!invalid) onSaveClick(currentData);
   };
 
   const filteredProperties = (targetProperties: any) =>
@@ -280,6 +282,9 @@ const Editor: React.FC<{
           complaints={complaints ?? undefined}
           properties={filteredProperties(properties)}
           onChange={setCurrentData}
+          onValidate={(key, valid) =>
+            setValidity(prev => ({ ...prev, [key]: valid }))
+          }
         />
         {errorMessage && (
           <>
@@ -294,7 +299,7 @@ const Editor: React.FC<{
         <Button variant="link" onClick={onCancelClick}>
           Cancel
         </Button>
-        <Button variant="primary" onClick={handleSave}>
+        <Button variant="primary" disabled={invalid} onClick={handleSave}>
           Save
         </Button>
       </PanelFooter>

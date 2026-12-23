@@ -16,3 +16,12 @@
   flex: 1;
   min-width: 0;
 }
+
+/* Let the text supply the baseline for the property caption. */
+button.add {
+  justify-self: start;
+  align-items: baseline;
+  > svg {
+    align-self: center;
+  }
+}

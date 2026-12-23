@@ -11,6 +11,7 @@ import Input, { type InputProps } from './Input.tsx';
 export type Editor<T> = FC<{
   value: T;
   onChange: (value: T) => void;
+  onValidate?: (valid: boolean) => void;
   disabled?: boolean;
 }>;
 

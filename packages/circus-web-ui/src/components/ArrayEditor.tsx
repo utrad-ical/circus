@@ -3,6 +3,20 @@ import styles from './ArrayEditor.module.css';
 import Button from './Button.tsx';
 import type { Editor } from './editorTypes.tsx';
 
+export const AddItemButton = (props: {
+  children: string;
+  disabled?: boolean;
+  onClick: () => void;
+}) => (
+  <Button
+    className={styles.add}
+    variant="link"
+    size="xsmall"
+    icon="material-add"
+    {...props}
+  />
+);
+
 /**
  * Edits an array with an editor for each item.
  */
@@ -53,15 +67,9 @@ const ArrayEditor = <T,>(props: {
         </li>
       ))}
       <li>
-        <Button
-          variant="link"
-          size="xsmall"
-          icon="material-add"
-          disabled={disabled}
-          onClick={handleAdd}
-        >
+        <AddItemButton disabled={disabled} onClick={handleAdd}>
           Add
-        </Button>
+        </AddItemButton>
       </li>
     </ul>
   );

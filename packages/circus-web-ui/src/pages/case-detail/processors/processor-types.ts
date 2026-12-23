@@ -1,22 +1,20 @@
-import type { Viewer } from '@utrad-ical/circus-rs';
-import type { DicomVolumeMetadata } from '@utrad-ical/circus-rs';
+import type { FC } from 'react';
+import type { Viewer, DicomVolumeMetadata } from '@utrad-ical/circus-rs';
 import type { InternalLabel, LabelType } from '../labelData.ts';
 import type { EditingData, EditingDataUpdater } from '../revisionData.ts';
-import addNewSctionFromPoints from './addNewSctionFromPoints.ts';
+import addNewSectionFromPoints from './addNewSectionFromPoints.ts';
 import * as bo from './bo-options.tsx';
 import booleanOperationsProcessor from './booleanOperationsProcessor.ts';
 import * as ccl from './ccl-options.tsx';
-import cclProcessor from './ccl-processor.ts';
 import * as duplicate from './duplicate-options.tsx';
 import duplicateProcessor from './duplicateProcessor.ts';
 import * as ed from './ed-options.tsx';
-import { dilatationProcessor, erosionProcessor } from './ed-processor.ts';
 import * as hf from './hf-options.tsx';
-import hfProcessor from './hf-processor.ts';
 import * as ii from './ii-options.tsx';
-import iiProcessor from './ii-processor.ts';
+import type { VoxelOperation } from './processVoxels.ts';
+import { createVoxelProcessor } from './performLabelCreatingVoxelProcessing.ts';
 
-export type Editor<T> = React.FC<{
+export type Editor<T> = FC<{
   value: T;
   onChange: (value: T) => void;
   activeLabelIndex: number;
@@ -43,13 +41,10 @@ export type ProcessorProgress = {
   readonly finished?: boolean;
 };
 
-interface ProcessorInput {
+export interface ProcessorInput {
   editingData: EditingData;
   selectedLabel: InternalLabel;
   updateEditingData: EditingDataUpdater;
-  /**
-   * The callback function to report the processor's progress.
-   */
   reportProgress: (progress: ProcessorProgress) => void;
   hints: {
     seriesMetadata: (DicomVolumeMetadata | undefined)[];
@@ -59,15 +54,7 @@ interface ProcessorInput {
   };
 }
 
-/**
- * Processor is a function that is invoked after one of the processor menu
- * items was selected. It can take `options` object configured
- * via a setting dialog.
- * A processor must change the current `editingData` using
- * `updateEditingData`.
- * This is a *sync* function. A processor must report its progress
- * using the callback `input.reportProgress`.
- */
+/** Apply edits via updateEditingData and signal completion via reportProgress. */
 export type Processor<T> = (options: T, input: ProcessorInput) => void;
 
 interface ProcessorModalConfiguration<T> {
@@ -83,66 +70,51 @@ interface ProcessorDefinition {
   settingsModal?: ProcessorModalConfiguration<any>;
 }
 
-/**
- * Defines the details of each processor.
- */
-export const processors: {
-  [key in ProcessorType]: ProcessorDefinition;
-} = {
-  ccl: {
-    caption: 'CCL',
+const voxelDefinition = <T>(
+  caption: string,
+  editor: { OptionsEditor: Editor<T>; initialOptions: T },
+  operation: (options: T) => VoxelOperation,
+  title = caption
+): ProcessorDefinition => {
+  return {
+    caption,
     labelType: ['voxel'],
     settingsModal: {
-      title: 'Connected component labeling (CCL)',
-      optionsEditor: ccl.OptionsEditor,
-      initialOptions: ccl.initialOptions
+      title,
+      optionsEditor: editor.OptionsEditor,
+      initialOptions: editor.initialOptions
     },
-    processor: cclProcessor
-  },
-  filling: {
-    caption: 'Hole filling',
-    labelType: ['voxel'],
-    settingsModal: {
-      title: 'Hole filling',
-      optionsEditor: hf.OptionsEditor,
-      initialOptions: hf.initialOptions
-    },
-    processor: hfProcessor
-  },
-  erosion: {
-    caption: 'Erosion',
-    labelType: ['voxel'],
-    settingsModal: {
-      title: 'Erosion',
-      optionsEditor: ed.OptionsEditor,
-      initialOptions: ed.initialOptions
-    },
-    processor: erosionProcessor
-  },
-  dilation: {
-    caption: 'Dilation',
-    labelType: ['voxel'],
-    settingsModal: {
-      title: 'Dilation',
-      optionsEditor: ed.OptionsEditor,
-      initialOptions: ed.initialOptions
-    },
-    processor: dilatationProcessor
-  },
-  interpolation: {
-    caption: 'Interslice interpolation',
-    labelType: ['voxel'],
-    settingsModal: {
-      title: 'Interslice interpolation',
-      optionsEditor: ii.OptionsEditor,
-      initialOptions: ii.initialOptions
-    },
-    processor: iiProcessor
-  },
+    processor: createVoxelProcessor(operation)
+  };
+};
+
+export const processors: Record<ProcessorType, ProcessorDefinition> = {
+  ccl: voxelDefinition(
+    'CCL',
+    ccl,
+    options => ({ type: 'ccl', options }),
+    'Connected component labeling (CCL)'
+  ),
+  filling: voxelDefinition('Hole filling', hf, options => ({
+    type: 'filling',
+    options
+  })),
+  erosion: voxelDefinition('Erosion', ed, options => ({
+    type: 'erosion',
+    options
+  })),
+  dilation: voxelDefinition('Dilation', ed, options => ({
+    type: 'dilation',
+    options
+  })),
+  interpolation: voxelDefinition('Interslice interpolation', ii, options => ({
+    type: 'interpolation',
+    options
+  })),
   section: {
     caption: 'Three points to section',
     labelType: ['point'],
-    processor: addNewSctionFromPoints
+    processor: addNewSectionFromPoints
   },
   duplicate: {
     caption: 'Duplicate',

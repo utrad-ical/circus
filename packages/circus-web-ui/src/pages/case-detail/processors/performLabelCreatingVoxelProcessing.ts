@@ -1,153 +1,112 @@
+import { alert } from '#components/dialogs.tsx';
 import generateUniqueId from '#utils/generateUniqueId.ts';
-import type {
-  LabelingResults3D,
-  MorphologicalImageProcessingResults
-} from '@utrad-ical/circus-rs';
-import { RawData } from '@utrad-ical/circus-rs';
+import { RawData, type VoxelCloud } from '@utrad-ical/circus-rs';
 import createCurrentLabelsUpdator from '../createCurrentLabelsUpdator.ts';
-import type { InternalLabelOf } from '../labelData.ts';
-import { createNewLabelData } from '../labelData.ts';
-import type { ProcessorProgress, Processor } from './processor-types.ts';
+import { createNewLabelData, type InternalLabelOf } from '../labelData.ts';
+import type { Processor, ProcessorInput } from './processor-types.ts';
+import type { PackedMask } from './combineMasks.ts';
+import {
+  processVoxels,
+  type VoxelJob,
+  type VoxelOperation,
+  type VoxelResponse,
+  type VoxelResult
+} from './processVoxels.ts';
 
-export type PostProcessor<
-  T extends LabelingResults3D | MorphologicalImageProcessingResults
-> = (results: { processingResults: T; names: string[] }) => void;
+export const packMask = (mask: VoxelCloud): PackedMask => {
+  const packed = mask.exportVolume();
+  if (!packed) return null;
+  const { volume, origin } = packed;
+  return { origin, size: volume.getDimension(), data: volume.data };
+};
 
-export type VoxelLabelProcessor<
-  T extends LabelingResults3D | MorphologicalImageProcessingResults,
-  O
-> = (props: {
-  options: O;
-  input: Uint8Array;
-  width: number;
-  height: number;
-  nSlices: number;
-  name: string;
-  postProcessor: PostProcessor<T>;
-  reportProgress: (progress: ProcessorProgress) => void;
-}) => void;
-
-const performLabelCreatingVoxelProcessing = <
-  T extends LabelingResults3D | MorphologicalImageProcessingResults,
-  O
->(
-  voxelLabelProcessor: VoxelLabelProcessor<T, O>
-): Processor<O> => {
-  return async (options, input) => {
-    const {
-      editingData,
-      updateEditingData,
-      selectedLabel: label,
-      hints: { labelColors, initialAlpha = 1 },
-      reportProgress
-    } = input;
-    if (label.type !== 'voxel') throw new TypeError('Invalid label passed.');
-
-    const createNewLabel = (
-      color: string,
-      name: string
-    ): InternalLabelOf<'voxel'> => {
-      const temporaryKey = generateUniqueId();
-      const data = createNewLabelData('voxel', { color, alpha: initialAlpha });
-      return { temporaryKey, name, ...data, attributes: {}, hidden: false };
-    };
-
-    const updateCurrentLabels = createCurrentLabelsUpdator(
-      editingData,
-      updateEditingData
-    );
-
-    const packed = label.data.mask.exportVolume();
-    // Keep the existing empty input for processors that expect a nonempty grid.
-    const img = packed?.volume ?? new RawData([16, 16, 16], 'binary');
-    const origin = packed?.origin ?? [0, 0, 0];
-    const [width, height, nSlices] = img.getDimension();
-    img.convert('uint8', v => v);
-
-    const addNewLabels: PostProcessor<T> = results => {
-      const { processingResults, names } = results;
-      const newLabel: InternalLabelOf<'voxel'>[] = [];
-
-      if ('labelNum' in processingResults) {
-        const { labelNum, labels, labelMap } = processingResults;
-        for (let num = 0; num < labelNum; num++) {
-          const [ULx, ULy, ULz] = labels[num].min;
-          const [LRx, LRy, LRz] = labels[num].max;
-          const color =
-            labelColors[
-              (labelColors.indexOf(label.data.color) + num + 1) %
-                labelColors.length
-            ];
-          newLabel.push(createNewLabel(color, names[num]));
-          const [sizex, sizey, sizez] = [
-            LRx - ULx + 1,
-            LRy - ULy + 1,
-            LRz - ULz + 1
-          ];
-
-          const volume = new RawData([sizex, sizey, sizez], 'binary');
-
-          for (let k = ULz; k <= LRz; k++) {
-            for (let j = ULy; j <= LRy; j++) {
-              for (let i = ULx; i <= LRx; i++) {
-                const pos = i + j * width + k * width * height;
-                if (labelMap[pos] === num + 1) {
-                  volume.writePixelAt(1, i - ULx, j - ULy, k - ULz);
-                }
-              }
-            }
-          }
-          newLabel[num].data.mask.importVolume(volume, [
-            ULx + origin[0],
-            ULy + origin[1],
-            ULz + origin[2]
-          ]);
-        }
-      } else {
-        const UL = processingResults.min;
-        const LR = processingResults.max;
-        const color =
-          labelColors[
-            (labelColors.indexOf(label.data.color) + 1) % labelColors.length
-          ];
-        newLabel.push(createNewLabel(color, names[0]));
-        const [sizex, sizey, sizez] = LR.map(
-          (lr: number, i: number) => lr - UL[i] + 1
-        );
-        const volume = new RawData([sizex, sizey, sizez], 'binary');
-        for (let k = 0; k < sizez; k++) {
-          for (let j = 0; j < sizey; j++) {
-            for (let i = 0; i < sizex; i++) {
-              const pos = i + j * sizex + k * sizex * sizey;
-              if (processingResults.result[pos]) {
-                volume.writePixelAt(1, i, j, k);
-              }
-            }
-          }
-        }
-        newLabel[0].data.mask.importVolume(volume, [
-          UL[0] + origin[0],
-          UL[1] + origin[1],
-          UL[2] + origin[2]
-        ]);
-      }
-      updateCurrentLabels(labels => {
-        labels.splice(editingData.activeLabelIndex + 1, 0, ...newLabel);
-      });
-    };
-
-    reportProgress({ finished: false });
-    voxelLabelProcessor({
-      options,
-      input: new Uint8Array(img.data),
-      width: width,
-      height: height,
-      nSlices: nSlices,
-      name: label.name!,
-      postProcessor: addNewLabels,
-      reportProgress
+const runJob = async (job: VoxelJob): Promise<VoxelResult[]> => {
+  if (!window.Worker) return processVoxels(job);
+  const worker = new Worker(new URL('./voxel-worker.ts', import.meta.url), {
+    type: 'module'
+  });
+  try {
+    return await new Promise<VoxelResult[]>((resolve, reject) => {
+      worker.onmessage = ({ data }: MessageEvent<VoxelResponse>) => {
+        if ('error' in data) reject(new Error(data.error));
+        else resolve(data.results);
+      };
+      worker.onerror = event =>
+        reject(new Error(event.message || 'Worker failed.'));
+      worker.onmessageerror = () =>
+        reject(new Error('Could not read worker result.'));
+      const masks =
+        job.type === 'booleanOperations' ? [job.left, job.right] : [job.mask];
+      worker.postMessage(
+        job,
+        masks.flatMap(mask => (mask ? [mask.data] : []))
+      );
     });
+  } finally {
+    worker.terminate();
+  }
+};
+
+export const createVoxelProcessor = <O>(
+  operation: (options: O) => VoxelOperation
+): Processor<O> => {
+  return (options, input) => {
+    const label = input.selectedLabel;
+    if (label.type !== 'voxel') throw new TypeError('Invalid label passed.');
+    performLabelCreatingVoxelProcessing(
+      {
+        ...operation(options),
+        name: label.name!,
+        mask: packMask(label.data.mask)
+      },
+      input,
+      input.editingData.activeLabelIndex,
+      input.hints.labelColors.indexOf(label.data.color)
+    );
   };
 };
 
-export default performLabelCreatingVoxelProcessing;
+export const performLabelCreatingVoxelProcessing = async (
+  job: VoxelJob,
+  input: ProcessorInput,
+  insertAfter: number,
+  colorIndex: number
+) => {
+  const {
+    editingData,
+    updateEditingData,
+    hints: { labelColors, initialAlpha = 1 },
+    reportProgress
+  } = input;
+
+  reportProgress({ finished: false });
+  try {
+    const results = await runJob(job);
+    const newLabels = results.map(
+      ({ name, mask }, i): InternalLabelOf<'voxel'> => {
+        const color = labelColors[(colorIndex + i + 1) % labelColors.length];
+        const label = {
+          temporaryKey: generateUniqueId(),
+          name,
+          ...createNewLabelData('voxel', { color, alpha: initialAlpha }),
+          attributes: {},
+          hidden: false
+        };
+        if (mask) {
+          const volume = new RawData(mask.size, 'binary');
+          volume.assign(mask.data);
+          label.data.mask.importVolume(volume, mask.origin);
+        }
+        return label;
+      }
+    );
+    const update = createCurrentLabelsUpdator(editingData, updateEditingData);
+    update(labels => {
+      labels.splice(insertAfter + 1, 0, ...newLabels);
+    });
+  } catch (error) {
+    alert(error instanceof Error ? error.message : String(error));
+  } finally {
+    reportProgress({ finished: true });
+  }
+};

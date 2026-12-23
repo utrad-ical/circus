@@ -1,12 +1,12 @@
 import DropdownButton from '#components/DropdownButton.tsx';
 import Icon from '#components/Icon.tsx';
 import MenuItem from '#components/MenuItem.tsx';
-import React from 'react';
+import React, { type FC } from 'react';
 import type { LabelType } from '../labelData.ts';
 import type { ProcessorType } from './processor-types.ts';
 import { processors, processorTypes } from './processor-types.ts';
 
-const ProcessorDropdown: React.FC<{
+const ProcessorDropdown: FC<{
   activeLabelType: LabelType | undefined;
   onSelect: (key: ProcessorType) => void;
 }> = props => {

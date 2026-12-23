@@ -1,0 +1,15 @@
+.grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 5px;
+}
+
+.bufferSize {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  input {
+    width: 6em;
+  }
+}

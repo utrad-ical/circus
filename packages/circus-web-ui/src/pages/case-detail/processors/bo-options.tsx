@@ -1,27 +1,17 @@
 import Select from '#components/Select.tsx';
-import React, { useCallback, useMemo } from 'react';
+import React, { type FC, useCallback } from 'react';
 import LabelDisplay from '../LabelDisplay.tsx';
-import type {
-  BooleanOperationsOptions,
-  BooleanOperationType
-} from './booleanOperationsProcessor.ts';
-import { booleanOperationTypes } from './booleanOperationsProcessor.ts';
+import type { BooleanOperationsOptions } from './booleanOperationsProcessor.ts';
+import { booleanOperations } from './booleanOperationsProcessor.ts';
 import type { Editor } from './processor-types.ts';
 import styles from './bo-options.module.css';
+import shared from './VoxelOptions.module.css';
 
-const RenderOperationType: React.FC<{
-  caption: BooleanOperationType;
-}> = props => {
-  const { caption } = props;
-  const map: Record<BooleanOperationType, [string, string]> = {
-    add: ['+', 'Add'],
-    subtract: ['-', 'Subtract'],
-    intersect: ['∩', 'Intersect']
-  };
+const RenderOperationType: FC<{ caption: string; symbol: string }> = props => {
+  const { caption, symbol } = props;
   return (
     <span className={styles.operationType}>
-      <span className={styles.symbol}>{map[caption][0]}</span> (
-      {map[caption][1]})
+      <span className={styles.symbol}>{symbol}</span> ({caption})
     </span>
   );
 };
@@ -43,17 +33,18 @@ export const OptionsEditor: Editor<BooleanOperationsOptions> = props => {
     onChange({ ...value, targetLabelIndex });
   };
 
-  const options = useMemo(
-    () => ['unselected', ...targetIndexes.map(i => labels[i].temporaryKey)],
-    [targetIndexes, labels]
-  );
+  const options = [
+    'unselected',
+    ...targetIndexes.map(i => labels[i].temporaryKey)
+  ];
 
   const RenderLabel = useCallback(
     (props: { caption: string }) => {
-      if (props.caption === 'unselected') return <>Select Label...</>;
-      const label = labels.find(l => l.temporaryKey === props.caption)!;
+      const { caption } = props;
+      if (caption === 'unselected') return <>Select Label...</>;
+      const label = labels.find(l => l.temporaryKey === caption)!;
       return (
-        <div style={{ display: 'inline-block' }}>
+        <div className={styles.label}>
           <LabelDisplay label={label} />
         </div>
       );
@@ -62,13 +53,13 @@ export const OptionsEditor: Editor<BooleanOperationsOptions> = props => {
   );
 
   return (
-    <div className={styles.options}>
+    <div className={shared.grid}>
       <div>Label1:</div>
       <LabelDisplay label={labels[activeLabelIndex]} />
       <div>Operation:</div>
       <Select
         size="small"
-        options={booleanOperationTypes as unknown as string[]}
+        options={booleanOperations}
         value={value.operation}
         onChange={operation => onChange({ ...value, operation })}
         renderer={RenderOperationType}

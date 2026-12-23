@@ -1,78 +1,64 @@
-import Input from '#components/Input.tsx';
+import NumberInput from '#components/NumberInput.tsx';
 import type { Editor } from './processor-types.ts';
 import type { Structure } from '@utrad-ical/circus-rs';
 import classnames from 'classnames';
-import React, { useState } from 'react';
-import type { ErosionDilationOptions } from './ed-processor.ts';
+import React, { type FC, type MouseEventHandler, useState } from 'react';
 import styles from './ed-options.module.css';
 
-const Square: React.FC<{
+const Square: FC<{
   isCenter: boolean;
   value: number;
-  onClick: React.MouseEventHandler<HTMLButtonElement>;
+  onClick: MouseEventHandler<HTMLButtonElement>;
 }> = props => {
+  const { isCenter, value, onClick } = props;
   return (
     <button
       className={classnames(styles.square, {
-        [styles.center]: props.isCenter,
-        [styles.active]: props.value === 1
+        [styles.center]: isCenter,
+        [styles.active]: value === 1
       })}
-      disabled={props.isCenter}
-      onClick={props.onClick}
+      disabled={isCenter}
+      onClick={onClick}
     >
-      {props.value}
+      {value}
     </button>
   );
 };
 
-const Board: React.FC<{
+const Board: FC<{
   structure: Structure;
   sliceNumber: number;
-  onChange: (ev: any) => void;
+  onChange: (array: Uint8Array) => void;
 }> = props => {
   const { structure, sliceNumber, onChange } = props;
-  const width = [...Array(structure.width).keys()];
-  const height = [...Array(structure.height).keys()];
-  const onClick = (i: number, j: number) => {
-    if (
-      i === Math.floor(structure.width / 2) &&
-      j === Math.floor(structure.height / 2) &&
-      sliceNumber === Math.floor(structure.nSlices / 2)
-    )
-      return;
-    const array = [...structure.array];
-    const pos =
-      i +
-      j * structure.width +
-      sliceNumber * structure.width * structure.height;
-    array[pos] = 1 - structure.array[pos];
-    onChange(array);
-  };
-  const isCenter = (i: number, j: number) => {
-    return (
-      i === Math.floor(structure.width / 2) &&
-      j === Math.floor(structure.height / 2) &&
-      sliceNumber === Math.floor(structure.nSlices / 2)
-    );
+  const { width, height, nSlices, array } = structure;
+  const position = (x: number, y: number, z: number) =>
+    x + width * (y + height * z);
+  const center = position(
+    Math.floor(width / 2),
+    Math.floor(height / 2),
+    Math.floor(nSlices / 2)
+  );
+  const toggle = (index: number) => {
+    const next = array.slice();
+    next[index] = 1 - next[index];
+    onChange(next);
   };
   return (
     <div className="board">
-      {height.map((_, j) => (
-        <div key={j} className="board-row">
-          {width.map((_, i) => (
-            <Square
-              key={i}
-              value={
-                structure.array[
-                  i +
-                    j * structure.width +
-                    sliceNumber * structure.width * structure.height
-                ]
-              }
-              onClick={() => onClick(i, j)}
-              isCenter={isCenter(i, j)}
-            />
-          ))}
+      {Array.from({ length: height }, (_, y) => (
+        <div key={y} className="board-row">
+          {Array.from({ length: width }, (_, x) => {
+            const index = position(x, y, sliceNumber);
+            return (
+              <Square
+                key={x}
+                value={array[index]}
+                onClick={() => toggle(index)}
+                isCenter={index === center}
+              />
+            );
+          })}
         </div>
       ))}
     </div>
@@ -104,105 +90,69 @@ const newStructure = (width: number, height: number, nSlices: number) => {
   return structure;
 };
 
-export const OptionsEditor: Editor<ErosionDilationOptions> = props => {
+const dimensions = ['width', 'height', 'nSlices'] as const;
+const captions = { width: 'Width', height: 'Height', nSlices: 'nSlices' };
+
+export const OptionsEditor: Editor<Structure> = props => {
   const { value, onChange } = props;
   const [sliceNumber, setSliceNumber] = useState(Math.floor(value.nSlices / 2));
-  const range = [1, 11];
 
-  const onSliceNumberChange = (ev: any) => {
-    if (ev.target.value < 0 || value.nSlices <= ev.target.value) return;
-    setSliceNumber(Number(ev.target.value));
-  };
-
-  const onWidthChange = (ev: any) => {
-    if (ev.target.value < range[0] || range[1] < ev.target.value) return;
-    const structure = newStructure(
-      Number(ev.target.value),
-      value.height,
-      value.nSlices
-    );
+  const resize = (
+    field: (typeof dimensions)[number],
+    size: number | undefined
+  ) => {
+    if (
+      size === undefined ||
+      !Number.isInteger(size) ||
+      size < 1 ||
+      size > 11 ||
+      size === value[field]
+    )
+      return;
+    const next = { ...value, [field]: size };
+    if (field === 'nSlices') setSliceNumber(Math.floor(size / 2));
     onChange({
-      ...value,
-      width: Number(ev.target.value),
-      array: structure
+      ...next,
+      array: newStructure(next.width, next.height, next.nSlices)
     });
-  };
-
-  const onHeightChange = (ev: any) => {
-    if (ev.target.value < range[0] || range[1] < ev.target.value) return;
-    const structure = newStructure(
-      value.width,
-      Number(ev.target.value),
-      value.nSlices
-    );
-    onChange({
-      ...value,
-      height: Number(ev.target.value),
-      array: structure
-    });
-  };
-
-  const onNSlicesChange = (ev: any) => {
-    if (ev.target.value < range[0] || range[1] < ev.target.value) return;
-    const structure = newStructure(
-      value.width,
-      value.height,
-      Number(ev.target.value)
-    );
-    setSliceNumber(Math.floor(Number(ev.target.value) / 2));
-    onChange({
-      ...value,
-      nSlices: Number(ev.target.value),
-      array: structure
-    });
-  };
-
-  const onStructureChange = (array: Uint8Array) => {
-    onChange({ ...value, array });
   };
 
   return (
     <div className={styles.options}>
       <div className={styles.structureShape}>
-        <label>
-          Width:&ensp;
-          <Input
-            type="number"
-            value={value.width}
-            name="width"
-            onChange={onWidthChange}
-          />
-        </label>
-        <label>
-          Height:&ensp;
-          <Input
-            type="number"
-            value={value.height}
-            name="height"
-            onChange={onHeightChange}
-          />
-        </label>
-        <label>
-          nSlices:&ensp;
-          <Input
-            type="number"
-            value={value.nSlices}
-            name="nSlices"
-            onChange={onNSlicesChange}
-          />
-        </label>
+        {dimensions.map(field => (
+          <label key={field}>
+            {captions[field]}:&ensp;
+            <NumberInput
+              value={value[field]}
+              name={field}
+              min={1}
+              max={11}
+              onChange={size => resize(field, size)}
+            />
+          </label>
+        ))}
       </div>
       <div>
         <div className={styles.structureTitle}>
           Structuring element &emsp;(
           <label>
             Slice number =&nbsp;
-            <Input
+            <NumberInput
               className={styles.sliceNumber}
-              type="number"
+              min={0}
+              max={value.nSlices - 1}
               value={sliceNumber}
               name="sliceNumber"
-              onChange={onSliceNumberChange}
+              onChange={n => {
+                if (
+                  n !== undefined &&
+                  Number.isInteger(n) &&
+                  n >= 0 &&
+                  n < value.nSlices
+                )
+                  setSliceNumber(n);
+              }}
             />
           </label>
           )
@@ -210,7 +160,7 @@ export const OptionsEditor: Editor<ErosionDilationOptions> = props => {
         <Board
           structure={value}
           sliceNumber={sliceNumber}
-          onChange={onStructureChange}
+          onChange={array => onChange({ ...value, array })}
         />
 
         <div className={styles.structureCaption}>
@@ -223,7 +173,7 @@ export const OptionsEditor: Editor<ErosionDilationOptions> = props => {
   );
 };
 
-export const initialOptions = {
+export const initialOptions: Structure = {
   array: newStructure(3, 3, 3),
   width: 3,
   height: 3,

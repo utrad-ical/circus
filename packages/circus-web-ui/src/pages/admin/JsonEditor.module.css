@@ -1,6 +1,6 @@
 .textArea {
   &.hasError {
-    background-color: pink;
+    background-color: var(--invalid-bg);
   }
   width: 100%;
   min-height: 200px;

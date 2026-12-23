@@ -125,19 +125,21 @@ button.action {
 /* Text editing */
 .textRow {
   display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
   gap: 0.35em;
 }
 
 /* Grows with the text, like Input otherwise */
 .textInput {
-  flex: 1;
+  flex: 1 1 min(15em, 100%);
   min-width: 0;
-  padding: 0.375em 0.75em;
+  padding: var(--control-padding-block) var(--control-padding-inline);
   border: 1px solid var(--border);
   background-color: var(--bg);
   color: var(--text);
   font-size: inherit;
-  line-height: 1.43;
+  line-height: var(--line-height);
   field-sizing: content;
   resize: none;
   &::placeholder {
@@ -148,17 +150,9 @@ button.action {
   }
 }
 
-.textRow {
-  align-items: flex-start;
-  flex-wrap: wrap;
-  .textInput {
-    flex-basis: min(15em, 100%);
-  }
-}
-
 .textInput,
 .preview {
-  font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;
+  font-family: var(--font-mono);
   font-variant-ligatures: none;
 }
 
@@ -248,6 +242,9 @@ button.action {
     &:hover,
     &:focus-visible {
       background-color: var(--selected-bg);
+      code {
+        color: inherit;
+      }
     }
     code {
       background: none;

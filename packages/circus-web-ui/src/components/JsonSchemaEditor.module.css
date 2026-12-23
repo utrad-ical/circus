@@ -31,6 +31,6 @@
   &.radios,
   & button {
     border-color: var(--danger);
-    background-color: color-mix(in oklch, var(--danger) 10%, var(--tint-base));
+    background-color: var(--invalid-bg);
   }
 }

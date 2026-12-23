@@ -5,6 +5,6 @@
   font-size: 110%;
   border-radius: 3px;
   text-align: center;
-  background-color: #777777;
-  color: white;
+  background-color: var(--muted);
+  color: contrast-color(var(--muted));
 }

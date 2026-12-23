@@ -44,7 +44,7 @@ summary.header {
     background-color: color-mix(in oklch, var(--theme) 15%, var(--tint-base));
   }
   > .danger {
-    background-color: color-mix(in oklch, var(--danger) 15%, var(--tint-base));
+    background-color: var(--danger-bg);
     color: var(--danger);
   }
 }

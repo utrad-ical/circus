@@ -5,7 +5,7 @@
   padding: 4px 8px;
   border: 1px solid var(--theme-border);
   background-color: var(--bg);
-  font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;
+  font-family: var(--font-mono);
   font-size: 85%;
   line-height: 1.4;
 }

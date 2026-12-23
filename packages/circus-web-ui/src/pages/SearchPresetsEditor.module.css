@@ -28,7 +28,7 @@
     border-top: 1px solid var(--border);
   }
   &:hover {
-    background-color: var(--circus-secondary-background);
+    background-color: var(--surface);
   }
 }
 
@@ -38,7 +38,7 @@
 }
 
 .query {
-  font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;
+  font-family: var(--font-mono);
   font-variant-ligatures: none;
   font-size: 0.9em;
   overflow-wrap: anywhere;

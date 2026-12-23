@@ -1,6 +1,6 @@
 .seriesList {
   padding: 0;
-  border-top: 1px solid var(--circus-border);
+  border-top: 1px solid var(--border);
 
   .caseLabelList {
     margin: 0;
@@ -9,7 +9,7 @@
 
   .noLabels {
     list-style-type: none;
-    color: gray;
+    color: var(--muted);
   }
 }
 
@@ -27,7 +27,7 @@
   }
   .seriesLoading {
     padding-left: 15px;
-    color: gray;
+    color: var(--muted);
     font-weight: normal;
   }
   .seriesError {
@@ -45,23 +45,23 @@
 
 .label {
   list-style-type: none;
-  border-bottom: 1px solid var(--circus-border);
+  border-bottom: 1px solid var(--border);
   height: 30px;
   .labelDisplay {
     width: 100%;
     overflow: hidden;
   }
   &:hover {
-    background-color: var(--circus-secondary-background);
+    background-color: var(--surface);
   }
   &.active {
-    background-color: var(--circus-active-background);
+    background-color: var(--selected-bg);
     font-weight: bold;
   }
   &.draggingTop {
-    border-top: 3px solid gray;
+    border-top: 3px solid var(--theme-fg);
   }
   &.draggingBottom {
-    border-bottom: 3px solid gray;
+    border-bottom: 3px solid var(--theme-fg);
   }
 }

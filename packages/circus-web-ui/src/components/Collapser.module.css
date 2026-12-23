@@ -3,13 +3,14 @@
     display: block;
     text-decoration: none;
     user-select: none;
-    color: white;
+    color: var(--theme-text);
     padding: 2px 5px;
-    background-color: var(--circus-brand-primary);
+    background-color: var(--theme);
     font-weight: bold;
     cursor: pointer;
     &:hover {
-      background-color: var(--circus-brand-primary-dark);
+      background-color: var(--theme-dark);
+      color: var(--theme-dark-text);
     }
     .triangle {
       transition: transform 0.1s linear;
@@ -27,7 +28,7 @@
   }
 
   &.framed {
-    border: 1px solid var(--circus-brand-primary-dark);
+    border: 1px solid var(--theme-dark);
   }
 
   &.noPadding {

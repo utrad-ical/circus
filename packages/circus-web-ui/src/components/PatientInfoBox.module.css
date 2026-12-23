@@ -1,11 +1,11 @@
 .patientInfoBox {
   .masked {
-    color: silver;
+    color: var(--muted);
     line-height: 2.2;
   }
   .sub {
     font-size: 80%;
-    color: gray;
+    color: var(--muted);
   }
   .patientId {
     font-style: italic;
@@ -31,7 +31,6 @@
     display: flex;
     flex-wrap: wrap;
     column-gap: 0.6em;
-    color: var(--muted);
     .patientId {
       overflow-wrap: anywhere;
       &:empty {

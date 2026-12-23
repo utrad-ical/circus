@@ -1,13 +1,12 @@
 .input {
-  --padding-block: 0.375em;
   width: 100%;
   min-width: 0;
-  padding: var(--padding-block) 0.75em;
+  padding: var(--control-padding-block) var(--control-padding-inline);
   border: 1px solid var(--border);
   background-color: var(--bg);
   color: var(--text);
   font: inherit;
-  line-height: 1.43;
+  line-height: var(--line-height);
   vertical-align: middle;
   &::placeholder {
     color: var(--muted);
@@ -22,12 +21,11 @@
   &:user-invalid,
   &[type='number']:focus:invalid {
     border-color: var(--danger);
-    background-color: color-mix(in oklch, var(--danger) 10%, var(--tint-base));
+    background-color: var(--invalid-bg);
   }
 }
 
 .small {
-  --padding-block: 0.35em;
-  padding-inline: 0.7em;
-  font-size: 0.875em;
+  padding: var(--control-sm-padding-block) var(--control-sm-padding-inline);
+  font-size: var(--control-sm-font-size);
 }

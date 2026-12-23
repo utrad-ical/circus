@@ -11,8 +11,8 @@ svg.empty {
 }
 
 svg.star {
-  fill: #ffcc26;
-  stroke: light-dark(#926a00, #ffdc6d);
+  fill: var(--bookmark-fill);
+  stroke: var(--bookmark-stroke);
 }
 
 .question,

@@ -8,8 +8,8 @@
     width: auto;
   }
   &.disabled {
-    --thumb-color: gray;
-    --thumb-active-color: gray;
+    --thumb-color: var(--muted);
+    --thumb-active-color: var(--muted);
     cursor: not-allowed;
   }
 }
@@ -17,8 +17,8 @@
 .track {
   position: relative;
   height: 10px;
-  background-color: #f5f5f5;
-  box-shadow: inset 0 1px 4px silver;
+  background-color: var(--surface);
+  box-shadow: inset 0 1px 4px var(--border);
 }
 
 .thumb {

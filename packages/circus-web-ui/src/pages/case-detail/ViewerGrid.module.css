@@ -7,16 +7,16 @@
   line-height: 25px;
   color: white;
   padding: 0 3px;
-  background-color: #333333;
-  border: 1px solid #888888;
+  background-color: var(--viewer-bg);
+  border: 1px solid oklch(from var(--theme) 63% 0.015 h);
   cursor: pointer;
 
   &.selectedSeries {
-    background-color: #666666;
+    background-color: oklch(from var(--theme) 50% 0.015 h);
   }
 
   &.active {
-    background-color: #555500;
+    background-color: oklch(from var(--theme) 43% c h);
   }
 
   .box {

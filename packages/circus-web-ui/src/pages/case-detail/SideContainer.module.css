@@ -8,10 +8,11 @@
     text-align: center;
     cursor: pointer;
     flex: 1 0 auto;
-    background: var(--circus-brand-primary-dark);
-    color: white;
+    background: var(--theme-dark);
+    color: var(--theme-dark-text);
     &:hover {
-      background: var(--circus-brand-primary);
+      background: var(--theme);
+      color: var(--theme-text);
     }
   }
   &.open {
@@ -19,8 +20,8 @@
     > .bar {
       text-align: right;
       flex: 0 0 auto;
-      color: var(--circus-brand-primary);
-      background: var(--circus-background);
+      color: var(--theme-fg);
+      background: var(--bg);
       .triangle {
         transform: rotate(180deg);
       }

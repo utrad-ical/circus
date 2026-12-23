@@ -15,7 +15,7 @@
 
 .dataGrid {
   position: relative;
-  margin-bottom: 22px;
+  margin-bottom: var(--block-spacing);
   display: grid;
   grid-template-columns: var(--grid-columns);
   white-space: normal;

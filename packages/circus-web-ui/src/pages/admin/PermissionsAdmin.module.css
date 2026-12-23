@@ -1,6 +1,6 @@
 :global(.page-container):has(.page) {
   width: 100%;
-  max-width: 1170px;
+  max-width: var(--page-max-width);
 }
 .page {
   padding-bottom: 24px;
@@ -58,7 +58,7 @@
 .scroll {
   overflow: auto;
   max-height: 62dvh;
-  margin-bottom: 22px;
+  margin-bottom: var(--block-spacing);
   border: 1px solid var(--border);
   border-radius: 5px;
 }

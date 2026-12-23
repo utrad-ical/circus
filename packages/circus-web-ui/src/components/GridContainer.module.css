@@ -18,11 +18,12 @@
     display: contents;
   }
 
+  /* Keep drop targets visible against black in both color schemes. */
   .cellDropIndicator {
     pointer-events: none;
     display: none;
     position: absolute;
-    background: color-mix(in srgb, var(--muted) 53%, transparent);
+    background: oklch(from var(--theme) 75% 0.015 h / 53%);
     left: 0;
     top: 0;
     right: 0;
@@ -33,6 +34,6 @@
     pointer-events: none;
     display: none;
     position: absolute;
-    background: color-mix(in srgb, var(--theme-fg) 53%, transparent);
+    background: oklch(from var(--theme) 80% c h / 53%);
   }
 }

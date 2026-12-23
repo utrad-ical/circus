@@ -242,6 +242,9 @@ button.action {
     &:hover,
     &:focus-visible {
       background-color: var(--selected-bg);
+      code {
+        color: inherit;
+      }
     }
     code {
       background: none;

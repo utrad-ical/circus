@@ -76,7 +76,7 @@
     );
     --selected-bg: light-dark(
       oklch(from var(--theme) 90% 0.04 h),
-      oklch(from var(--theme) 39% 0.05 h)
+      oklch(from var(--theme) 36% 0.05 h)
     );
 
     /* Foreground on the page, distinct from text on a solid theme fill. */

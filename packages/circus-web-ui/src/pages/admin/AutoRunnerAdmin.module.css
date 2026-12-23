@@ -1,0 +1,145 @@
+:global(.page-container):has(.page) {
+  width: 100%;
+  max-width: var(--page-max-width);
+}
+.page {
+  padding-bottom: 24px;
+  fieldset {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+  }
+  small {
+    color: var(--muted);
+    font-size: 0.875em;
+  }
+  label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: normal;
+  }
+  input[type='number'] {
+    width: 5.5em;
+  }
+  input[type='time'] {
+    width: auto;
+  }
+  [role='menu'] {
+    max-height: 50dvh;
+    overflow: auto;
+  }
+}
+.row,
+.toolbar,
+.days {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.days {
+  gap: 3px;
+}
+.toolbar {
+  margin-block: 8px 14px;
+  label {
+    font-weight: bold;
+  }
+}
+.spacer {
+  flex: 1;
+}
+.global,
+.editor,
+.preview {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+.global {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+  gap: 8px;
+}
+.layout {
+  margin-top: 20px;
+  display: grid;
+  grid-template-columns: minmax(12em, 22%) minmax(0, 1fr);
+  gap: 20px;
+}
+.list {
+  min-width: 0;
+  .row {
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  > button {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    align-items: center;
+    width: 100%;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    border-radius: 4px;
+    padding: 9px;
+    text-align: left;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+    &:hover {
+      background: var(--surface);
+    }
+    &[aria-pressed='true'] {
+      background: var(--selected-bg);
+      color: var(--theme-fg);
+      font-weight: bold;
+    }
+  }
+}
+.name {
+  flex: 1;
+  min-width: min(16em, 100%);
+  input {
+    min-width: 0;
+  }
+}
+.input {
+  min-width: 0;
+  > .row {
+    margin-bottom: 5px;
+  }
+  code {
+    overflow-wrap: anywhere;
+  }
+}
+.preview {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  table {
+    font-size: 0.9em;
+  }
+  caption {
+    text-align: left;
+    color: var(--muted);
+    padding-bottom: 6px;
+  }
+  td {
+    overflow-wrap: anywhere;
+  }
+  td:nth-child(2) {
+    font-family: var(--font-mono);
+  }
+}
+@media (max-width: 800px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

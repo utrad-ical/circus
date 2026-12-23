@@ -273,6 +273,11 @@ const MainNav: FC<{}> = props => {
                 link="/admin/plugins"
               />
               <NavSubMenu
+                icon="material-autorenew"
+                name="Auto Runner"
+                link="/admin/auto-runner"
+              />
+              <NavSubMenu
                 icon="material-pending_actions"
                 name="Job Queue"
                 link="/admin/plugin-job-queue"

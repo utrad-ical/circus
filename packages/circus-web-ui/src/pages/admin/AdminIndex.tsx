@@ -46,6 +46,11 @@ const AdminIndex: React.FC = () => {
       </div>
       <div className={styles.row}>
         <Btn
+          to="/admin/auto-runner"
+          link="Auto Runner"
+          glyph="material-autorenew"
+        />
+        <Btn
           to="/admin/plugin-job-queue"
           link="Job Queue"
           glyph="material-pending_actions"

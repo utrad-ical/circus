@@ -23,6 +23,7 @@ import PermissionsAdmin from '#pages/admin/PermissionsAdmin.tsx';
 import type { Axis } from '#pages/admin/permissions.ts';
 import GroupAdmin from '#pages/admin/GroupAdmin.tsx';
 import PluginAdmin from '#pages/admin/PluginAdmin.tsx';
+import AutoRunnerAdmin from '#pages/admin/AutoRunnerAdmin.tsx';
 import JobRunnersAdmin from '#pages/admin/JobRunnersAdmin.tsx';
 import PluginJobQueueAdmin from '#pages/admin/PluginJobQueueAdmin.tsx';
 import ProjectAdmin from '#pages/admin/ProjectAdmin.tsx';
@@ -77,6 +78,7 @@ import {
   caseQuery,
   domainsQuery,
   globalPrivilegesQuery,
+  autoRunnerQuery,
   jobRunnersQuery,
   pluginJobQuery,
   pluginQuery,
@@ -418,6 +420,12 @@ const routeTree = rootRoute.addChildren([
     adminListPage('admin/project', ProjectAdmin, 'admin/projects', [
       load(allGroupsQuery)
     ]),
+    page(
+      'admin/auto-runner',
+      AutoRunnerAdmin,
+      [load(autoRunnerQuery), load(allPluginsQuery), load(domainsQuery)],
+      true
+    ),
     page('admin/job-runners', JobRunnersAdmin, [
       load(jobRunnersQuery),
       load(allPluginsQuery)

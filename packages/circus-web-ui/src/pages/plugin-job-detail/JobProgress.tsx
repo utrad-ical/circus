@@ -44,6 +44,14 @@ export default function JobProgress({ job }: { job: PluginJob }) {
               <TimeDisplay value={job.createdAt} />
             </td>
           </tr>
+          {job.autoRun && (
+            <tr>
+              <th scope="row">Auto Runner</th>
+              <td>
+                {job.autoRun.ruleName} (attempt {job.autoRun.attempt})
+              </td>
+            </tr>
+          )}
           <tr>
             <th scope="row">Runner</th>
             <td>{job.execution?.runnerId ?? '–'}</td>

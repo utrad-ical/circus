@@ -14,7 +14,9 @@ import CsVolumeDownloadModal from '#components/CsVolumeDownloadModal.tsx';
 import Icon from '#components/Icon.tsx';
 import MenuItem from '#components/MenuItem.tsx';
 import MyListDropdown from '#components/MyListDropdown.tsx';
-import SearchResultsView from '#components/SearchResultsView.tsx';
+import SearchResultsView, {
+  createResultGrid
+} from '#components/SearchResultsView.tsx';
 import Tooltip from '#components/Tooltip.tsx';
 import { searchPages } from '#utils/searchPresets.ts';
 import * as mr from 'multi-integer-range';
@@ -147,7 +149,8 @@ const images: DataGridColumnDefinition<SeriesSearchItem> = {
   key: 'images',
   className: styles.images,
   width: 'minmax(5em, max-content)',
-  renderer: ({ value }) => {
+  renderer: props => {
+    const { value } = props;
     const ranges = mr.initialize(value.images);
     const count = mr.length(ranges);
     const split = ranges.length > 1;
@@ -215,11 +218,14 @@ const columns: DataGridColumnDefinition<SeriesSearchItem>[] = [
     caption: 'Series Desc',
     className: styles.description,
     width: 'minmax(0, 1fr)',
-    renderer: ({ value }) => (
-      <span className={styles.clamp} title={value.seriesDescription}>
-        {value.seriesDescription}
-      </span>
-    )
+    renderer: props => {
+      const { value } = props;
+      return (
+        <span className={styles.clamp} title={value.seriesDescription}>
+          {value.seriesDescription}
+        </span>
+      );
+    }
   },
   images,
   {
@@ -230,27 +236,13 @@ const columns: DataGridColumnDefinition<SeriesSearchItem>[] = [
   }
 ];
 
-const DataView: FC<{
-  value: SeriesSearchItem[];
-  selected: string[];
-  onSelectionChange: (id: string, isSelected: boolean) => void;
-}> = props => {
-  const { value, selected, onSelectionChange } = props;
-  return (
-    <DataGrid
-      className={styles.series}
-      label="Series"
-      rowLink={SeriesLink}
-      actions={Operation}
-      itemPrimaryKey="seriesUid"
-      columns={columns}
-      value={value}
-      itemSelectable={true}
-      selectedItems={selected}
-      onSelectionChange={onSelectionChange}
-    />
-  );
-};
+const grid = createResultGrid<SeriesSearchItem>('seriesUid', {
+  className: styles.series,
+  label: 'Series',
+  rowLink: SeriesLink,
+  actions: Operation,
+  columns
+});
 
 const { sortOptions } = searchPages.series;
 
@@ -264,15 +256,12 @@ const SeriesSearchResults: FC<{
   return (
     <SearchResultsView
       list={list}
-      primaryKey="seriesUid"
+      {...grid}
       sortOptions={sortOptions}
-      dataView={DataView}
       refreshable={refreshable}
     >
       {selected.length > 0 && (
-        <>
-          <MyListDropdown resourceType="series" list={list} />
-        </>
+        <MyListDropdown resourceType="series" list={list} />
       )}
     </SearchResultsView>
   );

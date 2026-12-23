@@ -19,13 +19,14 @@ import type {
   DataGridRenderer,
   RowLinkProps
 } from '#components/DataGrid.tsx';
-import DataGrid from '#components/DataGrid.tsx';
 import Dialog from '#components/Dialog.tsx';
 import DropdownButton from '#components/DropdownButton.tsx';
 import Icon from '#components/Icon.tsx';
 import MenuItem from '#components/MenuItem.tsx';
 import MyListDropdown from '#components/MyListDropdown.tsx';
-import SearchResultsView from '#components/SearchResultsView.tsx';
+import SearchResultsView, {
+  createResultGrid
+} from '#components/SearchResultsView.tsx';
 import { searchPages } from '#utils/searchPresets.ts';
 import { namedProjectTags } from '#utils/projectTags.ts';
 import { PhysicalTag } from '#components/Tag.tsx';
@@ -42,7 +43,8 @@ import { useAccessibleProject } from '#utils/accessible.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
 import { PatientInfo, Tags, Times } from './SearchResultRenderer.tsx';
 
-const ProjectName: DataGridRenderer<CaseSearchItem> = ({ value }) => {
+const ProjectName: DataGridRenderer<CaseSearchItem> = props => {
+  const { value } = props;
   const project = useAccessibleProject(value.projectId);
   return (
     <ResultName
@@ -68,7 +70,8 @@ const CaseLink = (props: RowLinkProps<CaseSearchItem>) => {
   );
 };
 
-const CaseActions: DataGridRenderer<CaseSearchItem> = ({ value }) => {
+const CaseActions: DataGridRenderer<CaseSearchItem> = props => {
+  const { value } = props;
   const [expanded, setExpanded] = useState(false);
   const remaining = value.tags.length - 2;
   return (
@@ -120,28 +123,13 @@ const columns: DataGridColumnDefinition<CaseSearchItem>[] = [
   }
 ];
 
-const DataView: FC<{
-  value: CaseSearchItem[];
-  selected: string[];
-  onSelectionChange: (id: string, isSelected: boolean) => void;
-}> = props => {
-  const { value, selected, onSelectionChange } = props;
-
-  return (
-    <DataGrid
-      className={styles.cases}
-      label="Cases"
-      rowLink={CaseLink}
-      actions={CaseActions}
-      itemPrimaryKey="caseId"
-      columns={columns}
-      value={value}
-      itemSelectable={true}
-      selectedItems={selected}
-      onSelectionChange={onSelectionChange}
-    />
-  );
-};
+const grid = createResultGrid<CaseSearchItem>('caseId', {
+  className: styles.cases,
+  label: 'Cases',
+  rowLink: CaseLink,
+  actions: CaseActions,
+  columns
+});
 
 const { sortOptions } = searchPages.case;
 
@@ -153,8 +141,8 @@ const CaseSearchResultsView: FC<{
   const { selected, selectedItems, changeItems } = useSelection<CaseSearchItem>(
     list.listName
   );
-  const { accessibleProjects } = useLoginUser()!;
   const user = useLoginUser();
+  const { accessibleProjects } = user;
   const queryClient = useQueryClient();
   const [showExportModal, setShowExportModal] = useState(false);
 
@@ -213,9 +201,8 @@ const CaseSearchResultsView: FC<{
   return (
     <SearchResultsView
       list={list}
-      primaryKey="caseId"
+      {...grid}
       sortOptions={sortOptions}
-      dataView={DataView}
       refreshable={refreshable}
     >
       {selected.length > 0 && (

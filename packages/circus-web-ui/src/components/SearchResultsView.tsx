@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import React, { createContext, useEffect, useMemo } from 'react';
+import DataGrid, { type DataGridProps } from './DataGrid.tsx';
 import LoadingIndicator from '#components/LoadingIndicator.tsx';
 import { type ListState, useSelection } from '#utils/searchList.ts';
 import type { ResultsDataView } from './ResultsView.tsx';
@@ -7,6 +8,31 @@ import ResultsView from './ResultsView.tsx';
 
 /** The IDs of the items shown, for the "next" and "previous" buttons */
 export const ResultIdsContext = createContext<string[]>([]);
+
+/** Define once per result type so the grid keeps its identity on re-render. */
+export const createResultGrid = <Item extends object>(
+  primaryKey: keyof Item & string,
+  grid: Pick<
+    DataGridProps<Item>,
+    'columns' | 'label' | 'actions' | 'rowLink' | 'className'
+  >
+) => {
+  const DataView: ResultsDataView<Item> = props => {
+    const { value, selected, onSelectionChange, active } = props;
+    return (
+      <DataGrid
+        {...grid}
+        itemPrimaryKey={primaryKey}
+        value={value}
+        active={active}
+        itemSelectable
+        selectedItems={selected}
+        onSelectionChange={onSelectionChange}
+      />
+    );
+  };
+  return { primaryKey, dataView: DataView };
+};
 
 /**
  * Displays a page of a list.

@@ -1,6 +1,7 @@
 // main server bootstrapping
 
 import { once } from 'node:events';
+import { startAutoRunner } from './auto-runner/start.ts';
 import { parseArgs } from 'node:util';
 import { createStdoutLogger } from '@utrad-ical/circus-lib';
 import type { Logger } from '@utrad-ical/circus-lib';
@@ -100,6 +101,14 @@ const main = async () => {
     const server = await loader.get('apiServer');
     const jobManager = await loader.get('jobManager');
     await jobManager.start();
+    const stopAutoRunner = startAutoRunner({
+      database,
+      logger,
+      jobManager,
+      models: await loader.get('models'),
+      transactionManager: await loader.get('transactionManager'),
+      seriesOrientationResolver: await loader.get('seriesOrientationResolver')
+    });
     const listening = once(server, 'listening');
     server.listen(appOptions.port, appOptions.host);
     await listening;
@@ -121,6 +130,7 @@ const main = async () => {
     const shutdown = async () => {
       logger.info('CIRCUS API server terminating');
       server.close();
+      await stopAutoRunner();
       await jobManager.stop();
       process.exit(0);
     };

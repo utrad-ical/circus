@@ -85,8 +85,23 @@ export const execute = async (
         (status === 'finished' ? 'Results saved' : 'Job cancelled')
     );
     const now = new Date();
+    // A runner timeout or lost request is not proof that the CAD stopped.
+    const terminal = files.cursor.terminal;
+    const retryable =
+      job.autoRun &&
+      status === 'failed' &&
+      !execution.cancelRequested &&
+      terminal &&
+      terminal.exitCode !== null;
     const saved = await jobs.updateOne(owner, {
-      $set: { status, finishedAt: now, updatedAt: now, results, errorMessage },
+      $set: {
+        status,
+        finishedAt: now,
+        updatedAt: now,
+        results,
+        errorMessage,
+        ...(retryable && { 'autoRun.retryable': true })
+      },
       $unset: {
         'execution.unreachableSince': '',
         'execution.cancelRequested': ''

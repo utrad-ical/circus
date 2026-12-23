@@ -250,6 +250,11 @@ const MainNav: FC<{}> = props => {
                 name="Users"
                 link="/admin/user"
               />
+              <NavSubMenu
+                icon="material-lock"
+                name="Permissions"
+                link="/admin/permissions"
+              />
               <NavMenuHeader>CIRCUS DB</NavMenuHeader>
               <NavSubMenu
                 icon="material-school"

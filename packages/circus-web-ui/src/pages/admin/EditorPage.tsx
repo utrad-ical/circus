@@ -13,7 +13,6 @@ import type {
   DataGridRenderer
 } from '#components/DataGrid.tsx';
 import DataGrid from '#components/DataGrid.tsx';
-import Icon from '#components/Icon.tsx';
 import ResultsView, { defaultLimit } from '#components/ResultsView.tsx';
 import React, {
   type ReactNode,
@@ -31,14 +30,11 @@ import { api } from '#utils/api.ts';
 import { useLoginManager } from '#utils/loginManager.ts';
 import AdminContainer from './AdminContainer.tsx';
 
-type Subtitle = { icon?: string; title: string };
-
 const EditorPage = <Item extends object>(props: {
   listColumns: DataGridColumnDefinition<Item>[];
   listActions?: DataGridRenderer<Item>;
   resource: { endPoint: string; primaryKey: keyof Item & string };
   title: string;
-  subtitles?: Subtitle[];
   targetName?: (item: Item) => string;
   icon: string;
   makeEmptyItem: () => object;
@@ -64,7 +60,6 @@ const EditorPage = <Item extends object>(props: {
     listActions,
     resource,
     title,
-    subtitles,
     targetName,
     icon,
     makeEmptyItem,
@@ -121,7 +116,8 @@ const EditorPage = <Item extends object>(props: {
 
     const args = {
       method: target ? 'patch' : 'post',
-      data: item,
+      // New groups also need initial values for permissions edited separately.
+      data: editing?.isNew ? { ...editing.item, ...item } : item,
       handleErrors: [400]
     };
     try {
@@ -184,7 +180,6 @@ const EditorPage = <Item extends object>(props: {
           target={targetTitle}
           properties={editorProperties}
           excludeProperty={target ? resource.primaryKey : undefined}
-          subtitles={subtitles}
           onSaveClick={commitItem}
           onCancelClick={handleCancelClick}
           errorMessage={errorMessage}
@@ -204,7 +199,7 @@ const pickProperties = (
   // Remove keys not in the editor property list
   const source = item as Record<string, unknown>;
   const result: Record<string, unknown> = {};
-  for (const p of properties.flat()) {
+  for (const p of properties) {
     if (typeof p === 'object') result[p.key] = source[p.key];
   }
   return result;
@@ -238,7 +233,6 @@ const Editor: React.FC<{
   onSaveClick: (item: Record<string, unknown>) => void;
   onCancelClick: () => void;
   excludeProperty?: string;
-  subtitles?: Subtitle[];
   errorMessage?: string;
 }> = props => {
   const {
@@ -249,7 +243,6 @@ const Editor: React.FC<{
     onSaveClick = () => {},
     onCancelClick = () => {},
     excludeProperty,
-    subtitles,
     errorMessage
   } = props;
 
@@ -282,35 +275,12 @@ const Editor: React.FC<{
         )}
       </PanelHeader>
       <PanelBody>
-        {subtitles ? (
-          subtitles.map((subtitle, i) => (
-            <React.Fragment key={i}>
-              {i > 0 && <hr />}
-              <div className={styles.subTitle}>
-                {subtitle.icon && (
-                  <>
-                    <Icon icon={subtitle.icon} />
-                    &nbsp;
-                  </>
-                )}
-                {subtitle.title}
-              </div>
-              <PropertyEditor
-                value={currentData}
-                complaints={complaints ?? undefined}
-                properties={filteredProperties(properties[i])}
-                onChange={setCurrentData}
-              />
-            </React.Fragment>
-          ))
-        ) : (
-          <PropertyEditor
-            value={currentData}
-            complaints={complaints ?? undefined}
-            properties={filteredProperties(properties)}
-            onChange={setCurrentData}
-          />
-        )}
+        <PropertyEditor
+          value={currentData}
+          complaints={complaints ?? undefined}
+          properties={filteredProperties(properties)}
+          onChange={setCurrentData}
+        />
         {errorMessage && (
           <>
             <hr />

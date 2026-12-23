@@ -19,6 +19,8 @@ import LoadingBar from '#components/LoadingBar.tsx';
 import LoadingIndicator from '#components/LoadingIndicator.tsx';
 import AdminIndex from '#pages/admin/AdminIndex.tsx';
 import GeneralAdmin from '#pages/admin/GeneralAdmin.tsx';
+import PermissionsAdmin from '#pages/admin/PermissionsAdmin.tsx';
+import type { Axis } from '#pages/admin/permissions.ts';
 import GroupAdmin from '#pages/admin/GroupAdmin.tsx';
 import PluginAdmin from '#pages/admin/PluginAdmin.tsx';
 import JobRunnersAdmin from '#pages/admin/JobRunnersAdmin.tsx';
@@ -404,6 +406,28 @@ const pluginJobDetailRoute = createRoute({
   component: PluginJobDetail
 });
 
+const permissionsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'admin/permissions',
+  validateSearch: (
+    search: Record<string, unknown>
+  ): { by?: Axis; id?: string } => ({
+    by: search.by === 'plugin' || search.by === 'project' ? search.by : 'group',
+    id:
+      typeof search.id === 'number'
+        ? String(search.id)
+        : optionalString(search.id)
+  }),
+  loader: async ({ context: { queryClient } }) => {
+    await Promise.all([
+      queryClient.fetchQuery(allGroupsQuery()),
+      queryClient.fetchQuery(allProjectsQuery()),
+      queryClient.fetchQuery(allPluginsQuery())
+    ]);
+  },
+  component: PermissionsAdmin
+});
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
   oneTimeLoginRoute,
@@ -416,21 +440,23 @@ const routeTree = rootRoute.addChildren([
     page('new-job/$seriesUid', CreateNewJob),
     page('admin', AdminIndex),
     page('admin/general', GeneralAdmin, [load(serverParamsQuery)], true),
+    permissionsRoute,
     adminListPage('admin/group', GroupAdmin, 'admin/groups', [
       load(domainsQuery),
-      load(globalPrivilegesQuery),
-      load(allProjectsQuery),
-      load(allPluginsQuery)
+      load(globalPrivilegesQuery)
     ]),
     adminListPage('admin/user', UserAdmin, 'admin/users', [
       load(allGroupsQuery)
     ]),
-    adminListPage('admin/project', ProjectAdmin, 'admin/projects'),
+    adminListPage('admin/project', ProjectAdmin, 'admin/projects', [
+      load(allGroupsQuery)
+    ]),
     page('admin/job-runners', JobRunnersAdmin, [
       load(jobRunnersQuery),
       load(allPluginsQuery)
     ]),
     adminListPage('admin/plugins', PluginAdmin, 'admin/plugins', [
+      load(allGroupsQuery),
       load(jobRunnersQuery),
       load(allPluginsQuery)
     ]),

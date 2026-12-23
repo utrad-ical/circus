@@ -1,3 +1,4 @@
+import { ProjectPermissions } from './PermissionLinks.tsx';
 import type { Project, ProjectCreate } from '@utrad-ical/circus-api-schema';
 import { selectEditor } from '#components/Select.tsx';
 import EditorPage from './EditorPage.tsx';
@@ -92,6 +93,7 @@ const ProjectAdmin: React.FC<{}> = props => {
       resource={{ endPoint: 'admin/projects', primaryKey: 'projectId' }}
       editorProperties={editorProperties}
       listColumns={listColumns}
+      listActions={ProjectPermissions}
       makeEmptyItem={makeEmptyItem}
     />
   );

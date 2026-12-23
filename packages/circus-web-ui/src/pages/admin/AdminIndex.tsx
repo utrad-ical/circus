@@ -33,6 +33,7 @@ const AdminIndex: React.FC = () => {
       <div className={styles.row}>
         <Btn to="/admin/group" link="Groups" glyph="material-groups" />
         <Btn to="/admin/user" link="Users" glyph="material-person" />
+        <Btn to="/admin/permissions" link="Permissions" glyph="material-lock" />
       </div>
       <h3>CIRCUS DB</h3>
       <div className={styles.row}>

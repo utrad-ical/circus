@@ -12,7 +12,9 @@ import {
 } from '#components/ActionPopover.tsx';
 import Icon from '#components/Icon.tsx';
 import type { UiFields } from '#components/searchCondition/model.ts';
-import SearchConditionBar from '#components/searchCondition/SearchConditionBar.tsx';
+import SearchConditionBar, {
+  SearchFrame
+} from '#components/searchCondition/SearchConditionBar.tsx';
 import Tooltip from '#components/Tooltip.tsx';
 import type { ListSearch } from '#utils/listView.ts';
 import { useLoginManager } from '#utils/loginManager.ts';
@@ -90,90 +92,84 @@ const SearchPanel: FC<{
   };
 
   return (
-    <search className={styles.panel}>
-      <Icon icon="material-search" className={styles.searchIcon} />
-      <div>
-        <SearchConditionBar
-          fields={fields}
-          schemaFields={schemaFields}
-          value={node}
-          onChange={handleChange}
-          actions={
-            <Tooltip content={presetAction} delay={200}>
-              <ActionPopover
-                key={presetName}
-                size="small"
-                variant="link"
-                align="end"
-                title={
-                  <Icon
-                    icon={
-                      presetName
-                        ? 'material-bookmark-fill'
-                        : 'material-bookmark'
-                    }
-                  />
-                }
-                aria-label={presetAction}
-                popupLabel={presetAction}
-                className={styles.bookmark}
-                pressed={!!presetName}
-                disabled={!presetName && (!query || !!error)}
-              >
-                {presetName ? (
-                  <ConfirmPanel
-                    heading="Remove search preset?"
-                    submitLabel="Remove"
-                    onSubmit={remove}
-                  >
-                    Remove <strong>{presetName}</strong> from your saved
-                    searches?
-                  </ConfirmPanel>
-                ) : (
-                  <NameEditor
-                    heading="Save search preset"
-                    icon="material-bookmark"
-                    value={defaultName}
-                    submitLabel="Save"
-                    validate={name => (name.length ? null : 'Enter a name.')}
-                    note={name =>
-                      exists(name)
-                        ? `The search preset “${name}” will be overwritten.`
-                        : 'A new search preset will be created.'
-                    }
-                    confirmation={name =>
-                      name !== defaultName && exists(name)
-                        ? {
-                            heading: 'Overwrite search preset?',
-                            submitLabel: 'Overwrite',
-                            message: (
-                              <>
-                                Replace the saved search settings for{' '}
-                                <strong>{name}</strong>?
-                              </>
-                            )
-                          }
-                        : undefined
-                    }
-                    onSave={save}
-                  />
-                )}
-              </ActionPopover>
-            </Tooltip>
-          }
-        />
-        {pathPresetName && !preset && (
-          <div className={styles.error}>
-            The preset &ldquo;{pathPresetName}&rdquo; was not found.
-          </div>
-        )}
-        {error && (
-          <div className={styles.error}>
-            The condition could not be read: {error}
-          </div>
-        )}
-      </div>
-    </search>
+    <SearchFrame>
+      <SearchConditionBar
+        fields={fields}
+        schemaFields={schemaFields}
+        value={node}
+        onChange={handleChange}
+        actions={
+          <Tooltip content={presetAction} delay={200}>
+            <ActionPopover
+              key={presetName}
+              size="small"
+              variant="link"
+              align="end"
+              title={
+                <Icon
+                  icon={
+                    presetName ? 'material-bookmark-fill' : 'material-bookmark'
+                  }
+                />
+              }
+              aria-label={presetAction}
+              popupLabel={presetAction}
+              className={styles.bookmark}
+              pressed={!!presetName}
+              disabled={!presetName && (!query || !!error)}
+            >
+              {presetName ? (
+                <ConfirmPanel
+                  heading="Remove search preset?"
+                  submitLabel="Remove"
+                  onSubmit={remove}
+                >
+                  Remove <strong>{presetName}</strong> from your saved searches?
+                </ConfirmPanel>
+              ) : (
+                <NameEditor
+                  heading="Save search preset"
+                  icon="material-bookmark"
+                  value={defaultName}
+                  submitLabel="Save"
+                  validate={name => (name.length ? null : 'Enter a name.')}
+                  note={name =>
+                    exists(name)
+                      ? `The search preset “${name}” will be overwritten.`
+                      : 'A new search preset will be created.'
+                  }
+                  confirmation={name =>
+                    name !== defaultName && exists(name)
+                      ? {
+                          heading: 'Overwrite search preset?',
+                          submitLabel: 'Overwrite',
+                          message: (
+                            <>
+                              Replace the saved search settings for{' '}
+                              <strong>{name}</strong>?
+                            </>
+                          )
+                        }
+                      : undefined
+                  }
+                  onSave={save}
+                />
+              )}
+            </ActionPopover>
+          </Tooltip>
+        }
+      />
+      {pathPresetName && !preset && (
+        <div className={styles.error}>
+          The preset &ldquo;{pathPresetName}&rdquo; was not found.
+        </div>
+      )}
+      {error && (
+        <div className={styles.error}>
+          The condition could not be read: {error}
+        </div>
+      )}
+    </SearchFrame>
   );
 };
 

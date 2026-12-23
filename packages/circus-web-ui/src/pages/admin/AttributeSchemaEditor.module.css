@@ -40,9 +40,7 @@
 }
 .required,
 .row .remove {
-  height: calc(
-    (var(--line-height) * 1em) + 2 * var(--control-padding-block) + 2px
-  );
+  height: var(--control-height);
 }
 .row .remove {
   grid-column: -2;

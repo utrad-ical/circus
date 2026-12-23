@@ -1,10 +1,10 @@
 import { isDeepStrictEqual } from 'node:util';
 import {
-  type AutoRule,
-  type AutoRunnerPreview,
-  type AutoRunnerSettings,
+  type AutoRuleCreate,
+  type AutoRunPreview,
+  type AutoRunSettings,
   type ExecutableTime,
-  autoRunnerUser,
+  autoRunUser,
   compileInputFilter,
   inputFields,
   inputFilterAt,
@@ -15,9 +15,10 @@ import {
   prepareJobInputs
 } from '../api/plugin-jobs/createPluginJob.ts';
 import type { Models, ModelEntries } from '../interface.ts';
+import { settingsKey } from './settings.ts';
 import type { Deps } from '../typings/middlewares.ts';
 
-export type AutoRunnerDeps = Pick<
+export type AutoRunDeps = Pick<
   Deps,
   | 'models'
   | 'database'
@@ -60,7 +61,9 @@ type Candidate = Pick<
   | Exclude<keyof typeof inputFields, 'imageCount' | 'inputImageCount'>
 > & { updatedAt: Date };
 
-const inputMatchers = (rule: AutoRule, plugin: ModelEntries['plugin']) =>
+type ScanRule = AutoRuleCreate & { ruleId?: string; updatedAt?: Date };
+
+const inputMatchers = (rule: AutoRuleCreate, plugin: ModelEntries['plugin']) =>
   rule.filters.map((text, index) => {
     const filter = compileInputFilter(text);
     const required = compileInputFilter(inputFilterAt(plugin.inputs, index));
@@ -87,8 +90,8 @@ const selectInputs = async (
     const candidates = study.filter(
       s => s.seriesUid !== primary.seriesUid && matches[i](s)
     );
-    if (!candidates.length) return 'No match for input ' + (i + 1);
-    if (candidates.length > 1) return 'Multiple matches for input ' + (i + 1);
+    if (!candidates.length) return 'No match for Series #' + i;
+    if (candidates.length > 1) return 'Multiple matches for Series #' + i;
     const [next] = candidates;
     if (selected.some(s => s.seriesUid === next.seriesUid))
       return 'Repeated input series';
@@ -98,13 +101,13 @@ const selectInputs = async (
 };
 
 const evaluate = async (
-  deps: AutoRunnerDeps,
+  deps: AutoRunDeps,
   models: Models,
-  settings: AutoRunnerSettings,
-  rule: AutoRule,
+  settings: AutoRunSettings,
+  rule: ScanRule,
   primary: Candidate,
   now: Date,
-  version?: number
+  settingsUpdatedAt?: Date
 ) => {
   const { ruleId, pluginId, priority, maxRetries } = rule;
   const { seriesUid, seriesDate, domain } = primary;
@@ -127,31 +130,35 @@ const evaluate = async (
   const history: Pick<
     ModelEntries['pluginJob'],
     'series' | 'status' | 'autoRun'
-  >[] = await models.pluginJob.aggregate([
-    {
-      $match: {
-        // Make the partial index predicate explicit for the MongoDB planner.
-        autoRun: { $exists: true },
-        'autoRun.ruleId': ruleId,
-        pluginId,
-        'autoRun.primarySeriesUid': seriesUid
-      }
-    },
-    { $sort: { 'autoRun.attempt': 1 } },
-    { $project: { status: 1, autoRun: 1, series: 1 } }
-  ]);
+  >[] = !ruleId
+    ? []
+    : await models.pluginJob.aggregate([
+        {
+          $match: {
+            // Make the partial index predicate explicit for the MongoDB planner.
+            autoRun: { $exists: true },
+            'autoRun.ruleId': ruleId,
+            pluginId,
+            'autoRun.primarySeriesUid': seriesUid
+          }
+        },
+        { $sort: { 'autoRun.attempt': 1 } },
+        { $project: { status: 1, autoRun: 1, series: 1 } }
+      ]);
   if (history.some(j => j.status !== 'failed')) return 'Already registered';
   if (history.length > maxRetries) return 'Retry limit reached';
   if (history.some(j => !j.autoRun?.retryable)) return 'Stop not confirmed';
 
-  const register = version !== undefined;
+  const register = settingsUpdatedAt !== undefined;
   if (register) {
-    // The scan cursor can outlive a settings change or an image import.
-    const [current] = await models.autoRunner.aggregate([
-      { $match: { key: 'settings', version } },
-      { $project: { _id: 1 } }
-    ]);
-    if (!current) return 'Settings changed';
+    // A scan can outlive an edit to the global settings or an individual rule.
+    const current = await models.serverParam.findById(settingsKey);
+    if (current?.updatedAt.getTime() !== settingsUpdatedAt.getTime())
+      return 'Settings changed';
+    if (!ruleId) throw new Error('Missing rule ID');
+    const latest = await models.autoRunRule.findById(ruleId);
+    if (!latest || latest.updatedAt.getTime() !== rule.updatedAt?.getTime())
+      return 'Rule changed';
     const fresh = await models.series.findById(seriesUid);
     if (!fresh || fresh.updatedAt.getTime() !== primary.updatedAt.getTime())
       return 'Series changed';
@@ -161,7 +168,8 @@ const evaluate = async (
   const countError = seriesCountError(plugin.inputs, rule.filters.length);
   if (countError) return countError;
   const matches = inputMatchers(rule, plugin);
-  if (!matches[0](primary)) return 'Primary does not meet plug-in requirements';
+  if (!matches[0](primary))
+    return 'Target series does not meet plug-in requirements';
   const selected = await selectInputs(models, primary, matches, settledBy);
   if (typeof selected === 'string') return selected;
   if (!deps.jobManager.canRegister(pluginId))
@@ -180,12 +188,12 @@ const evaluate = async (
   );
   if (history.length && !isDeepStrictEqual(history[0].series, series))
     return 'Inputs changed since first attempt';
-  if (register) {
+  if (register && ruleId) {
     await enqueueJob(models, deps.jobManager, {
       series,
       pluginId,
       priority,
-      userEmail: autoRunnerUser,
+      userEmail: autoRunUser,
       autoRun: {
         ruleId,
         ruleName: rule.name,
@@ -198,16 +206,20 @@ const evaluate = async (
 };
 
 type ScanMode =
-  | { version: number; signal?: AbortSignal }
-  | { previewDomains: string[] };
+  | {
+      updatedAt: Date;
+      rules: (ModelEntries['autoRunRule'] & { updatedAt: Date })[];
+      signal?: AbortSignal;
+    }
+  | { previewDomains: string[]; rule: AutoRuleCreate & { ruleId?: string } };
 
 export const scan = async (
-  deps: AutoRunnerDeps,
-  settings: AutoRunnerSettings,
+  deps: AutoRunDeps,
+  settings: AutoRunSettings,
   mode: ScanMode,
   clock = () => new Date()
-): Promise<AutoRunnerPreview> => {
-  const result: AutoRunnerPreview = {
+): Promise<AutoRunPreview> => {
+  const result: AutoRunPreview = {
     matched: 0,
     eligible: 0,
     reasons: {},
@@ -217,7 +229,8 @@ export const scan = async (
   const now = clock();
   if (!preview && (!settings.enabled || !withinTime(settings.time, now)))
     return result;
-  const rules = settings.rules
+  const candidates: ScanRule[] = preview ? [mode.rule] : mode.rules;
+  const rules = candidates
     .filter(r => preview || (r.enabled && withinTime(r.time, now)))
     .map(rule => ({ rule, matches: compileInputFilter(rule.filters[0]) }));
   if (!rules.length) return result;
@@ -259,7 +272,7 @@ export const scan = async (
                 rule,
                 primary,
                 clock(),
-                mode.version
+                mode.updatedAt
               )
             );
       } catch (err) {

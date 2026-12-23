@@ -1,4 +1,4 @@
-export * from './autoRunner.ts';
+export * from './autoRun.ts';
 export {
   caseDetail,
   caseSearchResult,

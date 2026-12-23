@@ -4,7 +4,7 @@ import type { Disposable } from '@utrad-ical/circus-lib';
 import type { CollectionAccessor } from './db/createCollectionAccessor.ts';
 import type * as mongo from 'mongodb';
 import type {
-  autoRunnerDoc,
+  autoRuleDoc,
   clinicalCaseDoc,
   groupDoc,
   myListDoc,
@@ -49,7 +49,7 @@ export type DicomTagReader = (
 type DocOf<S extends z.ZodType> = Omit<z.output<S>, 'createdAt' | 'updatedAt'>;
 
 export interface ModelEntries {
-  autoRunner: DocOf<typeof autoRunnerDoc>;
+  autoRunRule: DocOf<typeof autoRuleDoc>;
   user: DocOf<typeof userDoc>;
   group: DocOf<typeof groupDoc>;
   project: DocOf<typeof projectDoc>;

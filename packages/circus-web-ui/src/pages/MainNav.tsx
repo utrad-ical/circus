@@ -274,8 +274,8 @@ const MainNav: FC<{}> = props => {
               />
               <NavSubMenu
                 icon="material-autorenew"
-                name="Auto Runner"
-                link="/admin/auto-runner"
+                name="Auto Run"
+                link="/admin/auto-run"
               />
               <NavSubMenu
                 icon="material-pending_actions"

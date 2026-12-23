@@ -2,7 +2,7 @@ import React from 'react';
 import type { ExecutableTime } from '@utrad-ical/circus-api-schema';
 import Button from '#components/Button.tsx';
 import Input from '#components/Input.tsx';
-import styles from './AutoRunnerAdmin.module.css';
+import styles from './AutoRunAdmin.module.css';
 
 const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -14,7 +14,7 @@ const ExecutableTimeEditor = (props: {
   const { enabled, weekdays, start, end } = value;
   return (
     <div className={styles.row}>
-      <label>
+      <label className={styles.scheduleToggle}>
         <input
           type="checkbox"
           checked={enabled}

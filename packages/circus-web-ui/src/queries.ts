@@ -2,7 +2,8 @@
 // Errors are shown by the pages or the router, not by `api()`.
 import { queryOptions } from '@tanstack/react-query';
 import type {
-  AutoRunnerView,
+  AutoRule,
+  AutoRunView,
   CaseDetail,
   GlobalPrivileges,
   Group,
@@ -105,10 +106,10 @@ export const serverParamsQuery = () =>
     queryFn: ({ signal }) => get<ServerParams>('admin/server-params', signal)
   });
 
-export const autoRunnerQuery = () =>
+export const autoRunQuery = () =>
   queryOptions({
-    queryKey: ['admin', 'auto-runner'],
-    queryFn: ({ signal }) => get<AutoRunnerView>('admin/auto-runner', signal)
+    queryKey: ['admin', 'auto-run'],
+    queryFn: ({ signal }) => get<AutoRunView>('admin/auto-run', signal)
   });
 
 export const jobRunnersQuery = () =>
@@ -137,6 +138,8 @@ const adminListQuery = <T>(endPoint: string) =>
 
 export const allGroupsQuery = () => adminListQuery<Group>('admin/groups');
 export const allProjectsQuery = () => adminListQuery<Project>('admin/projects');
+export const autoRunRulesQuery = () =>
+  adminListQuery<AutoRule>('admin/auto-run-rules');
 export const allPluginsQuery = () => adminListQuery<Plugin>('admin/plugins');
 
 export interface PageParams {

@@ -1,5 +1,8 @@
 export const up = async db => {
-  await db.collection('autoRunner').createIndex({ key: 1 }, { unique: true });
+  await db.collection('serverParams').createIndex({ key: 1 }, { unique: true });
+  await db
+    .collection('autoRunRules')
+    .createIndex({ ruleId: 1 }, { unique: true });
   await db.collection('series').createIndex({ updatedAt: 1 });
   await db.collection('series').createIndex({ studyUid: 1, domain: 1 });
   await db.collection('pluginJobs').createIndex(

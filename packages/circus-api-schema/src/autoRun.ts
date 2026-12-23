@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { dateField, dockerId } from './formats.ts';
 import { compileInputFilter } from './pluginInputs.ts';
 
-export const autoRunnerUser = '#auto-runner';
+export const autoRunUser = '#auto-run';
+export const autoRunRetryLimit = 2;
 
 const executableTime = z
   .strictObject({
@@ -24,13 +25,15 @@ export const unrestrictedTime = (): ExecutableTime => ({
   end: '00:00'
 });
 
-const autoRule = z.strictObject({
-  ruleId: z.string().min(1).max(64),
+export const autoRuleDoc = z.strictObject({
+  ruleId: z.string().regex(/^[0-7][0-9a-hjkmnp-tv-z]{25}$/),
+  createdAt: dateField(),
+  updatedAt: dateField(),
   name: z.string().trim().min(1).max(128),
   enabled: z.boolean(),
   pluginId: dockerId(),
   priority: z.union([z.literal(-10), z.literal(0), z.literal(10)]),
-  maxRetries: z.int().nonnegative(),
+  maxRetries: z.int().nonnegative().max(autoRunRetryLimit),
   time: executableTime,
   filters: z
     .array(
@@ -47,53 +50,53 @@ const autoRule = z.strictObject({
     )
     .min(1)
 });
-export type AutoRule = z.infer<typeof autoRule>;
+export const autoRuleCreate = autoRuleDoc.omit({
+  ruleId: true,
+  createdAt: true,
+  updatedAt: true
+});
+export const autoRulePatch = autoRuleCreate
+  .partial()
+  .extend({ updatedAt: dateField() });
+export type AutoRule = z.input<typeof autoRuleDoc>;
+export type AutoRuleCreate = z.infer<typeof autoRuleCreate>;
 
-export const autoRunnerSettings = z
+export const autoRunSettings = z
   .strictObject({
     enabled: z.boolean(),
-    intervalSeconds: z.int().positive().max(86400),
     waitMinutes: z.int().nonnegative(),
     maxAgeMinutes: z.int().positive(),
     maxAcquisitionAgeHours: z.int().positive().nullable(),
-    time: executableTime,
-    rules: z.array(autoRule)
+    time: executableTime
   })
-  .refine(
-    s => s.waitMinutes < s.maxAgeMinutes,
-    'The waiting period must be shorter than the registration window.'
-  )
-  .refine(
-    s => new Set(s.rules.map(r => r.ruleId)).size === s.rules.length,
-    'Duplicate rule ID.'
-  );
-export type AutoRunnerSettings = z.infer<typeof autoRunnerSettings>;
+  .refine(s => s.waitMinutes < s.maxAgeMinutes, {
+    path: ['maxAgeMinutes'],
+    message: 'The deadline must be longer than the transfer wait.'
+  });
+export type AutoRunSettings = z.infer<typeof autoRunSettings>;
 
-export const defaultAutoRunnerSettings = (): AutoRunnerSettings => ({
+export const defaultAutoRunSettings = (): AutoRunSettings => ({
   enabled: false,
-  intervalSeconds: 60,
   waitMinutes: 5,
   maxAgeMinutes: 120,
   maxAcquisitionAgeHours: 24,
-  time: unrestrictedTime(),
-  rules: []
+  time: unrestrictedTime()
 });
 
-export const autoRunnerUpdate = z.strictObject({
-  version: z.int().nonnegative(),
-  settings: autoRunnerSettings
+export const autoRunUpdate = z.strictObject({
+  updatedAt: dateField().nullable(),
+  settings: autoRunSettings
+});
+export const autoRunView = autoRunUpdate.extend({ timeZone: z.string() });
+export type AutoRunView = z.input<typeof autoRunView>;
+
+export const autoRunPreviewRequest = z.strictObject({
+  settings: autoRunSettings,
+  rule: autoRuleCreate,
+  ruleId: autoRuleDoc.shape.ruleId.optional()
 });
 
-export const autoRunnerDoc = autoRunnerUpdate.extend({
-  key: z.literal('settings'),
-  createdAt: dateField(),
-  updatedAt: dateField()
-});
-
-export const autoRunnerView = autoRunnerUpdate.extend({ timeZone: z.string() });
-export type AutoRunnerView = z.infer<typeof autoRunnerView>;
-
-export const autoRunnerPreview = z.strictObject({
+export const autoRunPreview = z.strictObject({
   matched: z.int(),
   eligible: z.int(),
   reasons: z.record(z.string(), z.int()),
@@ -105,4 +108,4 @@ export const autoRunnerPreview = z.strictObject({
     })
   )
 });
-export type AutoRunnerPreview = z.infer<typeof autoRunnerPreview>;
+export type AutoRunPreview = z.infer<typeof autoRunPreview>;

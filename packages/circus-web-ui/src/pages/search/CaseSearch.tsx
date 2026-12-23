@@ -1,32 +1,36 @@
-import type { CaseSearchItem } from '@utrad-ical/circus-api-schema';
-import React from 'react';
-import styles from './SearchResults.module.css';
-import { useUrlList } from '#utils/searchList.ts';
-import { searchPages } from '#utils/searchPresets.ts';
-import useSearchCondition from '#pages/search/useSearchCondition.ts';
-import CaseSearchResults from '#pages/search/CaseSearchResults.tsx';
-import CaseSearchCondition from '#pages/search/CaseSearchCondition.tsx';
-import Icon from '#components/Icon.tsx';
+import React, { type FC, useMemo } from 'react';
+import ProjectSelectorMultiple from '#components/ProjectSelectorMultiple.tsx';
+import type { UiField } from '#components/searchCondition/model.ts';
+import { namedProjectTags } from '#utils/projectTags.ts';
+import { caseUiFields } from '#utils/searchFields.ts';
+import useLoginUser from '#utils/useLoginUser.ts';
+import SearchPage from './SearchPage.tsx';
+import CaseSearchResults from './CaseSearchResults.tsx';
 
-const CaseSearch = () => {
-  const { filter, preset } = useSearchCondition('case');
-  const { endPoint, defaultSort } = searchPages.case;
-  const list = useUrlList<CaseSearchItem>({
-    listName: 'case',
-    endPoint,
-    filter,
-    defaultSort,
-    searchName: 'case',
-    preset
-  });
+const CaseSearch: FC = () => {
+  const { accessibleProjects } = useLoginUser();
+  const fields = useMemo(() => {
+    const projects = Object.fromEntries(
+      accessibleProjects.map(p => [p.projectId, p.project.projectName])
+    );
+    const tags = new Set(
+      accessibleProjects.flatMap(p =>
+        namedProjectTags(p.project.tags).map(t => t.name)
+      )
+    );
+    const selector: UiField['selector'] = props => (
+      <ProjectSelectorMultiple projects={accessibleProjects} {...props} />
+    );
+    return caseUiFields(projects, selector, [...tags]);
+  }, [accessibleProjects]);
   return (
-    <div className={styles.page}>
-      <h1>
-        <Icon icon="circus-case" /> Case Search
-      </h1>
-      <CaseSearchCondition />
-      <CaseSearchResults list={list} />
-    </div>
+    <SearchPage
+      name="case"
+      title="Case Search"
+      icon="circus-case"
+      fields={fields}
+      results={CaseSearchResults}
+    />
   );
 };
 

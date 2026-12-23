@@ -1,32 +1,20 @@
-import type { SeriesSearchItem } from '@utrad-ical/circus-api-schema';
-import React from 'react';
-import styles from './SearchResults.module.css';
-import { useUrlList } from '#utils/searchList.ts';
-import { searchPages } from '#utils/searchPresets.ts';
-import useSearchCondition from '#pages/search/useSearchCondition.ts';
-import SeriesSearchCondition from './SeriesSearchCondition.tsx';
+import React, { type FC, useMemo } from 'react';
+import { seriesUiFields } from '#utils/searchFields.ts';
+import useLoginUser from '#utils/useLoginUser.ts';
+import SearchPage from './SearchPage.tsx';
 import SeriesSearchResults from './SeriesSearchResults.tsx';
-import Icon from '#components/Icon.tsx';
 
-const SeriesSearch = () => {
-  const { filter, preset } = useSearchCondition('series');
-  const { endPoint, defaultSort } = searchPages.series;
-  const list = useUrlList<SeriesSearchItem>({
-    listName: 'series',
-    endPoint,
-    filter,
-    defaultSort,
-    searchName: 'series',
-    preset
-  });
+const SeriesSearch: FC = () => {
+  const { domains } = useLoginUser();
+  const fields = useMemo(() => seriesUiFields(domains), [domains]);
   return (
-    <div className={styles.page}>
-      <h1>
-        <Icon icon="circus-series" /> Series Search
-      </h1>
-      <SeriesSearchCondition />
-      <SeriesSearchResults list={list} />
-    </div>
+    <SearchPage
+      name="series"
+      title="Series Search"
+      icon="circus-series"
+      fields={fields}
+      results={SeriesSearchResults}
+    />
   );
 };
 

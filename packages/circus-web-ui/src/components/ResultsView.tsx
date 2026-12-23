@@ -1,19 +1,12 @@
 import type { ReactNode, ComponentType } from 'react';
 import React, { type FC } from 'react';
+import { limitOptions } from '#utils/listView.ts';
 import Select from '#components/Select.tsx';
 import Pagination from '#components/Pagination.tsx';
 import AutoReloadSwitch from './AutoReloadSwitch.tsx';
 import Icon from '#components/Icon.tsx';
 import classnames from 'classnames';
 import styles from './SearchResultsView.module.css';
-
-const limitOptions = [10, 20, 50, 100, 200].map(String);
-
-export const defaultLimit = 20;
-
-/** Whether the value is one of the items-per-page choices */
-export const isValidLimit = (limit: number) =>
-  limitOptions.includes(String(limit));
 
 const ItemsPerPageOptionRenderer: FC<{ caption: number }> = props => (
   <>{props.caption} items</>

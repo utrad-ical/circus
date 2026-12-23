@@ -8,44 +8,20 @@ import {
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { atom, getDefaultStore, useAtom } from 'jotai';
 import { useEffect, useMemo, useState } from 'react';
-import { defaultLimit, isValidLimit } from '#components/ResultsView.tsx';
+import {
+  defaultLimit,
+  listView,
+  type ListSearch,
+  type ListView
+} from './listView.ts';
+import useLoginUser from './useLoginUser.ts';
 import { api } from '#utils/api.ts';
-import { type PresetSearchName, searchPages } from '#utils/searchPresets.ts';
-
-/**
- * How a list is shown: the sort order (e.g., `-createdAt` for descending),
- * the page and the number of items per page.
- */
-export interface ListView {
-  sort: string;
-  page: number;
-  limit: number;
-}
-
-/** A list shown in the URL; the defaults are left out */
-export interface ListSearch {
-  q?: string;
-  sort?: string;
-  page?: number;
-  limit?: number;
-}
-
-export const optionalString = (value: unknown) =>
-  typeof value === 'string' ? value : undefined;
-
-export const validateListSearch = (
-  search: Record<string, unknown>
-): ListSearch => {
-  const sort = optionalString(search.sort);
-  const page = Number(search.page);
-  const limit = Number(search.limit);
-  return {
-    q: optionalString(search.q),
-    sort: sort && /^-?[\w.]+$/.test(sort) ? sort : undefined,
-    page: Number.isInteger(page) && page > 1 ? page : undefined,
-    limit: isValidLimit(limit) && limit !== defaultLimit ? limit : undefined
-  };
-};
+import {
+  type PresetSearchName,
+  type ResolvedSearch,
+  resolveSearch,
+  searchPages
+} from './searchPresets.ts';
 
 /** `-createdAt` → `{"createdAt":-1}` */
 const sortToJson = (sort: string) =>
@@ -181,33 +157,48 @@ export interface ListState<T> {
   refresh: () => void;
 }
 
-/**
- * A list whose view is in the URL (`sort`, `page`, `limit`).
- * @param filter `undefined` searches nothing (e.g., an invalid condition).
- * @param searchName The name to remember the last search, for search pages.
- * @param preset The preset of the page, whose view is the default there.
- *   Another sort order or page size leaves the preset.
- */
-export const useUrlList = <T>(options: {
+interface UrlListOptions {
   listName: string;
   endPoint: string;
   filter: object | undefined;
   defaultSort: string;
   refetchInterval?: number;
-  searchName?: PresetSearchName;
-  preset?: { query: string; sort?: string; limit?: number };
-}): ListState<T> => {
-  const { listName, endPoint, filter, searchName, preset } = options;
+}
+
+/** A list without a condition bar, such as a job queue or My List. */
+export const useUrlList = <T>(options: UrlListOptions) => {
+  const search = useSearch({ strict: false }) as ListSearch;
+  return useNavigableList<T>(options, search);
+};
+
+export const useSearchList = <T>(searchName: PresetSearchName) => {
   const search = useSearch({ strict: false }) as ListSearch;
   const { presetName } = useParams({ strict: false });
+  const user = useLoginUser();
+  const condition = resolveSearch(
+    searchName,
+    search,
+    presetName,
+    user?.preferences
+  );
+  const { endPoint, defaultSort } = searchPages[searchName];
+  const list = useNavigableList<T>(
+    { listName: searchName, endPoint, defaultSort, filter: condition.filter },
+    search,
+    condition
+  );
+  return { list, condition };
+};
+
+const useNavigableList = <T>(
+  options: UrlListOptions,
+  search: ListSearch,
+  condition?: ResolvedSearch
+): ListState<T> => {
+  const { listName, endPoint, filter } = options;
   const navigate = useNavigate();
-  const defaultSort = preset?.sort ?? options.defaultSort;
-  const defaultLimitHere = preset?.limit ?? defaultLimit;
-  const view: ListView = {
-    sort: search.sort ?? defaultSort,
-    page: search.page ?? 1,
-    limit: search.limit ?? defaultLimitHere
-  };
+  const { searchName, presetName, preset } = condition ?? {};
+  const view = condition?.view ?? listView(search, options.defaultSort);
   const list = useListQuery<T>(
     listName,
     endPoint,
@@ -217,27 +208,28 @@ export const useUrlList = <T>(options: {
   );
 
   const changeView = (change: Partial<ListView>) => {
-    const next = { ...view, ...change };
-    // Another order or size starts from the first page
-    if (!('page' in change)) next.page = 1;
-    // A preset is on a search page
-    if (presetName && searchName && !('page' in change)) {
-      const newSearch: ListSearch = {
-        q: (search.q ?? preset?.query) || undefined,
-        sort: next.sort !== options.defaultSort ? next.sort : undefined,
-        limit: next.limit !== defaultLimit ? next.limit : undefined
-      };
-      rememberSearch(searchName, newSearch);
-      setPresetOrigin(searchName, preset ? presetName : undefined);
-      navigate({ to: searchPages[searchName].path, search: newSearch });
+    // Paging stays on the preset. A different sort or limit starts a new search.
+    const leavingPreset = condition && presetName && !('page' in change);
+    const defaults = listView(
+      leavingPreset ? {} : (preset ?? {}),
+      options.defaultSort
+    );
+    const next = { ...view, page: 1, ...change };
+    const newSearch: ListSearch = {
+      q: leavingPreset ? condition.query || undefined : search.q,
+      sort: next.sort !== defaults.sort ? next.sort : undefined,
+      page: next.page > 1 ? next.page : undefined,
+      limit: next.limit !== defaults.limit ? next.limit : undefined
+    };
+    if (leavingPreset) {
+      rememberSearch(condition.searchName, newSearch);
+      setPresetOrigin(condition.searchName, preset?.name);
+      navigate({
+        to: searchPages[condition.searchName].path,
+        search: newSearch
+      });
       return;
     }
-    const newSearch: ListSearch = {
-      q: search.q,
-      sort: next.sort !== defaultSort ? next.sort : undefined,
-      page: next.page > 1 ? next.page : undefined,
-      limit: next.limit !== defaultLimitHere ? next.limit : undefined
-    };
     // Before leaving the page empty, which would bring back the last search
     // (a preset page remembers its condition by itself)
     if (searchName && !presetName)

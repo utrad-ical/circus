@@ -1,33 +1,45 @@
-import type { PluginJobSearchItem } from '@utrad-ical/circus-api-schema';
-import React from 'react';
-import styles from './SearchResults.module.css';
-import { useUrlList } from '#utils/searchList.ts';
-import { searchPages } from '#utils/searchPresets.ts';
-import useSearchCondition from '#pages/search/useSearchCondition.ts';
+import { pluginJobStatus } from '@utrad-ical/circus-api-schema';
+import React, { type FC, useMemo } from 'react';
+import PluginSelectorMultiple from '#components/PluginSelectorMultiple.tsx';
+import type { UiField } from '#components/searchCondition/model.ts';
+import { pluginJobUiFields } from '#utils/searchFields.ts';
+import useLoginUser from '#utils/useLoginUser.ts';
+import SearchPage from './SearchPage.tsx';
 import PluginJobSearchResults from './PluginJobSearchResults.tsx';
-import PluginJobSearchCondition from './PluginJobSearchCondition.tsx';
-import Icon from '#components/Icon.tsx';
 
-const PluginSearch = () => {
-  const { filter, preset } = useSearchCondition('pluginJob');
-  const { endPoint, defaultSort } = searchPages.pluginJob;
-  const list = useUrlList<PluginJobSearchItem>({
-    listName: 'pluginJob',
-    endPoint,
-    filter,
-    defaultSort,
-    searchName: 'pluginJob',
-    preset
-  });
+const PluginJobSearch: FC = () => {
+  const { accessiblePlugins } = useLoginUser();
+  const plugins = useMemo(
+    () =>
+      accessiblePlugins
+        .filter(p => p.roles.includes('readPlugin'))
+        .map(p => p.plugin),
+    [accessiblePlugins]
+  );
+  const fields = useMemo(() => {
+    const selector: UiField['selector'] = props => (
+      <PluginSelectorMultiple
+        plugins={plugins.map(p => ({ pluginId: p.pluginId, plugin: p }))}
+        {...props}
+      />
+    );
+    return pluginJobUiFields(
+      Object.fromEntries(
+        plugins.map(p => [p.pluginId, `${p.pluginName} v.${p.version}`])
+      ),
+      selector,
+      pluginJobStatus.options
+    );
+  }, [plugins]);
   return (
-    <div className={styles.page}>
-      <h1>
-        <Icon icon="circus-job" /> Plug-in Job Search
-      </h1>
-      <PluginJobSearchCondition />
-      <PluginJobSearchResults list={list} />
-    </div>
+    <SearchPage
+      name="pluginJob"
+      title="Plug-in Job Search"
+      icon="circus-job"
+      fields={fields}
+      results={PluginJobSearchResults}
+    />
   );
 };
 
-export default PluginSearch;
+export default PluginJobSearch;

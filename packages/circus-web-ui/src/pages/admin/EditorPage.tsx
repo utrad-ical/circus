@@ -13,7 +13,7 @@ import type {
   DataGridRenderer
 } from '#components/DataGrid.tsx';
 import DataGrid from '#components/DataGrid.tsx';
-import ResultsView, { defaultLimit } from '#components/ResultsView.tsx';
+import ResultsView from '#components/ResultsView.tsx';
 import React, {
   type ReactNode,
   useCallback,
@@ -24,7 +24,7 @@ import React, {
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { adminPageQuery } from '../../queries.ts';
-import type { PageSearch } from '../../router.tsx';
+import { defaultLimit, type PageSearch } from '#utils/listView.ts';
 import styles from './EditorPage.module.css';
 import { api } from '#utils/api.ts';
 import { useLoginManager } from '#utils/loginManager.ts';

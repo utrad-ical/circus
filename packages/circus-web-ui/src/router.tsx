@@ -55,21 +55,20 @@ import SeriesDetail from '#pages/SeriesDetail.tsx';
 import TokenManagement from '#pages/TokenManagement.tsx';
 import { dismissMessagesOnPageChange } from '#utils/messages.ts';
 import { queryClient } from './queryClient.ts';
-import {
-  lastSearch,
-  type ListSearch,
-  optionalString,
-  searchQuery,
-  validateListSearch
-} from '#utils/searchList.ts';
+import { lastSearch, searchQuery } from '#utils/searchList.ts';
 import {
   listPages,
   type PresetSearchName,
-  findPreset,
-  readCondition,
+  resolveSearch,
   searchPages
 } from '#utils/searchPresets.ts';
-import { defaultLimit, isValidLimit } from '#components/ResultsView.tsx';
+import {
+  defaultLimit,
+  listView,
+  optionalString,
+  validateListSearch,
+  validatePageSearch
+} from '#utils/listView.ts';
 import {
   adminPageQuery,
   allGroupsQuery,
@@ -219,21 +218,6 @@ const seriesDetailRoute = createRoute({
   component: SeriesDetail
 });
 
-/** The page and the number of items per page of a list */
-export interface PageSearch {
-  page?: number;
-  limit?: number;
-}
-
-const validatePageSearch = (search: Record<string, unknown>): PageSearch => {
-  const page = Number(search.page);
-  const limit = Number(search.limit);
-  return {
-    page: Number.isInteger(page) && page > 1 ? page : undefined,
-    limit: isValidLimit(limit) && limit !== defaultLimit ? limit : undefined
-  };
-};
-
 /**
  * An admin page with a list (`EditorPage`).
  * @param endPoint The API end point of the list.
@@ -261,12 +245,6 @@ const adminListPage = <TPath extends string>(
     component
   });
 
-const listView = (search: ListSearch, defaultSort: string) => ({
-  sort: search.sort ?? defaultSort,
-  page: search.page ?? 1,
-  limit: search.limit ?? defaultLimit
-});
-
 /**
  * A search page with a condition bar.
  * Opened without a search, it shows the last one.
@@ -276,12 +254,7 @@ const searchPage = <TPath extends string>(
   component: FC,
   searchName: PresetSearchName
 ) => {
-  const {
-    endPoint,
-    fields,
-    defaultSort,
-    path: searchPath
-  } = searchPages[searchName];
+  const { endPoint, path: searchPath } = searchPages[searchName];
   /** The preset in the path, if any */
   const presetOf = (params: object) =>
     (params as { presetName?: string }).presetName;
@@ -298,20 +271,14 @@ const searchPage = <TPath extends string>(
     },
     loaderDeps: ({ search }) => search,
     loader: ({ context: { queryClient }, deps, params }) => {
-      const presetName = presetOf(params);
-      const preset =
-        presetName !== undefined
-          ? findPreset(getLoginUser()?.preferences, searchName, presetName)
-          : undefined;
-      const { filter } = readCondition(deps.q ?? preset?.query ?? '', fields);
-      if (!filter) return; // The page shows the error
-      const search = { ...deps };
-      search.sort ??= preset?.sort;
-      search.limit ??= preset?.limit;
-      // A failure is shown as a message, keeping the page
-      return queryClient.prefetchQuery(
-        searchQuery(endPoint, filter, listView(search, defaultSort))
+      const { filter, view } = resolveSearch(
+        searchName,
+        deps,
+        presetOf(params),
+        getLoginUser()?.preferences
       );
+      if (!filter) return; // The page shows the error
+      return queryClient.prefetchQuery(searchQuery(endPoint, filter, view));
     },
     component
   });

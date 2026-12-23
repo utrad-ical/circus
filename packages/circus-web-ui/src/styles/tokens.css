@@ -10,6 +10,16 @@
 @layer base {
   :root {
     --font-mono: Menlo, Monaco, Consolas, 'Courier New', monospace;
+    --line-height: 1.43;
+    --block-spacing: 22px;
+    --paragraph-spacing: calc(var(--block-spacing) / 2);
+
+    /* Align single-line controls and search expressions. */
+    --control-padding-block: 0.375em;
+    --control-padding-inline: 0.75em;
+    --control-sm-padding-block: 0.35em;
+    --control-sm-padding-inline: 0.7em;
+    --control-sm-font-size: 0.875em;
 
     /*
      * Dark enough that white text wins clearly with any contrast algorithm
@@ -31,6 +41,11 @@
     --tint-base: light-dark(var(--bg), var(--surface));
     --border: light-dark(silver, #505050);
     --border-subtle: light-dark(#dddddd, #383838);
+
+    --invalid-bg: color-mix(in oklch, var(--danger) 10%, var(--tint-base));
+    --danger-bg: color-mix(in oklch, var(--danger) 15%, var(--tint-base));
+    --bookmark-fill: #ffcc26;
+    --bookmark-stroke: light-dark(#926a00, #ffdc6d);
 
     --hover-bg: light-dark(#e9e9e9, #303030);
     --pressed-bg: light-dark(#d4d4d4, #424242);

@@ -3,15 +3,15 @@
   align-items: center;
   justify-content: center;
   gap: 0.35em;
-  --padding-block: 0.375em;
-  padding: var(--padding-block) 0.75em;
+  --padding-block: var(--control-padding-block);
+  padding: var(--padding-block) var(--control-padding-inline);
   /* Icon-only buttons are as tall as buttons with text */
   min-height: calc(1lh + 2 * var(--padding-block) + 2px);
   border: 1px solid var(--border);
   background-color: var(--bg);
   color: var(--text);
   font: inherit;
-  line-height: 1.43;
+  line-height: var(--line-height);
   white-space: nowrap;
   vertical-align: middle;
   cursor: pointer;
@@ -75,9 +75,9 @@
   font-size: 0.875em;
 }
 .small {
-  --padding-block: 0.35em;
-  padding-inline: 0.7em;
-  font-size: 0.875em;
+  --padding-block: var(--control-sm-padding-block);
+  padding-inline: var(--control-sm-padding-inline);
+  font-size: var(--control-sm-font-size);
 }
 .large {
   --padding-block: 0.5em;

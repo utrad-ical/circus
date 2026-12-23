@@ -16,8 +16,8 @@
 
 svg.bookmark,
 .bookmark[aria-pressed='true'] svg {
-  fill: #ffcc26;
-  stroke: light-dark(#926a00, #ffdc6d);
+  fill: var(--bookmark-fill);
+  stroke: var(--bookmark-stroke);
   stroke-width: 72;
   stroke-linejoin: round;
 }

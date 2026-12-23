@@ -1,7 +1,4 @@
-/*
- * Base styles of the whole page, which took over the defaults that
- * Bootstrap 3 (normalize, scaffolding, type, forms, tables) used to set.
- */
+/* Element defaults shared by Web UI and plug-in displays. */
 @layer base {
   /* rem-based sizes, including those of plug-in displays, assume 10px */
   html {
@@ -21,7 +18,7 @@
       'Helvetica Neue', 'Helvetica', 'ヒラギノ角ゴ ProN W3',
       'Hiragino Kaku Gothic ProN', 'メイリオ', Meiryo, sans-serif;
     font-size: 16px;
-    line-height: 1.428571429;
+    line-height: var(--line-height);
     background-color: var(--bg);
     color: var(--text);
   }
@@ -49,14 +46,12 @@
   h1,
   h2,
   h3 {
-    margin-top: 22px;
-    margin-bottom: 11px;
+    margin-block: var(--block-spacing) var(--paragraph-spacing);
   }
   h4,
   h5,
   h6 {
-    margin-top: 11px;
-    margin-bottom: 11px;
+    margin-block: var(--paragraph-spacing);
   }
   h1 {
     font-size: 41px;
@@ -78,12 +73,12 @@
   }
 
   p {
-    margin: 0 0 11px;
+    margin: 0 0 var(--paragraph-spacing);
   }
   ul,
   ol {
     margin-top: 0;
-    margin-bottom: 11px;
+    margin-bottom: var(--paragraph-spacing);
     & ul,
     & ol {
       margin-bottom: 0;
@@ -91,7 +86,7 @@
   }
   dl {
     margin-top: 0;
-    margin-bottom: 22px;
+    margin-bottom: var(--block-spacing);
   }
   dt {
     font-weight: bold;
@@ -103,7 +98,7 @@
     font-size: 87%;
   }
   hr {
-    margin: 22px 0;
+    margin: var(--block-spacing) 0;
     border: 0;
     border-top: 1px solid var(--border);
   }
@@ -142,10 +137,10 @@
   pre {
     display: block;
     overflow: auto;
-    margin: 0 0 11px;
+    margin: 0 0 var(--paragraph-spacing);
     padding: 10.5px;
     font-size: 15px;
-    line-height: 1.428571429;
+    line-height: var(--line-height);
     word-break: break-all;
     overflow-wrap: break-word;
     background-color: var(--surface);
@@ -191,7 +186,7 @@
   legend {
     display: block;
     width: 100%;
-    margin-bottom: 22px;
+    margin-bottom: var(--block-spacing);
     padding: 0;
     font-size: 24px;
     border: 0;

@@ -1,0 +1,35 @@
+.editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.preview {
+  border-radius: 5px;
+  outline: 1px solid var(--border-subtle);
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  > button {
+    font-family: var(--font-mono);
+  }
+}
+
+.shapes {
+  width: 9em;
+  [role='menu'] {
+    max-height: 45dvh;
+    overflow: auto;
+  }
+}
+
+.glyph {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  text-transform: capitalize;
+}

@@ -1,173 +1,146 @@
 # CIRCUS
 
-This is a monorepo that contains all CIRCUS projects.
+CIRCUS is an open-source, web-based platform for developing and evaluating computer-aided detection and diagnosis (CAD) software. Two applications share the same DICOM images.
 
-- **circus-api**: JSON-based REST API server
-- **circus-web-ui**: Front-end code for CIRCUS web UI
-- **circus-rs**: Web-based DICOM viewer with 3D annotation capability
-- **circus-cs-core**: Includes job manager daemon and CS related code
-- **circus-icons**: Icons used by CIRCUS projects
-- **circus-ui-kit**: Includes React-bindings of CIRCUS RS and displays for CS results display
-- **circus-lib**: Code shared among the above projects
+- **CIRCUS DB** lets researchers annotate findings in 2D and 3D, record case and label attributes, and export datasets for training and testing algorithms.
+- **CIRCUS CS** runs CAD plug-ins in Docker containers, displays their results and collects feedback from readers.
 
-## Install
+Both use **CIRCUS RS** to serve DICOM images and display them in the browser.
 
-The easiest way to get CIRCUS working is to use Docker Compose.
-CIRCUS consists of the following containers:
+[User Guide](https://v2.circus-project.net/docs/users/data-structure) · [Administrator Guide](https://v2.circus-project.net/docs/admin/installation) · [Developer Guide](https://v2.circus-project.net/docs/dev)
 
-| Service | Image                           | Description                                              |
-| ------- | ------------------------------- | -------------------------------------------------------- |
-| `mongo` | `mongo:9.0`                     | MongoDB (replica set `rs0`)                              |
-| `api`   | `ghcr.io/utrad-ical/circus-api` | API server, CIRCUS RS, and CS job manager                |
-| `web`   | `ghcr.io/utrad-ical/circus-web` | Web UI served by Caddy, proxying `/api`, `/login`, `/rs` |
+## Installation
 
-See [`compose.yaml`](./compose.yaml) for the available environment variables.
+This repository tracks **CIRCUS 2.0 (alpha)**. Follow the [installation guide](https://v2.circus-project.net/docs/admin/installation) for a new installation or the [migration guide](https://v2.circus-project.net/docs/admin/migration-v2) to upgrade from 1.x.
 
-[`compose.yaml`](./compose.yaml) is the minimal setup to run CIRCUS.
-Only the web UI (port 80) is published on the host; MongoDB, which has no authentication, and the API server are reachable only from the other containers.
+The standard [Docker Compose configuration](./compose.yaml) runs four services on one host.
 
-Put the version of the images in `.env` next to `compose.yaml`:
+| Service      | Role                                                                          |
+| ------------ | ----------------------------------------------------------------------------- |
+| `web`        | Caddy serves the web UI and proxies `/api` and `/rs` to the API server.       |
+| `api`        | Handles API requests, serves images through CIRCUS RS and schedules CAD jobs. |
+| `job-runner` | Starts a separate Docker container for each CAD job.                          |
+| `mongo`      | Stores series metadata, cases, jobs and settings in a MongoDB replica set.    |
+
+Only `web` publishes a port on the host. See [Architecture](https://v2.circus-project.net/docs/admin/architecture) for data storage and [Job Runners](https://v2.circus-project.net/docs/admin/job-runners) for registering plug-ins or running CAD on other machines.
+
+The Compose file is intentionally minimal. Configure [HTTPS, logging and backups](https://v2.circus-project.net/docs/admin/post-installation) for your site.
+
+## Development
+
+These instructions run MongoDB in Docker and the development servers on a Linux host. Install the following tools first.
+
+- Docker Engine with Docker Compose
+- Node.js (24.x starting at 24.19.0, or 26.4.0 and later)
+- [pnpm](https://pnpm.io/installation) at the version pinned in [package.json](./package.json)
 
 ```bash
-CIRCUS_TAG=<version>
-```
-
-Then:
-
-```bash
-docker compose up -d mongo
-
-# Initialize or upgrade the database in a one-off container.
-docker compose run --rm api circus db migrate
-docker compose up -d
-
-# Register a CAD plug-in (Docker image ID without the "sha256:" prefix)
-docker compose exec api circus plugin register <image-id>
-```
-
-`circus` is the administration command of the `api` container; run `docker compose exec api circus` to see all the available commands.
-When developing CIRCUS locally, use `pnpm circus` (e.g., `pnpm circus db migrate`).
-
-The default user is `circus` (password: `circus`).
-
-To use your own configuration, mount your `circus.config.js` at `/var/circus/circus.config.js` in the `api` container
-(the default one is [`docker/api/circus.config.js`](./docker/api/circus.config.js)).
-
-**Follow the instruction below only when you want to install CIRCUS manually or develop CIRCUS itself.**
-
-### Install Requirements
-
-- Node.js (&ge; 24.x)
-- [pnpm](https://pnpm.io/) (the version is pinned by `packageManager` in `package.json`; with [Corepack](https://github.com/nodejs/corepack) it is selected automatically)
-- Docker
-- MongoDB
-
-### Install JavaScript Dependencies
-
-We use [pnpm workspaces](https://pnpm.io/workspaces) to manage the monorepo:
-
-```
-git clone git@github.com:utrad-ical/circus
+git clone https://github.com/utrad-ical/circus.git
 cd circus
 pnpm install
 ```
 
-Packages in this repository depend on each other via `workspace:*`.
-Unlike npm, pnpm does not hoist dependencies, so each package must declare every package it imports in its own `package.json`.
+Run the commands below from the repository root.
 
-### Automated Test, Lint & Code Formatting:
+### Configure the development environment
 
-```bash
-pnpm test
-pnpm run lint-format # or `pnpm run format` to fix (oxfmt)
-pnpm run lint
-pnpm run typecheck
-```
+Create a writable directory for development data outside the repository. Create `.env` at the repository root, replacing the example directory with its absolute path.
 
-### Development Server
-
-For development, use [`compose.dev.yaml`](./compose.dev.yaml) together with `compose.yaml`.
-It builds the images from the source, and publishes MongoDB (`127.0.0.1:27017`) and the API server (`127.0.0.1:8080`) on the host.
-To use both files without `-f`, put these lines in `.env`:
-
-```bash
+```dotenv
 COMPOSE_FILE=compose.yaml:compose.dev.yaml
-# The tag of the images built from the source
 CIRCUS_TAG=dev
+CIRCUS_DATA_DIR=/home/alex/circus-data
+CIRCUS_HTTP_PORT=127.0.0.1:8081
+CIRCUS_RUNNER_TOKEN=
+CIRCUS_MONGO_TEST_URL=mongodb://127.0.0.1:27017/circus-api-test?directConnection=true
 ```
 
-Start only MongoDB in Docker, as the API server and the web UI run on the host, and initialize the database:
+Generate a secret with `openssl rand -hex 32` and paste it after `CIRCUS_RUNNER_TOKEN=`. The API and the job runner share this secret. Compose requires it even when starting only MongoDB.
 
-```bash
-docker compose up -d mongo
-pnpm circus db migrate
-```
+The [development override](./compose.dev.yaml) exposes MongoDB on `127.0.0.1:27017`. The replica set advertises the Docker hostname `mongo`, so clients on the host use `directConnection=true`.
 
-To build and run everything in Docker instead, use `docker compose up -d --build`.
-
-Start the development server:
-
-```bash
-pnpm dev
-```
-
-This starts the following two in parallel. Each output line is prefixed with the package name, and Ctrl+C stops both.
-
-- API server (`packages/circus-api`, port 8080). It runs with `node --watch`, so it restarts when an imported source file (including those in other packages such as circus-lib and circus-rs) changes.
-- Web UI dev server (`packages/circus-web-ui`, port 8081). It proxies `/api`, `/login` and `/rs` (including the WebSocket `/rs/ws`) to the API server.
-
-The ports and the proxy target can be changed with environment variables:
-
-```bash
-PORT=18080 CIRCUS_PORT=18081 DEV_PROXY=http://localhost:18080 pnpm dev
-```
-
-You can also start only one of them with `pnpm -F @utrad-ical/circus-api dev` or `pnpm -F @utrad-ical/circus-web-ui dev`.
-
-To develop the viewer of CIRCUS RS without CIRCUS itself, use the RS demo (see [`packages/circus-rs/README.md`](./packages/circus-rs/README.md)):
-
-```bash
-pnpm -F @utrad-ical/circus-rs demo
-```
-
-### Configuration
-
-We use [cosmiconfig](https://github.com/davidtheclark/cosmiconfig) to configure options across all CIRCUS packages.
-
-The config file `circus.config.js` (or other supported file) will be searched
-from this directory up to your home directory. This is consumed by ServiceLoader, a tiny DI container.
-
-The content of this file would look like this:
+Create `circus.config.mjs` at the repository root to connect the API and admin CLI to this database and use the same data directory as Compose.
 
 ```js
-module.exports = {
-  // service name (interface)
-  dicomFileRepository: {
-    type: 'StaticDicomFileRepository', // module (implementation)
-    options: { dataDir: '/var/circus/data/dicom', useHash: false }
+const dir = process.env.CIRCUS_DATA_DIR;
+
+export default {
+  database: {
+    options: {
+      mongoUrl: 'mongodb://127.0.0.1:27017/circus-api?directConnection=true'
+    }
+  },
+  dicomFileRepository: { options: { dataDir: `${dir}/dicom` } },
+  blobStorage: { options: { dataDir: `${dir}/labels` } },
+  apiServer: {
+    options: {
+      pluginResultsPath: `${dir}/plugin-results`,
+      pluginCachePath: `${dir}/plugin-cache`
+    }
   }
 };
 ```
 
-Sees `packages/*/src/config/default.ts` for the available options and defaults.
+CIRCUS merges these settings with the [API defaults](./packages/circus-api/src/config/default.ts). Set `CIRCUS_CONFIG` to load a specific file. See the [configuration loader](./packages/circus-lib/src/config/README.md) for file names and precedence.
 
-## Production Build
-
-Use this to build optimized production builds (slow). This is not necessary while you are developing CIRCUS.
+### Start the development servers
 
 ```bash
-# On monorepo root: builds the npm packages (circus-lib, circus-rs and
-# circus-ui-kit, with tsdown into `dist/`) and the web UI (Vite, into `packages/circus-web-ui/dist/`)
-pnpm run build
-
-# The Docker image only needs the web UI;
-# the server runs the TypeScript sources directly
-pnpm -F @utrad-ical/circus-web-ui run build
+docker compose up -d --wait mongo
+pnpm circus db migrate
+pnpm dev
 ```
 
-TypeScript (`tsc`) is used only for type checking (`pnpm run typecheck`).
+Open [http://localhost:8081/](http://localhost:8081/). On a new development database, the initial user ID and password are both `circus`.
 
-## Versioning Policy
+`pnpm dev` starts the API on port 8080 and the Vite web server on port 8081. Vite forwards API and image requests, including WebSocket connections, to the API server. To change the ports, run `PORT=18080 CIRCUS_PORT=18081 DEV_PROXY=http://localhost:18080 pnpm dev`.
 
-- `circus-api`, `circus-api-schema`, `circus-cli` and `circus-web-ui` will have the same version and are released simultanously.
-- Others are updated and released separately, and have their own version numbers.
+Run `pnpm circus db migrate` again when a change requires a newer database revision. Use `pnpm circus db check` to check the stored data.
+
+### Run CAD plug-ins locally (optional)
+
+`pnpm dev` skips the job runner until you configure it. Copy [runner.example.yaml](./packages/circus-job-runner/runner.example.yaml) to `packages/circus-job-runner/runner.yaml`. Keep `id: local`, set `workDir` to a writable absolute path and list the CAD images installed on your Docker host.
+
+Restart `pnpm dev`. The runner listens on `127.0.0.1:8082`. Check **Administration → Job Runners**, then [register the plug-in](https://v2.circus-project.net/docs/admin/job-runners#registering-a-plug-in) under **CAD Plug-ins**.
+
+### Tests and code checks
+
+**Use a separate, disposable database for `CIRCUS_MONGO_TEST_URL`.** Tests clear data in this database. Keep MongoDB running and prepare the Docker images used by the tests.
+
+```bash
+docker pull circuscad/dicom_utility:2.0.0-beta3
+node packages/circus-job-runner/test/docker/build.js
+pnpm test
+```
+
+Run `pnpm lint-format`, `pnpm lint` and `pnpm typecheck` for the static checks. Use `pnpm format` to apply formatting. The [Playwright end-to-end tests](./packages/e2e/README.md) run separately.
+
+### Builds
+
+`pnpm build` builds the web UI, CLI and libraries. The API and job runner execute their TypeScript sources directly.
+
+Both `pnpm dev` and `pnpm build` compile the viewer's WebAssembly module. If you edit [mpr.ts](./packages/circus-rs/assembly/mpr.ts) while the dev server is running, recompile it with `node packages/circus-rs/assembly/build.ts`.
+
+To test the container images built from the checkout, stop `pnpm dev` and run `docker compose up -d --build` with the development settings above. The containers use the same database and data directory. The runner in Compose uses its own [configuration mount](./compose.yaml).
+
+## Packages
+
+| Package                                                         | Purpose                                                                                                        |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| [circus-api](./packages/circus-api)                             | API server, job scheduling and the [admin CLI](https://v2.circus-project.net/docs/admin/admin-cli) (`circus`)  |
+| [circus-api-schema](./packages/circus-api-schema)               | Shared Zod schemas, types and search query language                                                            |
+| [circus-cli](./packages/circus-cli)                             | [Command-line client](https://v2.circus-project.net/docs/users/circus-cli) for the same API used by the web UI |
+| [circus-job-runner](./packages/circus-job-runner)               | Standalone service that executes CAD plug-ins                                                                  |
+| [circus-web-ui](./packages/circus-web-ui)                       | React web application                                                                                          |
+| [circus-rs](./packages/circus-rs)                               | DICOM image server, browser viewer and [standalone demo](./packages/circus-rs/README.md#demo)                  |
+| [circus-ui-kit](./packages/circus-ui-kit)                       | React components for viewers and CAD result displays                                                           |
+| [circus-icons](./packages/circus-icons)                         | SVG icons used by CIRCUS                                                                                       |
+| [circus-lib](./packages/circus-lib)                             | Shared utilities and server configuration                                                                      |
+| [create-circus-cad-plugin](./packages/create-circus-cad-plugin) | Starter template for [developing CAD plug-ins](https://v2.circus-project.net/docs/dev/cs/build)                |
+| [e2e](./packages/e2e)                                           | Browser tests for the web UI                                                                                   |
+
+## Versioning
+
+`circus-api`, `circus-api-schema`, `circus-cli`, `circus-job-runner` and `circus-web-ui` share a version number. Other packages are versioned independently.
+
+The [release workflow](./.github/workflows/publish-docker-image.yml) publishes the API, web and job runner images to GHCR and attaches `api-reference.json` to the GitHub release. To generate the public API reference locally, run `pnpm --filter @utrad-ical/circus-api run api-reference`.

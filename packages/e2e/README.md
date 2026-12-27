@@ -1,33 +1,19 @@
 # CIRCUS end-to-end tests
 
-Opens each page of the web UI in a headless browser and checks that it shows no errors: no exception, no `console.error`, and no API response of 400 or above.
+Playwright opens CIRCUS pages in Chromium and checks for uncaught exceptions, console errors and failed API requests.
 
-Not run in CI. Run them by hand after changes that may affect many pages.
+## Run the tests
 
-## Usage
+Start a MongoDB replica set as described in the [development setup](../../README.md#development). The tests build the web UI and start their own API and web servers.
 
-MongoDB must be running (a replica set, as for `pnpm test`). The dev servers are not needed.
+> **Warning:** Each run drops and recreates the test database. If you set `E2E_MONGO_URL`, use a dedicated test database. The default is `mongodb://localhost:27017/circus-e2e?directConnection=true`.
 
 ```bash
 cd packages/e2e
-pnpm exec playwright install chromium-headless-shell   # once
+pnpm exec playwright install chromium-headless-shell
 pnpm e2e
 ```
 
-Takes about 30 seconds. Pass Playwright options after `pnpm e2e`, e.g. `pnpm e2e -g case` to run some of the pages.
+Install the browser once. To run a subset of tests, use a Playwright filter such as `pnpm e2e -g case`.
 
-## What it does
-
-The setup (`setup.ts`) prepares everything from scratch on each run:
-
-- Drops the database `circus-e2e` and runs the migrations, which add the user `circus` (password `circus`) and a project
-- Builds the web UI and starts it with `vite preview`, together with the API, on ports of their own
-- Imports the test DICOM series (`circus-api/test/dicom/head-first*.dcm`) and creates a case through the API
-- Adds a mock plug-in and a finished job of it directly to the database (plug-ins need Docker to run)
-
-The files go to a temporary directory, removed after the run. The database is left for inspection.
-
-Environment variables (optional):
-
-- `E2E_MONGO_URL` (default `mongodb://localhost:27017/circus-e2e?directConnection=true`)
-- `E2E_API_PORT`, `E2E_WEB_PORT` (default `18080` and `18081`)
+[Setup](./setup.ts) imports a sample series, creates a case and adds a completed mock CAD job. The database remains available for inspection after the run. Use `E2E_API_PORT` and `E2E_WEB_PORT` to override ports 18080 and 18081.

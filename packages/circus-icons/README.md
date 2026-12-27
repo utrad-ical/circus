@@ -1,32 +1,20 @@
 # CIRCUS Icons
 
-SVG icons used throughout the CIRCUS project, including the body part icons (`b-*.svg`) of plug-ins and projects and the tool icons of CIRCUS RS.
-
-Each file is a single-color SVG in `icons/`. Icon fonts are no longer provided (up to 0.2.0).
+Single-color SVG icons for CIRCUS viewer tools, anatomical regions and other interface elements. Browse the [icon directory](https://github.com/utrad-ical/circus/tree/master/packages/circus-icons/icons) for available names.
 
 ## Usage
 
-### Inline SVG from a string
-
-With a bundler that supports `?raw` (e.g., Vite):
+With Vite, import an SVG as an image URL.
 
 ```js
-import handIcon from '@utrad-ical/circus-icons/icons/hand.svg?raw';
+import handUrl from '@utrad-ical/circus-icons/icons/hand.svg';
 
-button.innerHTML = handIcon;
+const icon = new Image();
+icon.src = handUrl;
+icon.alt = 'Pan';
 ```
 
-```css
-button svg {
-  width: 1em;
-  height: 1em;
-  fill: currentColor;
-}
-```
-
-### CSS `mask-image`
-
-The icon takes the color of `background-color`, so `currentColor` makes it follow the text color.
+To match the surrounding text color, use the SVG as a CSS mask.
 
 ```css
 .hand-icon {
@@ -39,24 +27,4 @@ The icon takes the color of `background-color`, so `currentColor` makes it follo
 }
 ```
 
-### `<img>`
-
-The simplest, but the color cannot be changed (always black).
-
-```js
-import handUrl from '@utrad-ical/circus-icons/icons/hand.svg';
-
-img.src = handUrl;
-```
-
-### React
-
-Insert the string from `?raw`, or convert the files into components with a tool such as SVGR.
-
-```jsx
-import handIcon from '@utrad-ical/circus-icons/icons/hand.svg?raw';
-
-const HandIcon = () => (
-  <span className="icon" dangerouslySetInnerHTML={{ __html: handIcon }} />
-);
-```
+The package ships the SVG files directly and requires no build step.

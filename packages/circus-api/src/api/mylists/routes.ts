@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { defineRoute, defineRouteGroup, route } from '../../defineRoute.ts';
 import {
   handleDelete,
@@ -23,15 +24,21 @@ export const getMyLists = defineRoute({
   verb: 'get',
   path: '/mylists',
   description:
-    "Returns the current user's my lists in descending indicator priority.",
+    "Lists the current user's own lists in descending indicator priority.",
   response: myLists
 });
 
 export const getMyListMemberships = defineRoute({
   verb: 'get',
   path: '/mylists/containing/:resourceType/:resourceId',
+  query: z.strictObject({
+    scope: z
+      .enum(['owned', 'shared'])
+      .default('owned')
+      .describe('Choose your own lists or lists shared with you as an editor.')
+  }),
   description:
-    'Returns IDs of lists containing the resource. Defaults to owned lists. Use scope=shared for lists shared with the user as an editor.',
+    'Returns the IDs of lists containing the specified series, case or job.',
   response: myListMemberships
 });
 
@@ -47,6 +54,7 @@ export const getMyList = defineRoute({
 export const postMyList = defineRoute({
   verb: 'post',
   path: '/mylists',
+  responseStatus: 201,
   description: 'Creates a new my list.',
   request: myListCreate,
   response: myListCreated
@@ -55,6 +63,7 @@ export const postMyList = defineRoute({
 export const patchMyList = defineRoute({
   verb: 'patch',
   path: '/mylists/:myListId',
+  responseStatus: 204,
   description:
     'Changes the name, indicator, public status and editors of the specified ' +
     'my list. Available to the owner.',
@@ -64,6 +73,7 @@ export const patchMyList = defineRoute({
 export const deleteMyList = defineRoute({
   verb: 'delete',
   path: '/mylists/:myListId',
+  responseStatus: 204,
   description: 'Deletes the specified my list. Available to the owner.'
 });
 

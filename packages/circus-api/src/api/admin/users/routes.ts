@@ -43,6 +43,7 @@ export const postUser = defineRoute({
 });
 
 export default defineRouteGroup({
+  internal: true,
   name: 'User Administration',
   description: 'Manages login users.',
   routes: [

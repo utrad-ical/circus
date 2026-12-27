@@ -1,3 +1,5 @@
+import { z } from 'zod';
+import { searchQuery, listSearchQuery } from '../../schemas/searchQuery.ts';
 import { defineRoute, defineRouteGroup, route } from '../../defineRoute.ts';
 import { searchResultOf } from '../../schemas/derive.ts';
 import {
@@ -11,7 +13,9 @@ import {
 } from './index.ts';
 import {
   seriesForUser,
+  seriesExportCsVolumeQuery,
   seriesSearchResult,
+  seriesImportQuery,
   seriesImportSummary,
   seriesOrientation
 } from '@utrad-ical/circus-api-schema';
@@ -19,22 +23,26 @@ import {
 export const searchSeries = defineRoute({
   verb: 'get',
   path: '/series',
-  description: 'Retrieves the list of DICOM series.',
+  query: searchQuery,
+  description: 'Searches DICOM series in accessible domains.',
   response: searchResultOf(seriesSearchResult)
 });
 
 export const searchSeriesInMyList = defineRoute({
   verb: 'get',
   path: '/series/list/:myListId',
-  description: 'Performs search based on a my list ID.',
+  query: listSearchQuery,
+  description: 'Searches accessible DICOM series in the specified list.',
   response: searchResultOf(seriesSearchResult)
 });
 
 export const importSeries = defineRoute({
   verb: 'post',
   path: '/series/domain/:domain',
+  query: seriesImportQuery,
+  responseStatus: 201,
   description:
-    'Uploads DICOM files, or zip/tar.gz archives of them, and imports them while receiving. Responds with the summary: 201 if all imported, 422 if some failed, 400 if none was a DICOM file. Pass `progressId` to report the progress.',
+    'Uploads DICOM files or ZIP and tar.gz archives to an accessible domain. Send each file as a multipart part with a filename. The summary is also returned with 422 on import errors or 400 if all files were skipped.',
   expectedContentType: 'multipart/form-data',
   response: seriesImportSummary
 });
@@ -42,6 +50,7 @@ export const importSeries = defineRoute({
 export const importSeriesSingle = defineRoute({
   verb: 'post',
   path: '/series/domain/:domain/single',
+  internal: true,
   description:
     'Same as `/series/domain/:domain`, with an empty 201 response for compatibility.',
   expectedContentType: 'multipart/form-data',
@@ -51,8 +60,10 @@ export const importSeriesSingle = defineRoute({
 export const exportCsVolume = defineRoute({
   verb: 'get',
   path: '/series/export-cs-volume',
+  query: seriesExportCsVolumeQuery,
+  responseContentTypes: ['application/gzip', 'application/zip'],
   description:
-    'Exports the specified series as the input volumes of CIRCUS CS plug-ins in a zip or tar.gz archive. Must come before /series/:seriesUid. The query is validated by the handler with seriesExportCsVolumeQuery.',
+    'Downloads series as CAD input volumes with MHD headers, raw pixels and JSON metadata.',
   requiredGlobalPrivilege: 'downloadVolume'
 });
 
@@ -66,13 +77,30 @@ export const getSeries = defineRoute({
 export const getSeriesOrientation = defineRoute({
   verb: 'get',
   path: '/series/:seriesUid/orientation',
-  description: 'Returns whether series is head-first or foot-first.',
+  query: z.strictObject({
+    start: z
+      .int()
+      .positive()
+      .optional()
+      .describe(
+        'First instance number. Defaults to the lowest available number.'
+      ),
+    end: z
+      .int()
+      .positive()
+      .optional()
+      .describe(
+        'Last instance number. Defaults to the highest available number.'
+      )
+  }),
+  description: 'Determines the orientation of the selected range of images.',
   response: seriesOrientation
 });
 
 export const deleteSeries = defineRoute({
   verb: 'delete',
   path: '/series/:seriesUid',
+  internal: true,
   description:
     'Deletes the specified series. Requires `manageServer` and access to the domain of the series.',
   requiredGlobalPrivilege: 'manageServer'
@@ -80,8 +108,7 @@ export const deleteSeries = defineRoute({
 
 export default defineRouteGroup({
   name: 'Series',
-  description:
-    'Operates DICOM series. This handles series information stored in the database. Actual image data (voxel values, window, etc.) are not contained.',
+  description: 'Searches, imports and exports DICOM series.',
   routes: [
     route(searchSeries, handleSearch),
     route(searchSeriesInMyList, handleSearch),

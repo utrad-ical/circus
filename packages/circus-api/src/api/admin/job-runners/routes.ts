@@ -10,6 +10,7 @@ export const getJobRunners = defineRoute({
 });
 
 export default defineRouteGroup({
+  internal: true,
   name: 'Job Runners',
   routes: [
     route(

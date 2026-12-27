@@ -5,15 +5,18 @@ import { handleGet, handlePost } from './index.ts';
 export const postProgress = defineRoute({
   verb: 'post',
   path: '/progress',
-  description: 'Issues a new progress ID for the current user.',
+  responseStatus: 201,
+  description:
+    'Issues a progress ID for an import or export. Send an empty JSON object.',
   response: progressCreated
 });
 
 export const getProgress = defineRoute({
   verb: 'get',
   path: '/progress/:progressId',
+  responseContentTypes: ['text/event-stream'],
   description:
-    'Reports the progress of the specified ID using server-sent events.'
+    'Streams progress, log, finish and error events with JSON data for this progress ID.'
 });
 
 export default defineRouteGroup({

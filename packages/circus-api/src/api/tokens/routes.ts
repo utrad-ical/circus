@@ -29,6 +29,7 @@ export const deleteToken = defineRoute({
 });
 
 export default defineRouteGroup({
+  internal: true,
   name: 'Permanent API Tokens',
   description: 'Retreive information about permanent API tokens.',
   routes: [

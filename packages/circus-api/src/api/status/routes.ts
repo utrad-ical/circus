@@ -5,9 +5,11 @@ import { handleGet } from './index.ts';
 export const getStatus = defineRoute({
   verb: 'get',
   path: '/status',
-  description: 'Returns basic API server status. Can be used for "ping"-ing.',
+  description: 'Checks whether the API server is running.',
   noAuthentication: true,
-  response: z.strictObject({ status: z.literal('running') })
+  response: z.strictObject({
+    status: z.literal('running').describe('The API server is responding.')
+  })
 });
 
 export default defineRouteGroup({

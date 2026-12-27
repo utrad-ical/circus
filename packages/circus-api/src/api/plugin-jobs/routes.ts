@@ -1,3 +1,4 @@
+import { searchQuery, listSearchQuery } from '../../schemas/searchQuery.ts';
 import { defineRoute, defineRouteGroup, route } from '../../defineRoute.ts';
 import { z } from 'zod';
 import { searchResultOf } from '../../schemas/derive.ts';
@@ -23,12 +24,16 @@ import {
   pluginJobSearchResult
 } from '@utrad-ical/circus-api-schema';
 
-const feedbackCreated = z.strictObject({ feedbackId: z.string() });
+const feedbackCreated = z.strictObject({
+  feedbackId: z.string().describe('ID of the newly registered feedback entry.')
+});
 
 export const postPluginJob = defineRoute({
   verb: 'post',
   path: '/plugin-jobs',
-  description: 'Creates a new plug-in job.',
+  responseStatus: 201,
+  description:
+    'Queues a CAD job. Requires executePlugin and input series from one accessible domain. Returns 422 if the inputs do not match or no runner supports the plug-in.',
   request: pluginJobCreate,
   response: pluginJobCreated
 });
@@ -36,7 +41,9 @@ export const postPluginJob = defineRoute({
 export const patchPluginJob = defineRoute({
   verb: 'patch',
   path: '/plugin-jobs/:jobId',
-  description: 'Cancels, reprioritizes or invalidates an existing plug-in job.',
+  responseStatus: 204,
+  description:
+    'Use executePlugin to cancel your own job. Use manageJobs to cancel any job, change the priority of a queued job or invalidate a finished job.',
   requiredPluginPrivilege: 'readPlugin',
   requiredSeriesDomainCheck: true,
   request: pluginJobPatch
@@ -45,21 +52,24 @@ export const patchPluginJob = defineRoute({
 export const searchPluginJobs = defineRoute({
   verb: 'get',
   path: '/plugin-jobs',
-  description: 'Performs search for the plug-in job.',
+  query: searchQuery,
+  description:
+    'Searches jobs visible to the current user. Results omit the CAD output.',
   response: searchResultOf(pluginJobSearchResult)
 });
 
 export const searchPluginJobsInMyList = defineRoute({
   verb: 'get',
   path: '/plugin-jobs/list/:myListId',
-  description: 'Performs search based on a my list ID.',
+  query: listSearchQuery,
+  description: 'Searches visible jobs in the specified list.',
   response: searchResultOf(pluginJobSearchResult)
 });
 
 export const getPluginJob = defineRoute({
   verb: 'get',
   path: '/plugin-jobs/:jobId',
-  description: 'Returns the detail of the specified plug-in job.',
+  description: 'Returns the job, its execution state, results and feedback.',
   requiredPluginPrivilege: 'readPlugin',
   requiredSeriesDomainCheck: true,
   response: pluginJobView
@@ -68,7 +78,9 @@ export const getPluginJob = defineRoute({
 export const getJobLog = defineRoute({
   verb: 'get',
   path: '/plugin-jobs/:jobId/log',
-  description: 'Streams saved and live job logs. Resume with Last-Event-ID.',
+  responseContentTypes: ['text/event-stream'],
+  description:
+    'Streams saved and live log entries as newline-delimited JSON in SSE messages. Resume with the byte offset from Last-Event-ID. Other events are legacy (JSON string), finish (job status) and failure (error message).',
   requiredPluginPrivilege: 'readPlugin',
   requiredSeriesDomainCheck: true
 });
@@ -76,7 +88,7 @@ export const getJobLog = defineRoute({
 export const getAttachmentList = defineRoute({
   verb: 'get',
   path: '/plugin-jobs/:jobId/attachment',
-  description: 'Return the list of attachments from the plug-in.',
+  description: 'Lists paths relative to the job result directory.',
   requiredPluginPrivilege: 'readPlugin',
   requiredSeriesDomainCheck: true,
   response: z.array(z.string())
@@ -85,7 +97,9 @@ export const getAttachmentList = defineRoute({
 export const getAttachment = defineRoute({
   verb: 'get',
   path: '/plugin-jobs/:jobId/attachment/:path{.+}',
-  description: 'Returns the specified file output from the plug-in.',
+  responseContentTypes: ['*/*'],
+  description:
+    'Downloads a result file by relative path. Content-Type depends on the filename and defaults to application/octet-stream.',
   requiredPluginPrivilege: 'readPlugin',
   requiredSeriesDomainCheck: true
 });
@@ -124,7 +138,9 @@ export const getFeedbacks = defineRoute({
 export const deleteFeedback = defineRoute({
   verb: 'delete',
   path: '/plugin-jobs/:jobId/feedback/:feedbackId',
-  description: 'Removes feedback items.',
+  responseStatus: 204,
+  description:
+    'Deletes one feedback entry or all entries if feedbackId is "all". Delete consensus feedback before deleting individual assessments.',
   requiredPluginPrivilege: 'manageFeedback',
   requiredSeriesDomainCheck: true
 });

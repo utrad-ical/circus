@@ -96,6 +96,7 @@ const checkTimestamp = (current: Date | null, expected: Date | null) => {
 };
 
 export default defineRouteGroup({
+  internal: true,
   name: 'Auto Run',
   routes: [
     route(

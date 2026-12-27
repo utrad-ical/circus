@@ -9,6 +9,7 @@ export const getPluginDisplay = defineRoute({
 });
 
 export default defineRouteGroup({
+  internal: true,
   name: 'Plugin Jobs',
   description: 'Dynamically provides CIRCUS CS displays.',
   routes: [route(getPluginDisplay, handleGet)]

@@ -41,6 +41,7 @@ export const postProject = defineRoute({
 });
 
 export default defineRouteGroup({
+  internal: true,
   name: 'Project Administration',
   description: 'Manages projects.',
   routes: [

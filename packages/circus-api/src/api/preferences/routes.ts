@@ -18,6 +18,7 @@ export const patchPreferences = defineRoute({
 });
 
 export default defineRouteGroup({
+  internal: true,
   name: 'Preferences',
   description:
     'Manages preferences of the log-in user. Note that all the fields are optional.',

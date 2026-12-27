@@ -68,6 +68,7 @@ export const getGlobalPrivileges = defineRoute({
 });
 
 export default defineRouteGroup({
+  internal: true,
   name: 'Group Administration',
   description: 'Manages user groups.',
   routes: [

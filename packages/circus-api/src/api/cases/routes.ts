@@ -1,3 +1,5 @@
+import { z } from 'zod';
+import { searchQuery, listSearchQuery } from '../../schemas/searchQuery.ts';
 import { defineRoute, defineRouteGroup, route } from '../../defineRoute.ts';
 import { searchResultOf } from '../../schemas/derive.ts';
 import createCase from './createCase.ts';
@@ -12,6 +14,7 @@ import {
 } from './index.ts';
 import {
   caseCreated,
+  caseExportMhdQuery,
   caseTags,
   caseTagsPatch,
   clinicalCaseCreate,
@@ -23,21 +26,26 @@ import {
 export const searchCases = defineRoute({
   verb: 'get',
   path: '/cases',
-  description: 'Performs search and retrieves a list of cases.',
+  query: searchQuery,
+  description:
+    'Searches cases in readable projects. Access to every domain used by any revision is required.',
   response: searchResultOf(caseSearchResult)
 });
 
 export const searchCasesInMyList = defineRoute({
   verb: 'get',
   path: '/cases/list/:myListId',
-  description: 'Peforms search based on a my list ID.',
+  query: listSearchQuery,
+  description: 'Searches accessible cases in the specified list.',
   response: searchResultOf(caseSearchResult)
 });
 
 export const postCase = defineRoute({
   verb: 'post',
   path: '/cases',
-  description: 'Creates a new case.',
+  responseStatus: 201,
+  description:
+    'Creates a case with an initial revision. Requires write access to the project and input series from a single accessible domain.',
   request: clinicalCaseCreate,
   response: caseCreated
 });
@@ -45,15 +53,17 @@ export const postCase = defineRoute({
 export const exportMhd = defineRoute({
   verb: 'get',
   path: '/cases/export-mhd',
+  query: caseExportMhdQuery,
+  responseContentTypes: ['application/gzip', 'application/zip'],
   description:
-    'Exports the specified cases as MHD in a zip or tar.gz archive. Must come before /cases/:caseId. The query is validated by the handler with caseExportMhdQuery.',
+    'Downloads an archive of image volumes, labels and case metadata. Requires read access to each case.',
   requiredGlobalPrivilege: 'downloadVolume'
 });
 
 export const getCase = defineRoute({
   verb: 'get',
   path: '/cases/:caseId',
-  description: 'Returns information about the specified case.',
+  description: 'Returns the case with its full revision history.',
   requiredProjectPrivilege: 'read',
   response: caseDetail
 });
@@ -61,7 +71,8 @@ export const getCase = defineRoute({
 export const postRevision = defineRoute({
   verb: 'post',
   path: '/cases/:caseId/revision',
-  description: 'Creates a new revision in the specified case.',
+  responseStatus: 201,
+  description: 'Appends a revision without changing earlier revisions.',
   requiredProjectPrivilege: 'write',
   request: revisionCreate
 });
@@ -69,7 +80,8 @@ export const postRevision = defineRoute({
 export const putTags = defineRoute({
   verb: 'put',
   path: '/cases/:caseId/tags',
-  description: 'Updates the tags of the specified case.',
+  responseStatus: 204,
+  description: 'Replaces the tags on this case without creating a revision.',
   requiredProjectPrivilege: 'write',
   request: caseTags
 });
@@ -77,14 +89,24 @@ export const putTags = defineRoute({
 export const patchTags = defineRoute({
   verb: 'patch',
   path: '/cases/tags',
-  description: 'Manages the tags of multiple cases.',
+  responseStatus: 204,
+  description:
+    'Changes tags on multiple cases. Requires write access to each project.',
   request: caseTagsPatch
 });
 
 export const deleteCase = defineRoute({
   verb: 'delete',
   path: '/cases/:caseId',
-  description: 'Deletes the specified case.',
+  query: z.strictObject({
+    force: z
+      .literal('1')
+      .optional()
+      .describe('Also remove the case from every list that contains it.')
+  }),
+  responseStatus: 204,
+  description:
+    'Deletes the case and all its revisions. By default, deletion fails if the case is in a list.',
   requiredProjectPrivilege: 'moderate'
 });
 

@@ -8,6 +8,7 @@ export const getLogout = defineRoute({
 });
 
 export default defineRouteGroup({
+  internal: true,
   name: 'Logout',
   description: 'Forces the user to log-out by invalidating the access token.',
   routes: [route(getLogout, handleGet)]

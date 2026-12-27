@@ -19,6 +19,7 @@ export const deleteSession = defineRoute({
 });
 
 export default defineRouteGroup({
+  internal: true,
   name: 'Session',
   description:
     'Manages the browser session of the web UI, kept in an HttpOnly cookie. API clients use access tokens (OAuth or permanent tokens) instead.',

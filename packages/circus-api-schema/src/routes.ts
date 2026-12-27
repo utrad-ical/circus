@@ -15,29 +15,58 @@ import { userMyList } from './userMyList.ts';
 
 const atLeastOneKey = (obj: object) => Object.keys(obj).length > 0;
 
-export const onetimeUrlCreate = z.strictObject({ user: z.string() });
+export const onetimeUrlCreate = z.strictObject({
+  user: z.string().describe('Email address or login ID of the user to sign in.')
+});
 
 export const serverParams = z.record(z.string(), z.unknown());
+
+const compressionFormat = z
+  .enum(['tgz', 'zip'])
+  .default('tgz')
+  .describe('Archive format. The tgz option returns a gzipped tar archive.');
+
+const progressId = z
+  .string()
+  .optional()
+  .describe('ID returned by POST /progress for tracking this transfer.');
+
+export const seriesImportQuery = z.strictObject({ progressId });
 
 export const caseExportMhdQuery = z
   .strictObject({
     caseIds: z
       .string()
       .transform(s => s.split(','))
-      .pipe(z.array(z.string().min(1)).min(1).max(100)),
+      .pipe(z.array(z.string().min(1)).min(1).max(100))
+      .describe('Comma-separated list of up to 100 case IDs.'),
     revisionIndex: z
       .string()
       .regex(/^(0|[1-9][0-9]*)$/)
       .transform(Number)
-      .optional(),
+      .optional()
+      .describe(
+        'Zero-based revision index for a single case. Omit for the latest revision.'
+      ),
     fullOriginalVolume: z
       .literal('1')
       .transform(() => true)
-      .optional(),
-    labelPackType: z.enum(['isolated', 'combined']).default('isolated'),
-    mhdLineEnding: z.enum(['lf', 'crlf']).default('lf'),
-    compressionFormat: z.enum(['tgz', 'zip']).default('tgz'),
-    progressId: z.string().optional()
+      .optional()
+      .describe(
+        'Include all original images. Label coordinates still refer to the image range in the case.'
+      ),
+    labelPackType: z
+      .enum(['isolated', 'combined'])
+      .default('isolated')
+      .describe(
+        'Export one mask volume per voxel label or combine them by series.'
+      ),
+    mhdLineEnding: z
+      .enum(['lf', 'crlf'])
+      .default('lf')
+      .describe('Line endings in the MHD headers.'),
+    compressionFormat,
+    progressId
   })
   .refine(q => q.revisionIndex === undefined || q.caseIds.length === 1, {
     message: 'revisionIndex requires exactly one case ID.',
@@ -46,21 +75,40 @@ export const caseExportMhdQuery = z
 
 const caseTag = z.string().max(32);
 
-export const caseCreated = z.strictObject({ caseId: z.string() });
+export const caseCreated = z.strictObject({
+  caseId: z.string().describe('ID of the newly created case.')
+});
 
-export const progressCreated = z.strictObject({ progressId: z.string() });
+export const progressCreated = z.strictObject({
+  progressId: z
+    .string()
+    .describe(
+      'ID used to subscribe to progress events and track one operation.'
+    )
+});
 
 export const globalPrivileges = z.array(
   z.strictObject({ privilege: globalPrivilege, caption: z.string() })
 );
 
-export const caseTags = z.array(caseTag);
+export const caseTags = z
+  .array(caseTag)
+  .describe('New set of tag names. An empty array clears all tags.');
 
 export const caseTagsPatch = z
   .strictObject({
-    operation: z.enum(['add', 'remove', 'set']),
-    tags: z.array(caseTag).max(10),
-    caseIds: z.array(z.string()).min(1).max(1000)
+    operation: z
+      .enum(['add', 'remove', 'set'])
+      .describe('Add tags, remove tags or replace the entire set.'),
+    tags: z
+      .array(caseTag)
+      .max(10)
+      .describe('Tag names. Only the set operation accepts an empty list.'),
+    caseIds: z
+      .array(z.string())
+      .min(1)
+      .max(1000)
+      .describe('IDs of cases to update.')
   })
   .refine(
     p => p.operation === 'set' || p.tags.length > 0,
@@ -73,46 +121,87 @@ export const myListMemberships = z.array(userMyList.shape.myListId);
 
 export const myListCreate = z.strictObject({
   indicator: myListIndicator.optional(),
-  name: z.string().min(1).max(64),
+  name: z.string().min(1).max(64).describe('List name.'),
   resourceType: myListResourceType,
-  public: z.boolean()
+  public: z
+    .boolean()
+    .describe('Allow all signed-in users to see the IDs in this list.')
 });
 
-export const myListCreated = z.strictObject({ myListId: z.string() });
+export const myListCreated = z.strictObject({
+  myListId: z.string().describe('ID of the newly created list.')
+});
 
 export const myListPatch = z
   .strictObject({
-    name: z.string().min(1).max(64).optional(),
-    public: z.boolean().optional(),
+    name: z.string().min(1).max(64).optional().describe('New list name.'),
+    public: z
+      .boolean()
+      .optional()
+      .describe('Allow all signed-in users to see the IDs in this list.'),
     indicator: myListIndicator.optional(),
-    editors: z.array(myListEditor).optional()
+    editors: z
+      .array(myListEditor)
+      .optional()
+      .describe(
+        'Replacement list of users and groups allowed to edit the items.'
+      )
   })
   .refine(atLeastOneKey, 'At least one property is required');
 
 export const myListItemsPatch = z.strictObject({
-  operation: z.enum(['add', 'remove']),
-  resourceIds: z.array(z.string()).min(1).max(1000)
+  operation: z
+    .enum(['add', 'remove'])
+    .describe('Add items to the list or remove them from it.'),
+  resourceIds: z
+    .array(z.string())
+    .min(1)
+    .max(1000)
+    .describe('Series UIDs, case IDs or job IDs matching the list type.')
 });
 
-export const myListItemsPatched = z.strictObject({ changedCount: z.int() });
+export const myListItemsPatched = z.strictObject({
+  changedCount: z.int().describe('Number of items actually added or removed.')
+});
 
 /** A my list with the IDs of its items */
 export const myListWithItems = userMyList.extend({
-  resourceIds: z.array(z.string())
+  resourceIds: z
+    .array(z.string())
+    .describe('Series UIDs, case IDs or job IDs in this list.')
 });
 
 export const pluginJobCreate = z.strictObject({
-  pluginId: z.string(),
-  series: z.array(pluginJobSeries).min(1),
-  priority: z.int().optional(),
-  force: z.literal(true).optional()
+  pluginId: z.string().describe('ID of the plug-in version to run.'),
+  series: z
+    .array(pluginJobSeries)
+    .min(1)
+    .describe('Input series in order, all from the same domain.'),
+  priority: z
+    .int()
+    .optional()
+    .describe('Queue priority. Higher values run first. Defaults to 0.'),
+  force: z
+    .literal(true)
+    .optional()
+    .describe('Allow a duplicate job with the same plug-in and inputs.')
 });
 
-export const pluginJobCreated = z.strictObject({ jobId: z.string() });
+export const pluginJobCreated = z.strictObject({
+  jobId: z.string().describe('ID of the newly registered job.')
+});
 
-const changePriority = z.strictObject({ priority: z.int() });
+const changePriority = z.strictObject({
+  priority: z
+    .int()
+    .describe('New priority for a waiting job. Higher values run first.')
+});
 export const pluginJobPatch = z.union([
-  z.strictObject({ status: z.enum(['cancelled', 'invalidated']) }),
+  z.strictObject({
+    status: z
+      .enum(['cancelled', 'invalidated'])
+      .describe('Cancel an active job or invalidate a finished result.')
+  }),
   changePriority
 ]);
 
@@ -132,7 +221,10 @@ export const preferencesPatch = preferences.refine(
 );
 
 export const seriesOrientation = z.strictObject({
-  orientation: z.enum(['head-first', 'foot-first']).optional()
+  orientation: z
+    .enum(['head-first', 'foot-first'])
+    .optional()
+    .describe('Direction of the series in the selected image range.')
 });
 
 const int = z
@@ -159,9 +251,12 @@ export const seriesExportCsVolumeQuery = z.strictObject({
   series: z
     .string()
     .transform(s => s.split(','))
-    .pipe(z.array(csVolumeSeries).min(1).max(10)),
-  compressionFormat: z.enum(['tgz', 'zip']).default('tgz'),
-  progressId: z.string().optional()
+    .pipe(z.array(csVolumeSeries).min(1).max(10))
+    .describe(
+      'Comma-separated list of up to 10 series. Use a UID or UID:start:end:delta. A UID alone selects the first continuous range with step 1.'
+    ),
+  compressionFormat,
+  progressId
 });
 
 export const sessionCreate = z.union([

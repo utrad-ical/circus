@@ -8,18 +8,20 @@ export const userDoc = z
     userEmail: z
       .email()
       .describe("User's e-mail address, which identifies the user globally."),
-    loginId: z.string(),
+    loginId: z.string().describe('Name used to sign in.'),
     password: z.string().describe('The hashed password.'),
     lastLoginTime: dateField(),
     lastLoginIp: z.string(),
     preferences,
     loginEnabled: z.boolean(),
-    description: z.string(),
+    description: z
+      .string()
+      .describe('Display name or description of the user.'),
     groups: z
       .array(z.int())
       .describe('The IDs of the groups this user belongs to.'),
-    createdAt: dateField(),
-    updatedAt: dateField()
+    createdAt: dateField().describe('When this record was created.'),
+    updatedAt: dateField().describe('When this record was last updated.')
   })
   .describe('Represents a user.');
 

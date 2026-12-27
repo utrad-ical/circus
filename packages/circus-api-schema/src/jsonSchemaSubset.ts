@@ -16,17 +16,27 @@ const count = () => z.int().nonnegative().optional();
  * With `enum`, the value is one of the options (`type` may be omitted).
  */
 export const attributeSchema = z.strictObject({
-  type: z.enum(['number', 'integer', 'string', 'boolean']).optional(),
-  enum: z.array(z.union([z.string(), z.number()])).optional(),
+  type: z
+    .enum(['number', 'integer', 'string', 'boolean'])
+    .optional()
+    .describe('JSON type of the value.'),
+  enum: z
+    .array(z.union([z.string(), z.number()]))
+    .optional()
+    .describe('Allowed values for a selection field.'),
   // For strings
-  pattern: z.string().refine(isRegExp, 'Invalid regular expression').optional(),
-  minLength: count(),
-  maxLength: count(),
+  pattern: z
+    .string()
+    .refine(isRegExp, 'Invalid regular expression')
+    .optional()
+    .describe('Regular expression the string must match.'),
+  minLength: count().describe('Minimum string length.'),
+  maxLength: count().describe('Maximum string length.'),
   // For numbers
-  minimum: z.number().optional(),
-  maximum: z.number().optional(),
-  exclusiveMinimum: z.number().optional(),
-  exclusiveMaximum: z.number().optional()
+  minimum: z.number().optional().describe('Inclusive lower bound.'),
+  maximum: z.number().optional().describe('Inclusive upper bound.'),
+  exclusiveMinimum: z.number().optional().describe('Exclusive lower bound.'),
+  exclusiveMaximum: z.number().optional().describe('Exclusive upper bound.')
 });
 
 /**
@@ -34,7 +44,13 @@ export const attributeSchema = z.strictObject({
  * of a project (`caseAttributesSchema` and `labelAttributesSchema`).
  */
 export const jsonSchemaSubset = z.strictObject({
-  type: z.literal('object').optional(),
-  properties: z.record(z.string(), attributeSchema).optional(),
-  required: z.array(z.string()).optional()
+  type: z.literal('object').optional().describe('JSON type of the value.'),
+  properties: z
+    .record(z.string(), attributeSchema)
+    .optional()
+    .describe('Attribute definitions indexed by key.'),
+  required: z
+    .array(z.string())
+    .optional()
+    .describe('Keys that must have a value.')
 });

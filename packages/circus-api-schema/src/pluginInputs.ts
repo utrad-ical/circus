@@ -11,9 +11,22 @@ import { parseSearchQuery } from './searchQuery/parse.ts';
 
 export const pluginInputs = z
   .strictObject({
-    minSeries: z.int().positive().optional(),
-    maxSeries: z.int().positive().optional(),
-    filters: z.union([z.string(), z.array(z.string())]).optional()
+    minSeries: z
+      .int()
+      .positive()
+      .optional()
+      .describe('Minimum number of input series. Defaults to one.'),
+    maxSeries: z
+      .int()
+      .positive()
+      .optional()
+      .describe('Maximum number of input series, if specified.'),
+    filters: z
+      .union([z.string(), z.array(z.string())])
+      .optional()
+      .describe(
+        'One filter applied to every input, or a list of filters in input order.'
+      )
   })
   .refine(
     v => v.maxSeries === undefined || (v.minSeries ?? 1) <= v.maxSeries,

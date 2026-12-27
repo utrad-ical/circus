@@ -9,15 +9,24 @@ import { seriesEntryWithAutoPvd } from './seriesEntryWithAutoPvd.ts';
 export const clinicalCaseDoc = z
   .strictObject({
     caseId: z.string().describe('Randomly-generated case ID.'),
-    projectId: z.string(),
-    tags: z.array(z.string()),
+    projectId: z.string().describe('ID of the project that owns the case.'),
+    tags: z
+      .array(z.string())
+      .describe(
+        'Tag names assigned to the case, independent of its revisions.'
+      ),
     latestRevision: revision.describe(
       'A copy of the last revision, used for searching.'
     ),
-    revisions: z.array(revision).min(1),
-    domains: z.array(z.string()),
-    createdAt: dateField(),
-    updatedAt: dateField()
+    revisions: z
+      .array(revision)
+      .min(1)
+      .describe('All saved revisions, oldest first.'),
+    domains: z
+      .array(z.string())
+      .describe('Domains used by the series across all revisions.'),
+    createdAt: dateField().describe('When this record was created.'),
+    updatedAt: dateField().describe('When this record was last updated.')
   })
   .describe('Represents a case.');
 
@@ -34,7 +43,13 @@ export const caseSearchResult = clinicalCaseDoc
 
 /** Creates a case */
 export const clinicalCaseCreate = z.strictObject({
-  projectId: z.string(),
-  series: z.array(seriesEntryWithAutoPvd).min(1),
-  tags: z.array(z.string()).default([])
+  projectId: z.string().describe('ID of the project that owns the case.'),
+  series: z
+    .array(seriesEntryWithAutoPvd)
+    .min(1)
+    .describe('Input series in order, all from the same domain.'),
+  tags: z
+    .array(z.string())
+    .default([])
+    .describe('Tag names assigned to the case, independent of its revisions.')
 });

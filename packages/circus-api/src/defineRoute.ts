@@ -22,6 +22,14 @@ export interface RouteDefinition {
   request?: z.ZodType;
   /** Schema of the response body */
   response?: z.ZodType;
+
+  // Reference metadata only. The handler still parses the query and sends the response.
+  internal?: true;
+  query?: z.ZodType;
+  /** Success status, defaulting to 200. */
+  responseStatus?: number;
+  /** Defaults to JSON for a response schema and no body otherwise. */
+  responseContentTypes?: readonly string[];
   noAuthentication?: true;
 }
 
@@ -34,6 +42,8 @@ export interface BoundRoute extends RouteDefinition {
  * The routes defined in `routes.ts` of each directory under `api/`.
  */
 export interface RouteGroup {
+  /** Omit the entire group from the public API reference. */
+  internal?: true;
   name: string;
   description?: string;
   routes: BoundRoute[];

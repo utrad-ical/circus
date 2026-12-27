@@ -41,6 +41,7 @@ export const putServerParams = defineRoute({
 });
 
 export default defineRouteGroup({
+  internal: true,
   name: 'Server Parameter',
   description: 'Manages server parameters.',
   routes: [

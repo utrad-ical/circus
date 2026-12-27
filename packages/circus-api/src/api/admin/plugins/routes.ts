@@ -56,6 +56,7 @@ export const postPlugin = defineRoute({
 });
 
 export default defineRouteGroup({
+  internal: true,
   name: 'Plugin Administration',
   description: 'Manages CIRCUS CS Plug-ins',
   routes: [

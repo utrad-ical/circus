@@ -24,6 +24,7 @@ export const patchQueuedJob = defineRoute({
 });
 
 export default defineRouteGroup({
+  internal: true,
   name: 'Plugin Job Queue Administration',
   description: 'Returns job queue.',
   routes: [route(getQueue, handleGet), route(patchQueuedJob, handlePatch)]

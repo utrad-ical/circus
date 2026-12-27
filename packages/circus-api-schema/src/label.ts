@@ -33,10 +33,12 @@ const variantsOf = (forCreate: boolean) => {
     data: D
   ) =>
     z.strictObject({
-      type,
+      type: type.describe(
+        'Label shape. Determines the geometry stored in data.'
+      ),
       name: forCreate ? name.default(null) : name,
       attributes: forCreate ? attributes.default({}) : attributes,
-      data
+      data: data.describe('Geometry and appearance of the label.')
     });
   return [
     variant(
@@ -45,41 +47,85 @@ const variantsOf = (forCreate: boolean) => {
         dataOf({ voxels: z.null().describe('An empty label.') }),
         dataOf({
           voxels: sha1hex().describe(
-            'The hash of voxel data blob, which must be stored first.'
+            'SHA-1 hash of the voxel mask. Upload the blob before saving the revision.'
           ),
-          origin: int3(),
-          size: int3()
+          origin: int3().describe(
+            'Voxel offset of the mask in the input volume, in x, y, z order.'
+          ),
+          size: int3().describe(
+            'Mask dimensions in voxels along the x, y and z axes.'
+          )
         })
       ])
     ),
     variant(
       z.enum(['cuboid', 'ellipsoid']),
-      dataOf({ min: numbers().length(3), max: numbers().length(3) })
+      dataOf({
+        min: numbers()
+          .length(3)
+          .describe(
+            'Minimum x, y and z coordinates of the bounding box in mm.'
+          ),
+        max: numbers()
+          .length(3)
+          .describe('Maximum x, y and z coordinates of the bounding box in mm.')
+      })
     ),
     variant(
       z.enum(['rectangle', 'ellipse']),
       dataOf({
-        min: numbers().length(2),
-        max: numbers().length(2),
-        z: num()
+        min: numbers()
+          .length(2)
+          .describe(
+            'Minimum x and y coordinates of the bounding rectangle in mm.'
+          ),
+        max: numbers()
+          .length(2)
+          .describe(
+            'Maximum x and y coordinates of the bounding rectangle in mm.'
+          ),
+        z: num().describe('Position of the plane along the z axis in mm.')
       })
     ),
     variant(
       z.literal('polyline'),
-      dataOf({ points: z.array(point2()).min(1), z: num() })
+      dataOf({
+        points: z
+          .array(point2())
+          .min(1)
+          .describe('Ordered pairs of x and y coordinates in mm.'),
+        z: num().describe('Position of the plane along the z axis in mm.')
+      })
     ),
-    variant(z.literal('point'), dataOf({ location: numbers().length(3) })),
+    variant(
+      z.literal('point'),
+      dataOf({
+        location: numbers()
+          .length(3)
+          .describe('Point coordinates in mm, in x, y, z order.')
+      })
+    ),
     variant(
       z.literal('ruler'),
       dataOf({
-        section: z.strictObject({
-          origin: point3(),
-          xAxis: point3(),
-          yAxis: point3()
-        }),
-        start: point3(),
-        end: point3(),
-        labelPosition: point2().optional()
+        section: z
+          .strictObject({
+            origin: point3().describe('Origin of the viewing plane in mm.'),
+            xAxis: point3().describe(
+              'Horizontal vector spanning the plane in mm.'
+            ),
+            yAxis: point3().describe(
+              'Vertical vector spanning the plane in mm.'
+            )
+          })
+          .describe('Viewing plane used to place the ruler.'),
+        start: point3().describe('First endpoint in mm.'),
+        end: point3().describe('Second endpoint in mm.'),
+        labelPosition: point2()
+          .optional()
+          .describe(
+            'Text offset in viewer pixels relative to the first endpoint.'
+          )
       })
     )
   ] as const;

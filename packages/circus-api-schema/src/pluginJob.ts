@@ -18,49 +18,96 @@ export const pluginJobStatus = z
   .describe('The current status of this job.');
 
 export const execution = z.strictObject({
-  runnerId: z.string(),
-  requestId,
-  phase: z.enum([
-    'preparing',
-    'submitting',
-    'running',
-    'cancelling',
-    'collectingLogs',
-    'retrieving',
-    'validating'
-  ]),
-  lastContactAt: dateField(),
-  unreachableSince: dateField().optional(),
-  cancelRequested: z.boolean().optional()
+  runnerId: z
+    .string()
+    .describe('Configured ID of the runner handling the job.'),
+  requestId: requestId.describe('Identifier of this execution on the runner.'),
+  phase: z
+    .enum([
+      'preparing',
+      'submitting',
+      'running',
+      'cancelling',
+      'collectingLogs',
+      'retrieving',
+      'validating'
+    ])
+    .describe('Current stage of job execution.'),
+  lastContactAt: dateField().describe(
+    'Last time the server confirmed the execution state.'
+  ),
+  unreachableSince: dateField()
+    .optional()
+    .describe('When the runner first became unreachable.'),
+  cancelRequested: z
+    .boolean()
+    .optional()
+    .describe('Whether cancellation has been requested.')
 });
 export type Execution = z.infer<typeof execution>;
 
 export const pluginJobDoc = z
   .strictObject({
     jobId: z.string().describe('The unique ID of the job.'),
-    pluginId: z.string(),
-    userEmail: z.string(),
+    pluginId: z
+      .string()
+      .describe('ID of the plug-in version selected for this job.'),
+    userEmail: z
+      .string()
+      .describe(
+        'Email address of the submitter, or "#auto-run" for an automatic job.'
+      ),
     autoRun: z
       .strictObject({
-        ruleId: z.string(),
-        ruleName: z.string(),
-        primarySeriesUid: z.string(),
-        attempt: z.int().positive(),
-        retryable: z.boolean().optional()
+        ruleId: z.string().describe('ID of the rule that registered this job.'),
+        ruleName: z.string().describe('Rule name at registration.'),
+        primarySeriesUid: z
+          .string()
+          .describe('Series Instance UID of the target series.'),
+        attempt: z
+          .int()
+          .positive()
+          .describe('Attempt number starting at 1 for the initial job.'),
+        retryable: z
+          .boolean()
+          .optional()
+          .describe(
+            'The failed job is eligible for a retry if the rule permits one.'
+          )
       })
-      .optional(),
+      .optional()
+      .describe('Registration details for jobs submitted by Auto Run.'),
     status: pluginJobStatus,
     // Older jobs have no queue priority or execution record.
-    priority: z.int().optional(),
-    execution: execution.optional(),
+    priority: z
+      .int()
+      .optional()
+      .describe('Queue priority. Higher values run first.'),
+    execution: execution
+      .optional()
+      .describe('Execution state recorded while a runner handles the job.'),
     errorMessage: z
       .string()
       .nullable()
       .describe("Contains an error message if the status is 'failed'."),
     series: z
-      .array(seriesEntry.extend({ requiredPrivateTags: z.string().optional() }))
-      .min(1),
-    feedbacks: z.array(pluginJobFeedback),
+      .array(
+        seriesEntry.extend({
+          requiredPrivateTags: z
+            .string()
+            .optional()
+            .describe(
+              'Reserved for compatibility. Currently ignored when preparing CAD input.'
+            )
+        })
+      )
+      .min(1)
+      .describe(
+        'Input series with their resolved image ranges, in execution order.'
+      ),
+    feedbacks: z
+      .array(pluginJobFeedback)
+      .describe('Personal and consensual feedback on the results.'),
     startedAt: dateField().nullable().describe('Job start time.'),
     finishedAt: dateField().nullable().describe('Job finish time.'),
     results: z
@@ -70,8 +117,8 @@ export const pluginJobDoc = z
         'The results written by the plug-in (`results.json`), ' +
           'whose shape is defined by the plug-in and its displays.'
       ),
-    createdAt: dateField(),
-    updatedAt: dateField()
+    createdAt: dateField().describe('When the job was registered.'),
+    updatedAt: dateField().describe('When the job was last updated.')
   })
   .describe('Represents a CIRCUS CS plug-in job.');
 
@@ -80,6 +127,7 @@ export const pluginJobView = pluginJobDoc.extend({
   waitingReason: z
     .enum(['missing', 'disabled', 'unavailable', 'full', 'uploadLimit'])
     .optional()
+    .describe('Current reason a queued job cannot start, if known.')
 });
 
 /**
@@ -90,6 +138,6 @@ export const pluginJobSearchResult = pluginJobDoc
   .omit({ results: true })
   .extend({
     myListIds,
-    domain: z.string(),
+    domain: z.string().describe('Domain of the first input series.'),
     patientInfo: patientInfo.optional()
   });

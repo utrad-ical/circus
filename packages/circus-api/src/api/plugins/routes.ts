@@ -5,14 +5,14 @@ import { pluginDoc, plugins } from '@utrad-ical/circus-api-schema';
 export const getPlugin = defineRoute({
   verb: 'get',
   path: '/plugins/:pluginId',
-  description: 'Gets the specified plug-in definition.',
+  description: 'Returns the definition of a plug-in you have read access to.',
   response: pluginDoc
 });
 
 export const getPlugins = defineRoute({
   verb: 'get',
   path: '/plugins',
-  description: 'Gets the list of plug-in definitions.',
+  description: 'Lists plug-in versions you have read access to.',
   response: plugins
 });
 

@@ -1,8 +1,9 @@
-name: Publish Docker images
+name: Publish Docker images and API reference
 
 # Builds the API, web UI and job runner from one Dockerfile and pushes them
 # to GHCR when a version tag (e.g., 2.0.0-alpha.1) is pushed.
-# Prerelease tags are not tagged as `latest`.
+# After all images are published, attach the API reference to the GitHub
+# release for the same tag. Prerelease tags are not tagged as `latest`.
 
 on:
   push:
@@ -50,3 +51,38 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.target }}
           cache-to: type=gha,scope=${{ matrix.target }},mode=max
+
+  release:
+    name: Publish API reference
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.x
+          cache: pnpm
+      - name: Generate API reference
+        run: |
+          pnpm --filter @utrad-ical/circus-api... install --prod --frozen-lockfile
+          pnpm --filter @utrad-ical/circus-api run api-reference
+
+      - name: Attach API reference to GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          file=packages/circus-api/api-reference.json
+          if assets=$(gh release view "$tag" --json assets --jq '.assets[].name'); then
+            if ! grep -Fxq api-reference.json <<< "$assets"; then
+              gh release upload "$tag" "$file"
+            fi
+          else
+            gh release create "$tag" "$file" --verify-tag --title "$tag" \
+              --prerelease=${{ contains(github.ref_name, '-') }}
+          fi

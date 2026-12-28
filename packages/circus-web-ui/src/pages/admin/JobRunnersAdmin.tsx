@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { format, formatDistanceToNowStrict } from 'date-fns';
 import {
   useSuspenseQuery,
   useMutation,
@@ -11,6 +12,7 @@ import {
 } from '@utrad-ical/circus-api-schema/job-manager';
 import type { Plugin } from '@utrad-ical/circus-api-schema';
 import Alert from '#components/Alert.tsx';
+import Badge from '#components/Badge.tsx';
 import BodyPartIcon from '#components/BodyPartIcon.tsx';
 import CopyToClipboardButton from '#components/CopyToClipboardButton.tsx';
 import Icon from '#components/Icon.tsx';
@@ -227,21 +229,29 @@ const Runner = (props: RunnerProps) => {
             <span className={styles.endpoint}>{endpoint}</span>
           </div>
         </div>
-        <div>
-          <span className={styles.health} data-status={status}>
+        <div data-status={status}>
+          <Badge className={styles.health}>
             <Icon
               icon={
                 status === 'healthy'
                   ? 'material-check_circle'
                   : 'material-warning'
               }
-            />
+            />{' '}
             {statusLabels[status]}
-          </span>
+          </Badge>
           <div className={styles.check}>
             {version && <>v{version} · </>}
             {checkedAt ? (
-              <>Checked {new Date(checkedAt).toLocaleTimeString('en-GB')}</>
+              <time
+                dateTime={checkedAt}
+                title={format(checkedAt, 'yyyy-MM-dd HH:mm:ss')}
+              >
+                Checked{' '}
+                {Date.now() - Date.parse(checkedAt) < 2000
+                  ? 'just now'
+                  : formatDistanceToNowStrict(checkedAt, { addSuffix: true })}
+              </time>
             ) : (
               'Awaiting health check'
             )}

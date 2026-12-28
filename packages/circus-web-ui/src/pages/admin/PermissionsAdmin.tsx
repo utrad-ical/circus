@@ -268,7 +268,7 @@ const PermissionsAdmin = () => {
   return (
     <AdminContainer
       title="Permissions"
-      icon="material-lock"
+      icon="material-admin_panel_settings"
       className={styles.page}
     >
       <Tabs activeKey={by} onSelect={key => select(key as Axis)}>

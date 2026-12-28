@@ -33,6 +33,7 @@
       padding: 16px 0;
       color: var(--theme-fg);
       &:hover {
+        color: var(--accent);
         background-color: var(--hover-bg);
       }
     }

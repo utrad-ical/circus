@@ -1,4 +1,5 @@
 import materialAdd from '@material-symbols/svg-600/outlined/add.svg?icon';
+import materialAdminPanelSettings from '@material-symbols/svg-600/outlined/admin_panel_settings.svg?icon';
 import materialArrowCircleDown from '@material-symbols/svg-600/outlined/arrow_circle_down.svg?icon';
 import materialArrowCircleUp from '@material-symbols/svg-600/outlined/arrow_circle_up.svg?icon';
 import materialArrowDropDown from '@material-symbols/svg-600/outlined/arrow_drop_down.svg?icon';
@@ -152,6 +153,7 @@ import circusZoomOut from '@utrad-ical/circus-icons/icons/zoom-out.svg?icon';
 /** All icons available to `Icon`; Material icons are added as needed */
 const icons: { [name: string]: SvgIconData } = {
   'material-add': materialAdd,
+  'material-admin_panel_settings': materialAdminPanelSettings,
   'material-arrow_circle_down': materialArrowCircleDown,
   'material-arrow_circle_up': materialArrowCircleUp,
   'material-arrow_drop_down': materialArrowDropDown,

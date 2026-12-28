@@ -4,7 +4,7 @@
 
 .domain {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 6em;
+  grid-template-columns: minmax(0, 1fr) 6.75em;
   align-items: center;
   gap: 8px;
 }

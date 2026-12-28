@@ -262,7 +262,7 @@ const MainNav: FC<{}> = props => {
               {isAdmin && (
                 <>
                   <NavSubMenu
-                    icon="material-lock"
+                    icon="material-admin_panel_settings"
                     name="Permissions"
                     link="/admin/permissions"
                   />

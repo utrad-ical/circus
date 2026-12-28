@@ -30,7 +30,8 @@ test('uploads loose files and archives in batches and reports partial failure', 
   const deps = commandDeps({
     isInputTTY: true,
     prompts: {
-      select: async ({ default: domain, message }) => {
+      select: async ({ default: domain, message, choices }) => {
+        assert.deepEqual(choices, [{ value: 'study' }, { value: 'other' }]);
         assert.equal(message, 'Domain:');
         assert.equal(domain, 'study');
         return domain;
@@ -39,7 +40,8 @@ test('uploads loose files and archives in batches and reports partial failure', 
     getFetch: () => async (resource, init) => {
       if (resource === 'login-info/full') {
         return Response.json({
-          domains: ['study', 'other'],
+          domains: ['read-only', 'study', 'other'],
+          writeDomains: ['study', 'other'],
           defaultDomain: 'study'
         });
       }

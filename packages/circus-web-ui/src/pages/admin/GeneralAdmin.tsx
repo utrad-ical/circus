@@ -1,7 +1,7 @@
 import u from '#components/utilities.module.css';
 import Button from '#components/Button.tsx';
 import React, { useState, useMemo } from 'react';
-import { Link } from '@tanstack/react-router';
+import { PermissionLink } from './PermissionLinks.tsx';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { api } from '#utils/api.ts';
 import useShowMessage from '#utils/useShowMessage.ts';
@@ -28,9 +28,7 @@ const makeDomainsEditor = (savedDomains: string[]) => {
       <div className={styles.domain}>
         <NameInput {...props} />
         {savedDomains.includes(value) && (
-          <Link to="/admin/permissions" search={{ by: 'domain', id: value }}>
-            Permissions
-          </Link>
+          <PermissionLink by="domain" id={value} />
         )}
       </div>
     );

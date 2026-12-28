@@ -158,12 +158,19 @@
 thead .bulk {
   margin-top: 4px;
 }
+.permissionLink {
+  color: var(--accent);
+  font-size: 0.9em;
+  white-space: nowrap;
+}
 .summary {
   margin-inline-start: auto;
-  font-size: 0.9em;
   text-align: right;
   small {
-    display: block;
+    font-size: 0.8em;
     color: var(--muted);
+    &:first-child {
+      display: block;
+    }
   }
 }

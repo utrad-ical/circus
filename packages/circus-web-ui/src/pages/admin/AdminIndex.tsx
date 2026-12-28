@@ -63,7 +63,7 @@ const AdminIndex = () => {
           <Item
             to="/admin/permissions"
             title="Permissions"
-            icon="material-lock"
+            icon="material-admin_panel_settings"
           >
             Access to domains, projects and plug-ins
           </Item>

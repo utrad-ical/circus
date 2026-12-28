@@ -2,9 +2,23 @@ import React from 'react';
 import { Link } from '@tanstack/react-router';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import type { Group, Plugin, Project } from '@utrad-ical/circus-api-schema';
+import Icon from '#components/Icon.tsx';
 import { allGroupsQuery } from '../../queries.ts';
-import { permissionColumns } from './permissions.ts';
+import { type Axis, permissionColumns } from './permissions.ts';
 import styles from './PermissionsAdmin.module.css';
+
+export const PermissionLink = (props: { by: Axis; id: string }) => {
+  const { by, id } = props;
+  return (
+    <Link
+      className={styles.permissionLink}
+      to="/admin/permissions"
+      search={{ by, id }}
+    >
+      <Icon icon="material-admin_panel_settings" /> Permissions
+    </Link>
+  );
+};
 
 export const GroupPermissions = (props: { value: Group }) => {
   const { value } = props;
@@ -14,12 +28,7 @@ export const GroupPermissions = (props: { value: Group }) => {
         Projects {value.readProjects.length} · Plug-ins{' '}
         {value.readPlugin.length}
       </small>
-      <Link
-        to="/admin/permissions"
-        search={{ by: 'group', id: String(value.groupId) }}
-      >
-        Edit permissions
-      </Link>
+      <PermissionLink by="group" id={String(value.groupId)} />
     </div>
   );
 };
@@ -31,13 +40,12 @@ const TargetPermissions = (props: { by: 'plugin' | 'project'; id: string }) => {
     permissionColumns[by].some(key => group[key].includes(id))
   ).length;
   return (
-    <Link
-      className={styles.summary}
-      to="/admin/permissions"
-      search={{ by, id }}
-    >
-      Edit permissions ({count} {count === 1 ? 'group' : 'groups'})
-    </Link>
+    <div className={styles.summary}>
+      <PermissionLink by={by} id={id} />{' '}
+      <small>
+        ({count} {count === 1 ? 'group' : 'groups'})
+      </small>
+    </div>
   );
 };
 

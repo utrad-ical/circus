@@ -1,6 +1,8 @@
-import type { Command } from 'commander';
-import type { Models } from '../interface.ts';
-import generatePermanentToken from '../utils/generatePermanentToken.ts';
+import { type Command, InvalidArgumentError } from 'commander';
+import type { Models, TransactionManager } from '../interface.ts';
+import generatePermanentToken, {
+  tokenLimitMessage
+} from '../utils/generatePermanentToken.ts';
 import { runCommand, type CommandService } from './Command.ts';
 
 interface Options {
@@ -21,10 +23,10 @@ export const configure = (program: Command) =>
       ) => runCommand(command, { userEmailOrName, description })
     );
 
-export const command: CommandService<{ models: Models }, Options> = async (
-  _,
-  { models }
-) => {
+export const command: CommandService<
+  { models: Models; transactionManager: TransactionManager },
+  Options
+> = async (_, { models, transactionManager }) => {
   return async ({
     userEmailOrName,
     description = 'A permanent token for API access'
@@ -36,12 +38,13 @@ export const command: CommandService<{ models: Models }, Options> = async (
     const user = users[0];
 
     const result = await generatePermanentToken(
-      models,
+      transactionManager,
       user.userEmail,
       description
     );
+    if (!result) throw new InvalidArgumentError(tokenLimitMessage);
     console.log('Your permanent access token is: ' + result.accessToken);
   };
 };
 
-command.dependencies = ['models'];
+command.dependencies = ['models', 'transactionManager'];

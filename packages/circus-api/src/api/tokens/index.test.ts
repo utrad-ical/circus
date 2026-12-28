@@ -7,6 +7,7 @@ import type { TestHttpClient } from '../../test/util-http.ts';
 import { createTestHttpClient } from '../../test/util-http.ts';
 import type { ApiTest } from '../../test/util-routes.ts';
 import { setUpAppForRoutesTest } from '../../test/util-routes.ts';
+import { adminCliMongoConfig, runAdminCli } from '../../test/util-admin-cli.ts';
 import httpStatus from 'http-status';
 
 let apiTest: ApiTest, client: TestHttpClient;
@@ -58,6 +59,25 @@ test('creates, lists, and deletes an access token', async () => {
 
   const res5 = await client.delete(`/api/tokens/${tokenId}`);
   assert.equal(res5.status, httpStatus.NOT_FOUND);
+});
+
+test('limits permanent tokens per user across the API and admin CLI', async t => {
+  const { bob } = apiTest.clients;
+  const issue = () => bob.post('/api/tokens', { description: 'Test' });
+  for (let i = 0; i < 9; i++) assert.equal((await issue()).status, 201);
+
+  const last = await Promise.all([issue(), issue()]);
+  assert.deepEqual(last.map(r => r.status).sort(), [201, 400]);
+  const config = await adminCliMongoConfig(t);
+  const cli = await runAdminCli(['token', 'issue', 'bob'], config);
+  assert.notEqual(cli.code, 0);
+  assert.match(cli.stderr, /10 .*tokens/);
+  const list = (await bob.get('/api/tokens')).data;
+  assert.equal(list.totalItems, 10);
+  assert.equal((await client.get('/api/tokens')).data.totalItems, 0);
+
+  await bob.delete('/api/tokens/' + list.items[0].tokenId);
+  assert.equal((await issue()).status, 201);
 });
 
 test('authenticates an existing API key over HTTP and RS WebSocket', async () => {

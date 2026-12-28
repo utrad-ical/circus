@@ -1,7 +1,17 @@
 - groupId: 1 # member: alice, dave
   groupName: admin
-  privileges: ['manageServer', 'personalInfoView', 'issueOnetime']
+  privileges:
+    [
+      'manageServer',
+      'personalInfoView',
+      'issueOnetime',
+      'issueAccessToken',
+      'publishMyList'
+    ]
   domains: ['sirius.org']
+  writeDomains: ['sirius.org']
+  downloadVolumeDomains: ['sirius.org']
+  deleteDomains: ['sirius.org']
   readProjects: []
   writeProjects: []
   addSeriesProjects: []
@@ -17,8 +27,11 @@
   viewPersonalInfo: []
 - groupId: 2 # member: bob
   groupName: powerUser
-  privileges: ['personalInfoView', 'downloadVolume']
+  privileges: ['personalInfoView', 'issueAccessToken', 'publishMyList']
   domains: ['vega.org', 'altair.org']
+  writeDomains: ['vega.org', 'altair.org']
+  downloadVolumeDomains: ['vega.org', 'altair.org']
+  deleteDomains: []
   readProjects: ['8883fdef6f5144f50eb2a83cd34baa44']
   writeProjects: ['8883fdef6f5144f50eb2a83cd34baa44']
   addSeriesProjects: []
@@ -37,6 +50,9 @@
   groupName: guests
   privileges: []
   domains: []
+  writeDomains: []
+  downloadVolumeDomains: []
+  deleteDomains: []
   readProjects: []
   writeProjects: []
   addSeriesProjects: []
@@ -51,8 +67,11 @@
   viewPersonalInfo: []
 - groupId: 4 # member: carol, dave
   groupName: powerUser2
-  privileges: ['personalInfoView', 'downloadVolume']
+  privileges: ['personalInfoView', 'issueAccessToken', 'publishMyList']
   domains: ['vega.org', 'altair.org']
+  writeDomains: ['vega.org', 'altair.org']
+  downloadVolumeDomains: ['vega.org', 'altair.org']
+  deleteDomains: ['vega.org']
   readProjects: ['8883fdef6f5144f50eb2a83cd34baa44']
   writeProjects: ['8883fdef6f5144f50eb2a83cd34baa44']
   addSeriesProjects: []
@@ -73,6 +92,9 @@
   groupName: unprivilegedUser
   privileges: []
   domains: ['sirius.org', 'vega.org', 'altair.org']
+  writeDomains: []
+  downloadVolumeDomains: []
+  deleteDomains: []
   readProjects: ['8883fdef6f5144f50eb2a83cd34baa44']
   writeProjects: ['8883fdef6f5144f50eb2a83cd34baa44']
   addSeriesProjects: []

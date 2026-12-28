@@ -405,6 +405,17 @@ describe('Upload', () => {
     assert.match(res.data.error, /You cannot upload to this domain/);
   });
 
+  test('read access alone does not allow uploads through either route', async () => {
+    for (const suffix of ['', '/single']) {
+      const res = await upload([[await file(brain), 'brain.dcm']], {
+        client: ax.frank,
+        url: 'api/series/domain/sirius.org' + suffix
+      });
+      assert.equal(res.status, 403);
+    }
+    assert.equal(await imagesOf(brainUid), undefined);
+  });
+
   test('cannot replace or append images through a different domain', async () => {
     const seriesUid = '1.2.276.0.7230010.3.1.3.3289186935.22648.1590026998.548';
     const first = await file(path.join(dicomDir, 'foot-first001.dcm'));
@@ -473,12 +484,10 @@ describe('Delete', () => {
     assert.deepEqual(series, null);
   });
 
-  test('returns 403 without manageServer', async () => {
-    const res = await ax.frank.request({
-      url: 'api/series/222.333.444.555.666',
-      method: 'delete'
-    });
-    assert.equal(res.status, 403);
+  test('requires Delete in the series domain even for a server administrator', async () => {
+    const url = 'api/series/222.222.333.444.777';
+    assert.equal((await ax.dave.delete(url)).status, 403);
+    assert.equal((await ax.frank.delete(url)).status, 403);
   });
 
   test('returns 403 for a series outside the domains', async () => {
@@ -510,7 +519,7 @@ describe('Delete', () => {
   });
 
   test('returns 400 when a clinical case references the series', async () => {
-    const res = await ax.dave.request({
+    const res = await ax.carol.request({
       url: 'api/series/111.222.333.444.888',
       method: 'delete'
     });
@@ -683,7 +692,7 @@ describe('Export CS volume', () => {
     });
     assert.match(
       await readFromStreamTillEnd(sse.data as Readable),
-      /event: error\ndata: \{"message":"You do not have privilege/
+      /event: error\ndata: \{"message":"You do not have permission to download/
     );
   });
 

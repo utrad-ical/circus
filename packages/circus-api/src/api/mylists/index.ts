@@ -15,7 +15,10 @@ import {
   type UserPrivilegeInfo
 } from '../../privilegeUtils.ts';
 import loadMyList, { sharedMyListFilter } from '../../mylist/loadMyList.ts';
-import type { RouteMiddleware } from '../../typings/middlewares.ts';
+import type {
+  CircusContext,
+  RouteMiddleware
+} from '../../typings/middlewares.ts';
 import generateUniqueId from '../../utils/generateUniqueId.ts';
 import type * as routes from './routes.ts';
 
@@ -100,10 +103,16 @@ export const handleGet: RouteMiddleware<typeof routes.getMyList> = ({
   };
 };
 
+const checkPublish = (ctx: CircusContext) => {
+  if (!ctx.var.userPrivileges.globalPrivileges.includes('publishMyList'))
+    throw httpError(403, 'You cannot make a list public.');
+};
+
 export const handlePost: RouteMiddleware<typeof routes.postMyList> = ({
   models
 }) => {
   return async (ctx, json) => {
+    if (ctx.req.valid('json').public) checkPublish(ctx);
     const myListId = generateUniqueId();
     await models.myList.insert({
       myListId,
@@ -130,7 +139,8 @@ export const handlePatchList: RouteMiddleware<typeof routes.patchMyList> = ({
       );
       if (!isOwner)
         throw httpError(403, 'You cannot edit a my list you do not own');
-      const { editors } = ctx.req.valid('json');
+      const { editors, public: makePublic } = ctx.req.valid('json');
+      if (makePublic && !list.public) checkPublish(ctx);
       for (const editor of editors ?? []) {
         if (editor.type === 'user') {
           const doc = await models.user.findById(editor.userEmail);

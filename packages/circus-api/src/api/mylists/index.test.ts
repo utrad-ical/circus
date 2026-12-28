@@ -107,6 +107,27 @@ describe('create new list', () => {
   });
 });
 
+test('Publish My List is required only when making a list public', async t => {
+  const body = { name: 'Publish', resourceType: 'series', public: true };
+  const url = 'api/mylists';
+  assert.equal((await ax.frank.post(url, body)).status, 403);
+  const { data } = await ax.frank.post(url, { ...body, public: false });
+  const item = url + '/' + data.myListId;
+  t.after(async () => {
+    await ax.frank.delete(item);
+  });
+  assert.equal((await ax.frank.patch(item, { public: true })).status, 403);
+  await db
+    .collection('myLists')
+    .updateOne({ myListId: data.myListId }, { $set: { public: true } });
+  const editors = [{ type: 'user', userEmail: 'bob@example.com' }];
+  assert.equal(
+    (await ax.frank.patch(item, { public: true, editors })).status,
+    204
+  );
+  assert.equal((await ax.frank.patch(item, { public: false })).status, 204);
+});
+
 test('creates and changes indicators and lists higher priorities first', async t => {
   const {
     data: { myListId }

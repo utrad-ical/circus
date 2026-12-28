@@ -45,7 +45,7 @@ export const patchPermissions = defineRoute({
   verb: 'patch',
   path: '/admin/permissions',
   description:
-    'Updates project and plug-in permissions atomically. Rejects stale group versions.',
+    'Updates domain, project and plug-in permissions atomically. Rejects stale group versions.',
   requiredGlobalPrivilege: 'manageServer',
   request: permissionsUpdate
 });

@@ -37,7 +37,9 @@ test('determineUserAccessInfo', async () => {
   sameMembers(privA.globalPrivileges, [
     'manageServer',
     'personalInfoView',
-    'issueOnetime'
+    'issueOnetime',
+    'issueAccessToken',
+    'publishMyList'
   ]);
   sameMembers(privA.domains, ['sirius.org']);
   assert.deepEqual(privA.accessibleProjects, []);
@@ -48,8 +50,15 @@ test('determineUserAccessInfo', async () => {
 
   const bob = await models.user.findByIdOrFail('bob@example.com');
   const privB = await determineUserAccessInfo(models, bob);
-  sameMembers(privB.globalPrivileges, ['personalInfoView', 'downloadVolume']);
+  sameMembers(privB.globalPrivileges, [
+    'personalInfoView',
+    'issueAccessToken',
+    'publishMyList'
+  ]);
   sameMembers(privB.domains, ['vega.org', 'altair.org']);
+  sameMembers(privB.writeDomains, privB.domains);
+  sameMembers(privB.downloadVolumeDomains, privB.domains);
+  sameMembers(privB.deleteDomains, []);
   assert.equal(privB.accessibleProjects.length, 1);
   sameMembers(privB.accessibleProjects[0].roles, ['read', 'write', 'moderate']);
   assert.equal(privB.accessiblePlugins.length, 1);

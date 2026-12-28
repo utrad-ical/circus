@@ -36,6 +36,23 @@ test('full', async () => {
   );
 });
 
+test('combines domain permissions and returns only a writable default', async () => {
+  const params = apiTest.database.db.collection('serverParams');
+  await params.updateOne(
+    { key: 'defaultDomain' },
+    { $set: { value: 'sirius.org' } }
+  );
+  const full = 'api/login-info/full';
+  const { data } = await apiTest.clients.dave.get(full);
+  assert.deepEqual(data.writeDomains, ['sirius.org', 'vega.org', 'altair.org']);
+  assert.deepEqual(data.deleteDomains, ['sirius.org', 'vega.org']);
+  assert.equal(data.defaultDomain, 'sirius.org');
+  const readOnly = (await apiTest.clients.frank.get(full)).data;
+  assert.ok(readOnly.domains.includes('sirius.org'));
+  assert.deepEqual(readOnly.writeDomains, []);
+  assert.equal(readOnly.defaultDomain, null);
+});
+
 test('admins can choose other groups without becoming members or listing their own lists twice', async () => {
   const { data } = await apiTest.clients.dave.get('api/login-info/full');
   assert.ok(

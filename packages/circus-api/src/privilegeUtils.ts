@@ -2,6 +2,7 @@ import type { z } from 'zod';
 import {
   csRoleNames,
   dbRoleNames,
+  domainRoleNames,
   type globalPrivilege
 } from '@utrad-ical/circus-api-schema';
 
@@ -32,8 +33,10 @@ interface PluginPrivilege {
   plugin: any;
 }
 
-export interface UserPrivilegeInfo {
-  domains: string[];
+export interface UserPrivilegeInfo extends Record<
+  (typeof domainRoleNames)[number],
+  string[]
+> {
   globalPrivileges: string[];
   accessibleProjects: ProjectPrivilege[];
   accessiblePlugins: PluginPrivilege[];
@@ -44,7 +47,12 @@ export interface UserPrivilegeInfo {
  */
 export const determineUserAccessInfo = async (models: Models, user: any) => {
   const globalPrivileges: { [priv: string]: boolean } = {};
-  const domains: { [domain: string]: boolean } = {};
+  const permissions = {
+    domains: new Set<string>(),
+    writeDomains: new Set<string>(),
+    downloadVolumeDomains: new Set<string>(),
+    deleteDomains: new Set<string>()
+  };
   const accessibleProjects: { [projectId: string]: ProjectPrivilege } = {};
   const accessiblePlugins: { [pluginId: string]: PluginPrivilege } = {};
   for (const groupId of user.groups) {
@@ -52,9 +60,8 @@ export const determineUserAccessInfo = async (models: Models, user: any) => {
     for (const priv of group.privileges) {
       globalPrivileges[priv] = true;
     }
-    for (const domain of group.domains) {
-      domains[domain] = true;
-    }
+    for (const role of domainRoleNames)
+      for (const domain of group[role]) permissions[role].add(domain);
     for (const role of dbRoleNames) {
       for (const pId of group[`${role}Projects`]) {
         if (!(pId in accessibleProjects)) {
@@ -94,7 +101,10 @@ export const determineUserAccessInfo = async (models: Models, user: any) => {
     accessiblePlugins[p].plugin = plugin;
   }
   return {
-    domains: Object.keys(domains),
+    domains: [...permissions.domains],
+    writeDomains: [...permissions.writeDomains],
+    downloadVolumeDomains: [...permissions.downloadVolumeDomains],
+    deleteDomains: [...permissions.deleteDomains],
     globalPrivileges: Object.keys(globalPrivileges),
     accessibleProjects: Object.values(accessibleProjects),
     accessiblePlugins: Object.values(accessiblePlugins)
@@ -108,6 +118,17 @@ export const assertSeriesDomainAccess = (
   if (!userPrivileges.domains.includes(domain)) {
     throw httpError(status.FORBIDDEN, 'You cannot access this series.');
   }
+};
+
+export const assertVolumeDownload = (
+  userPrivileges: UserPrivilegeInfo,
+  domain: string
+) => {
+  if (!userPrivileges.downloadVolumeDomains.includes(domain))
+    throw httpError(
+      status.FORBIDDEN,
+      'You do not have permission to download volumes from all selected domains.'
+    );
 };
 
 export const assertCaseDomainAccess = (
@@ -188,10 +209,10 @@ export const globalPrivileges = (): {
   privilege: z.output<typeof globalPrivilege>;
   caption: string;
 }[] => [
-  { privilege: 'createProject', caption: 'Create Project' },
-  { privilege: 'deleteProject', caption: 'Delete Project' },
   { privilege: 'manageServer', caption: 'Manage Server' },
+  { privilege: 'manageUsers', caption: 'Manage Users' },
+  { privilege: 'issueOnetime', caption: 'Issue Onetime URL' },
   { privilege: 'personalInfoView', caption: 'View Personal Info' },
-  { privilege: 'downloadVolume', caption: 'Download Volume as Raw File' },
-  { privilege: 'issueOnetime', caption: 'Issue Onetime URL' }
+  { privilege: 'issueAccessToken', caption: 'Issue Access Token' },
+  { privilege: 'publishMyList', caption: 'Publish My List' }
 ];

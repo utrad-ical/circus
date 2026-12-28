@@ -3,6 +3,7 @@ import { httpError } from '../../middleware/errorHandler.ts';
 import status from 'http-status';
 import {
   assertCaseDomainAccess,
+  assertVolumeDownload,
   getAccessibleSeriesDomains
 } from '../../privilegeUtils.ts';
 import loadMyList from '../../mylist/loadMyList.ts';
@@ -279,16 +280,20 @@ export const handleGetExportMhd: RouteMiddleware<typeof routes.exportMhd> = ({
       prepared = await mhdPacker.prepare(
         caseIds.map(caseId => ({ caseId, revisionIndex: query.revisionIndex })),
         !!query.fullOriginalVolume,
-        caseData => {
-          const project = ctx.var.userPrivileges.accessibleProjects.find(
-            p => p.projectId === caseData.projectId
-          );
-          if (!project?.roles.includes('read'))
-            throw httpError(
-              status.FORBIDDEN,
-              'You do not have enough read privilege for some cases.'
+        {
+          checkDomain: domain =>
+            assertVolumeDownload(ctx.var.userPrivileges, domain),
+          checkCase: caseData => {
+            const project = ctx.var.userPrivileges.accessibleProjects.find(
+              p => p.projectId === caseData.projectId
             );
-          assertCaseDomainAccess(ctx.var.userPrivileges, caseData.domains);
+            if (!project?.roles.includes('read'))
+              throw httpError(
+                status.FORBIDDEN,
+                'You do not have enough read privilege for some cases.'
+              );
+            assertCaseDomainAccess(ctx.var.userPrivileges, caseData.domains);
+          }
         }
       );
     } catch (err: any) {

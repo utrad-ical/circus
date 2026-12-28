@@ -49,6 +49,9 @@ const basicGroupData = {
   groupName: 'sakura',
   privileges: [],
   domains: [],
+  writeDomains: [],
+  downloadVolumeDomains: [],
+  deleteDomains: [],
   readProjects: [],
   writeProjects: [],
   addSeriesProjects: [],
@@ -70,6 +73,19 @@ test('adds a new group', async () => {
     data: basicGroupData
   });
   assert.equal(res.status, 201);
+});
+
+test('initializes global privileges only on creation', async () => {
+  const { privileges, ...newGroup } = basicGroupData;
+  const created = await client.post('api/admin/groups', newGroup);
+  const url = 'api/admin/groups/' + created.data.groupId;
+  assert.deepEqual((await client.get(url)).data.privileges, [
+    'issueAccessToken',
+    'publishMyList'
+  ]);
+  assert.equal((await client.patch(url, { privileges })).status, 204);
+  assert.equal((await client.patch(url, { groupName: 'Updated' })).status, 204);
+  assert.deepEqual((await client.get(url)).data.privileges, []);
 });
 
 test('rejects unregistered domains on group creation and update', async () => {
@@ -215,6 +231,25 @@ describe('batch permission updates', () => {
       url: 'api/admin/permissions',
       data: { groups }
     });
+
+  test('checks domain dependencies within each group and rejects unknown domains', async () => {
+    const names = ['sirius.org'];
+    for (const permissions of [
+      { writeDomains: names },
+      { downloadVolumeDomains: names },
+      { domains: names, deleteDomains: names },
+      { domains: ['unknown'] }
+    ]) {
+      assert.equal((await save([await change(3, permissions)])).status, 400);
+    }
+    const allowed = { domains: names, downloadVolumeDomains: names };
+    assert.equal((await save([await change(3, allowed)])).status, 204);
+    assert.equal(
+      (await client.patch('api/admin/groups/3', { domains: [] })).status,
+      400
+    );
+    assert.deepEqual((await get(3)).writeDomains, []);
+  });
 
   test('changes permissions across groups and leaves unrelated settings intact', async () => {
     const response = await save([

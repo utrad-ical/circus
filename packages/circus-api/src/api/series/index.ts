@@ -1,4 +1,5 @@
 import { attachMyListIds } from '../../mylist/attachMyListIds.ts';
+import { assertVolumeDownload } from '../../privilegeUtils.ts';
 import { httpError } from '../../middleware/errorHandler.ts';
 import * as mr from 'multi-integer-range';
 import {
@@ -112,7 +113,7 @@ export const handleGetOrientation: RouteMiddleware<
 
 const checkDomain = (ctx: CircusContext) => {
   const domain = ctx.req.param('domain');
-  if (!domain || !ctx.var.userPrivileges.domains.includes(domain)) {
+  if (!domain || !ctx.var.userPrivileges.writeDomains.includes(domain)) {
     throw httpError(status.FORBIDDEN, 'You cannot upload to this domain.');
   }
   return domain;
@@ -278,10 +279,10 @@ export const handleDelete: RouteMiddleware<typeof routes.deleteSeries> = ({
     const uid = ctx.req.param().seriesUid;
     await transactionManager.withTransaction(async models => {
       const series = await models.series.findByIdOrFail(uid);
-      if (!ctx.var.userPrivileges.domains.includes(series.domain))
+      if (!ctx.var.userPrivileges.deleteDomains.includes(series.domain))
         throw httpError(
           status.FORBIDDEN,
-          'You do not have privilege to access this series.'
+          'You cannot delete series in this domain.'
         );
 
       const pluginJob = models.pluginJob.findAsCursor({
@@ -349,11 +350,7 @@ export const handleGetExportCsVolume: RouteMiddleware<
             status.NOT_FOUND,
             `Series ${seriesUid} not found.`
           );
-        if (!ctx.var.userPrivileges.domains.includes(series.domain))
-          throw exposedError(
-            status.FORBIDDEN,
-            'You do not have privilege to access this series.'
-          );
+        assertVolumeDownload(ctx.var.userPrivileges, series.domain);
         const images = mr.parse(series.images);
         const pvd: PartialVolumeDescriptor =
           start === undefined

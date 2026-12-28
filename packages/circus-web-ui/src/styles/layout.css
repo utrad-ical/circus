@@ -33,6 +33,26 @@ body {
   }
 }
 
+/* Keep plug-in displays on their original heading scale. */
+@layer base {
+  body:not(.full-span-container) .page-container {
+    h2,
+    h3,
+    h4 {
+      font-weight: bold;
+    }
+    h2 {
+      font-size: 20px;
+    }
+    h3 {
+      font-size: 18px;
+    }
+    h4 {
+      font-size: 16px;
+    }
+  }
+}
+
 /* Pages like case detail fill the whole window (see FullSpanContainer) */
 body.full-span-container {
   #app {

@@ -27,6 +27,7 @@ import AdminContainer from './AdminContainer.tsx';
 const EditorPage = <Item extends object>(props: {
   listColumns: DataGridColumnDefinition<Item>[];
   listActions?: DataGridRenderer<Item>;
+  isRowMuted?: (item: Item) => boolean;
   resource: { endPoint: string; primaryKey: keyof Item & string };
   title: string;
   targetName?: (item: Item) => string;
@@ -55,6 +56,7 @@ const EditorPage = <Item extends object>(props: {
   const {
     listColumns,
     listActions,
+    isRowMuted,
     resource,
     title,
     targetName,
@@ -146,6 +148,7 @@ const EditorPage = <Item extends object>(props: {
         primaryKey={resource.primaryKey}
         listColumns={listColumns}
         listActions={listActions}
+        isRowMuted={isRowMuted}
         onEdit={handleEditStart}
         onCreate={enableNewItem ? handleCreateItemClick : undefined}
         active={target ?? undefined}
@@ -189,6 +192,7 @@ export const EditorList = <Item extends object>(props: {
   primaryKey: keyof Item;
   listColumns: DataGridColumnDefinition<Item>[];
   listActions?: DataGridRenderer<Item>;
+  isRowMuted?: (item: Item) => boolean;
   onEdit: (index: number, item: Item) => void;
   onCreate?: () => void;
   active?: Item;
@@ -207,6 +211,7 @@ export const EditorList = <Item extends object>(props: {
     primaryKey,
     listColumns,
     listActions,
+    isRowMuted,
     onEdit,
     onCreate,
     active,
@@ -219,13 +224,14 @@ export const EditorList = <Item extends object>(props: {
         columns={listColumns}
         label={title}
         actions={listActions}
+        isRowMuted={isRowMuted}
         className={styles.list}
         itemPrimaryKey={primaryKey}
         onItemClick={onEdit}
         active={props.active}
       />
     ),
-    [listColumns, listActions, title, onEdit, primaryKey]
+    [listColumns, listActions, isRowMuted, title, onEdit, primaryKey]
   );
 
   return (

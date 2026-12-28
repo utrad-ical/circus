@@ -1,6 +1,7 @@
 import React from 'react';
 import type { ExecutableTime } from '@utrad-ical/circus-api-schema';
 import Button from '#components/Button.tsx';
+import Switch from '#components/Switch.tsx';
 import Input from '#components/Input.tsx';
 import styles from './AutoRunAdmin.module.css';
 
@@ -15,10 +16,9 @@ const ExecutableTimeEditor = (props: {
   return (
     <div className={styles.row}>
       <label className={styles.scheduleToggle}>
-        <input
-          type="checkbox"
-          checked={enabled}
-          onChange={e => onChange({ ...value, enabled: e.target.checked })}
+        <Switch
+          value={enabled}
+          onChange={enabled => onChange({ ...value, enabled })}
         />
         Limit registration hours
       </label>

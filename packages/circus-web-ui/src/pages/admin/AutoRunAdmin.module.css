@@ -4,15 +4,15 @@
 }
 .page {
   padding-bottom: 24px;
+  .disabledBadge {
+    --badge-color: var(--warning);
+    margin-inline-start: 0.75em;
+    font-size: 1.4rem;
+    vertical-align: middle;
+  }
   small {
     color: var(--muted);
     font-size: 0.875em;
-  }
-  .scheduleToggle,
-  .toolbar label {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
   }
   input[type='number'] {
     width: 6.25em;
@@ -27,7 +27,6 @@
   }
 }
 .row,
-.toolbar,
 .days {
   display: flex;
   align-items: center;
@@ -36,22 +35,16 @@
 }
 .scheduleToggle {
   align-self: flex-start;
-  min-height: var(--control-height);
+  line-height: var(--control-height);
+  cursor: pointer;
   margin: 0;
   font-weight: normal;
-  > input {
-    margin: 0;
+  > span {
+    margin-inline-end: 8px;
   }
 }
 .days {
   gap: 3px;
-}
-.toolbar {
-  justify-content: space-between;
-  > label {
-    margin: 0;
-    font-weight: bold;
-  }
 }
 .page .deleteRule {
   color: inherit;

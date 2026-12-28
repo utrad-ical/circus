@@ -194,7 +194,7 @@ const CaseSearchResultsView: FC<{
   };
 
   const handleExportMhd = () => {
-    if (!user.globalPrivileges.includes('downloadVolume')) return;
+    if (!user.downloadVolumeDomains.length) return;
     setShowExportModal(true);
   };
 
@@ -244,7 +244,7 @@ const CaseSearchResultsView: FC<{
             <MenuItem
               eventKey="mhd"
               onSelect={handleExportMhd}
-              disabled={!user.globalPrivileges.includes('downloadVolume')}
+              disabled={!user.downloadVolumeDomains.length}
             >
               Export as MHD
             </MenuItem>

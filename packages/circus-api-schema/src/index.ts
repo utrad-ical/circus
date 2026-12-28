@@ -8,6 +8,9 @@ export {
 export {
   csRoleNames,
   dbRoleNames,
+  defaultGroupPrivileges,
+  domainPermissions,
+  domainRoleNames,
   globalPrivilege,
   groupCreate,
   groupDoc,

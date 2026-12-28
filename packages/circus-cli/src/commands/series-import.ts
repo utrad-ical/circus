@@ -108,15 +108,18 @@ const formatBytes = (bytes: number) =>
     : `${(bytes / (1 << 20)).toFixed(1)} MiB`;
 
 /**
- * Lets the user choose one of the accessible domains.
+ * Lets the user choose a writable domain.
  */
 const chooseDomain = async (
   fetch: AuthorizedFetch,
   { prompts, isInputTTY }: Pick<CommandDeps, 'prompts' | 'isInputTTY'>
 ) => {
   const res = await fetch('login-info/full');
-  const { domains = [], defaultDomain } = (await res.json()) as LoginInfoFull;
-  if (!domains.length) throw new Error('You cannot access any domain.');
+  const info = (await res.json()) as LoginInfoFull;
+  // Earlier servers allowed uploads to every readable domain.
+  const { writeDomains: domains = info.domains, defaultDomain } = info;
+  if (!domains.length)
+    throw new Error('You cannot import images into any domain.');
   if (domains.length === 1) {
     console.log(`Domain: ${domains[0]}`);
     return domains[0];

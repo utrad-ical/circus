@@ -42,7 +42,7 @@ export const importSeries = defineRoute({
   query: seriesImportQuery,
   responseStatus: 201,
   description:
-    'Uploads DICOM files or ZIP and tar.gz archives to an accessible domain. Send each file as a multipart part with a filename. The summary is also returned with 422 on import errors or 400 if all files were skipped.',
+    'Uploads DICOM files or ZIP and tar.gz archives to a domain with Write permission. Send each file as a multipart part with a filename. The summary is also returned with 422 on import errors or 400 if all files were skipped.',
   expectedContentType: 'multipart/form-data',
   response: seriesImportSummary
 });
@@ -63,8 +63,7 @@ export const exportCsVolume = defineRoute({
   query: seriesExportCsVolumeQuery,
   responseContentTypes: ['application/gzip', 'application/zip'],
   description:
-    'Downloads series as CAD input volumes with MHD headers, raw pixels and JSON metadata.',
-  requiredGlobalPrivilege: 'downloadVolume'
+    'Downloads series as CAD input volumes with MHD headers, raw pixels and JSON metadata. Requires Download Volume for each series domain.'
 });
 
 export const getSeries = defineRoute({
@@ -102,8 +101,7 @@ export const deleteSeries = defineRoute({
   path: '/series/:seriesUid',
   internal: true,
   description:
-    'Deletes the specified series. Requires `manageServer` and access to the domain of the series.',
-  requiredGlobalPrivilege: 'manageServer'
+    'Deletes the specified series. Requires Delete permission in its domain.'
 });
 
 export default defineRouteGroup({

@@ -37,6 +37,46 @@ test('migrates an empty database', async () => {
   );
 });
 
+test('migration 031 converts each group independently and preserves later edits', async t => {
+  const { db } = (await modelsPromise).database;
+  await deleteAllCollections(db);
+  t.after(() => deleteAllCollections(db));
+  const file = new URL(
+    './migrations/031-domain-permissions.js',
+    import.meta.url
+  );
+  const { up } = await import(file.href);
+  const groups = db.collection('groups');
+  await groups.insertMany([
+    {
+      groupId: 1,
+      domains: ['a'],
+      privileges: ['manageServer', 'createProject', 'deleteProject']
+    },
+    { groupId: 2, domains: ['b'], privileges: ['downloadVolume'] }
+  ]);
+  await up(db);
+  const admin = await groups.findOne({ groupId: 1 });
+  assert.deepEqual(admin?.privileges, [
+    'manageServer',
+    'issueAccessToken',
+    'publishMyList'
+  ]);
+  assert.deepEqual(admin?.writeDomains, ['a']);
+  assert.deepEqual(admin?.downloadVolumeDomains, []);
+  assert.deepEqual(admin?.deleteDomains, []);
+  const member = await groups.findOne({ groupId: 2 });
+  assert.deepEqual(member?.privileges, ['issueAccessToken', 'publishMyList']);
+  assert.deepEqual(member?.downloadVolumeDomains, ['b']);
+  await groups.updateOne(
+    { groupId: 2 },
+    { $set: { privileges: [], writeDomains: [] } }
+  );
+  const saved = await groups.find().toArray();
+  await up(db);
+  assert.deepEqual(await groups.find().toArray(), saved);
+});
+
 test('reports a failed migration without recording the new revision', async t => {
   const { db } = (await modelsPromise).database;
   await deleteAllCollections(db);

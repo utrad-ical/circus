@@ -5,6 +5,7 @@ import { test, before, after } from 'node:test';
 import WebSocket from 'ws';
 import type { TestHttpClient } from '../../test/util-http.ts';
 import { createTestHttpClient } from '../../test/util-http.ts';
+import { setUpMongoFixture } from '../../test/util-mongo.ts';
 import type { ApiTest } from '../../test/util-routes.ts';
 import { setUpAppForRoutesTest } from '../../test/util-routes.ts';
 import { adminCliMongoConfig, runAdminCli } from '../../test/util-admin-cli.ts';
@@ -59,6 +60,24 @@ test('creates, lists, and deletes an access token', async () => {
 
   const res5 = await client.delete(`/api/tokens/${tokenId}`);
   assert.equal(res5.status, httpStatus.NOT_FOUND);
+});
+
+test('revoking Issue Access Token still allows token use and removal', async t => {
+  const { carol } = apiTest.clients;
+  const groups = apiTest.database.db.collection('groups');
+  const url = '/api/tokens';
+  const { data } = await carol.post(url, { description: 'Before revocation' });
+  await groups.updateOne({ groupId: 4 }, { $set: { privileges: [] } });
+  t.after(() => setUpMongoFixture(apiTest.database.db, ['groups']));
+  assert.equal(
+    (await carol.post(url, { description: 'After revocation' })).status,
+    403
+  );
+  const tokenClient = createTestHttpClient(apiTest.url, {
+    Authorization: `Bearer ${data.accessToken}`
+  });
+  assert.equal((await tokenClient.get(url)).status, 200);
+  assert.equal((await carol.delete(url + '/' + data.tokenId)).status, 204);
 });
 
 test('limits permanent tokens per user across the API and admin CLI', async t => {

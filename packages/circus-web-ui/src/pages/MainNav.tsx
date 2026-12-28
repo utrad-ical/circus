@@ -153,11 +153,13 @@ const MainNav: FC<{}> = props => {
               />
             ))}
             <MyListMenuItems resourceType="series" endPoint="series" />
-            <NavSubMenu
-              icon="circus-series-import"
-              name="Series Import"
-              link="/import-series"
-            />
+            {user.writeDomains.length > 0 && (
+              <NavSubMenu
+                icon="circus-series-import"
+                name="Series Import"
+                link="/import-series"
+              />
+            )}
           </NavMenu>
           <NavMenu name="Case" link="/browse/case">
             {showNextPreviousCaseButton && (

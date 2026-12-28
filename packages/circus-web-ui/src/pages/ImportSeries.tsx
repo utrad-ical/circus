@@ -74,24 +74,21 @@ const ImportResult: FC<{ summary: SeriesImportSummary }> = props => {
 const ImportSeries: FC<{}> = props => {
   const loginUser = useLoginUser()!;
   const showMessage = useShowMessage();
-  const domains = loginUser.domains || [];
+  const domains = loginUser.writeDomains;
   const [summary, setSummary] = useState<SeriesImportSummary>();
 
-  const [domainPreference, setDomainPreference] = useLocalPreference<
-    string | null
-  >('domain', null);
+  const [domainPreference] = useLocalPreference<string | null>('domain', null);
 
-  const [uploadDomain, setUploadDomain] = useState(
-    () =>
-      domainPreference ??
-      loginUser.defaultDomain ??
-      (domains.length ? domains[0] : null)
-  );
+  const [selectedDomain, setUploadDomain] = useState(domainPreference);
+  const uploadDomain =
+    selectedDomain && domains.includes(selectedDomain)
+      ? selectedDomain
+      : (loginUser.defaultDomain ?? domains[0]);
 
-  if (!Array.isArray(domains) || domains.length === 0) {
+  if (!domains.length) {
     return (
       <Alert variant="warning">
-        You do not have any accessible domain. Uploading is not allowed.
+        You do not have permission to import images into any domain.
       </Alert>
     );
   }
@@ -120,14 +117,14 @@ const ImportSeries: FC<{}> = props => {
         multiple={true}
         allowFolders={true}
         withProgress={true}
-        url={`series/domain/${encodeURIComponent(uploadDomain || '')}`}
+        url={`series/domain/${encodeURIComponent(uploadDomain)}`}
         onUploaded={handleUploaded}
       >
         <div>
           Upload Domain:&ensp;
           <Select
-            options={loginUser.domains}
-            value={uploadDomain!}
+            options={domains}
+            value={uploadDomain}
             onChange={setUploadDomain}
           />
         </div>

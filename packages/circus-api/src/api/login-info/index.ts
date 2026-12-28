@@ -32,7 +32,7 @@ export const handleGetFull: RouteMiddleware<typeof routes.getLoginInfoFull> = ({
     )?.value;
     const defaultDomain =
       typeof defaultDomainValue === 'string' &&
-      ctx.var.userPrivileges.domains.includes(defaultDomainValue)
+      ctx.var.userPrivileges.writeDomains.includes(defaultDomainValue)
         ? defaultDomainValue
         : null;
 

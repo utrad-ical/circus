@@ -51,6 +51,9 @@ test('sends requests from the real CLI and preserves piped input, output, and ex
                 loginId: 'operator',
                 userEmail: 'user@example.test',
                 domains: ['research'],
+                writeDomains: [],
+                downloadVolumeDomains: ['research'],
+                deleteDomains: [],
                 accessibleProjects: [
                   {
                     projectId: 'project-1',
@@ -165,7 +168,7 @@ test('sends requests from the real CLI and preserves piped input, output, and ex
           'Login ID: operator',
           'Email: user@example.test',
           'Domains:',
-          '  - research',
+          '  - research — read, downloadVolume',
           'Projects:',
           '  - Training (project-1) — read, write',
           'Plug-ins:',

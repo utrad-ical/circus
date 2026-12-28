@@ -18,6 +18,7 @@ export const postToken = defineRoute({
   verb: 'post',
   path: '/tokens',
   description: 'Creates a new permanent access token.',
+  requiredGlobalPrivilege: 'issueAccessToken',
   request: tokenCreate,
   response: tokenCreated
 });

@@ -1,0 +1,10 @@
+.settings {
+  max-width: 34em;
+}
+
+.domain {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6em;
+  align-items: center;
+  gap: 8px;
+}

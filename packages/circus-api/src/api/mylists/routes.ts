@@ -55,7 +55,7 @@ export const postMyList = defineRoute({
   verb: 'post',
   path: '/mylists',
   responseStatus: 201,
-  description: 'Creates a new my list.',
+  description: 'Creates a new my list. A public list requires publishMyList.',
   request: myListCreate,
   response: myListCreated
 });
@@ -66,7 +66,7 @@ export const patchMyList = defineRoute({
   responseStatus: 204,
   description:
     'Changes the name, indicator, public status and editors of the specified ' +
-    'my list. Available to the owner.',
+    'my list. Only the owner can edit a list. Making a private list public requires publishMyList.',
   request: myListPatch
 });
 

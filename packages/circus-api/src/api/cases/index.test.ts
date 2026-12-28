@@ -1062,11 +1062,32 @@ describe('export-mhd', () => {
     }
   });
 
+  test('requires Download Volume only for domains of the exported revision', async t => {
+    const db = apiTest.database.db;
+    const doc = exportCase('two-domains', '8883fdef6f5144f50eb2a83cd34baa44');
+    const older = structuredClone(doc.latestRevision);
+    older.series[0].seriesUid = '111.222.333.444.777';
+    doc.revisions.unshift(older);
+    doc.domains.push('vega.org');
+    await db.collection('clinicalCases').insertOne(doc);
+    await db
+      .collection('groups')
+      .updateOne({ groupId: 4 }, { $set: { downloadVolumeDomains: [] } });
+    t.after(async () => {
+      await db.collection('clinicalCases').deleteOne({ caseId: doc.caseId });
+      await setUpMongoFixture(db, ['groups']);
+    });
+    const caseIds = doc.caseId;
+    assert.equal((await download({ caseIds })).status, 200);
+    assert.equal((await download({ caseIds, revisionIndex: 0 })).status, 403);
+    assert.equal((await download({ caseIds }, 'frank')).status, 403);
+  });
+
   test('rejects users without enough privileges', async () => {
     const blocked = await download({ caseIds: 'export-a' }, 'bob');
     assert.equal(blocked.status, 403); // project access but no domain access
     const res1 = await download({ caseIds: 'export-a' }, 'alice');
-    assert.equal(res1.status, 403); // no downloadVolume
+    assert.equal(res1.status, 403); // no project access
     const res2 = await download({ caseIds: 'export-a,export-b' });
     assert.equal(res2.status, 403); // cannot read the project
   });

@@ -44,9 +44,7 @@ const PermissionGrid = (props: {
   const { matrix, byGroup, onChange } = props;
   const { columns, rows, kind } = matrix;
   const title = byGroup
-    ? kind === 'plugin'
-      ? 'CAD Plug-ins'
-      : 'Projects'
+    ? { domain: 'Domains', project: 'Projects', plugin: 'CAD Plug-ins' }[kind]
     : 'Groups';
   const bulk = (label: string, row?: Row, key?: Permission) => (
     <BulkActions

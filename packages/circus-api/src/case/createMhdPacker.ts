@@ -72,6 +72,11 @@ export interface PreparedExport {
   totalSlices: number;
 }
 
+interface ExportAccess {
+  checkCase: (caseData: ModelEntries['clinicalCase']) => void;
+  checkDomain: (domain: string) => void;
+}
+
 export interface MhdPacker {
   /**
    * Loads and checks the cases.
@@ -80,7 +85,7 @@ export interface MhdPacker {
   prepare: (
     targets: CaseExportTarget[],
     fullOriginalVolume: boolean,
-    authorize?: (caseData: ModelEntries['clinicalCase']) => void
+    access?: ExportAccess
   ) => Promise<PreparedExport>;
   /**
    * Packs the cases into an archive.
@@ -126,10 +131,12 @@ const createMhdPacker: FunctionService<
   const prepareSeries = async (
     entry: any,
     fullOriginalVolume: boolean,
-    originalSeriesMeta: PreparedCase['originalSeriesMeta']
+    originalSeriesMeta: PreparedCase['originalSeriesMeta'],
+    access?: ExportAccess
   ) => {
     const seriesData = await models.series.findById(entry.seriesUid);
     if (!seriesData) throw badRequest(`Series ${entry.seriesUid} not found.`);
+    access?.checkDomain(seriesData.domain);
     const images = mr.parse(seriesData.images);
     if (!images.length) throw badRequest(`Series ${entry.seriesUid} is empty.`);
     const pvd: PartialVolumeDescriptor =
@@ -162,14 +169,14 @@ const createMhdPacker: FunctionService<
   const prepare: MhdPacker['prepare'] = async (
     targets,
     fullOriginalVolume,
-    authorize
+    access
   ) => {
     const cases: PreparedCase[] = [];
     let totalSlices = 0;
     for (const { caseId, revisionIndex } of targets) {
       const caseData = await models.clinicalCase.findById(caseId);
       if (!caseData) throw badRequest('Some cases do not exist.');
-      authorize?.(caseData);
+      access?.checkCase(caseData);
       const revision =
         revisionIndex === undefined
           ? caseData.revisions.at(-1)
@@ -181,7 +188,8 @@ const createMhdPacker: FunctionService<
         const { prepared, slices } = await prepareSeries(
           entry,
           fullOriginalVolume,
-          originalSeriesMeta
+          originalSeriesMeta,
+          access
         );
         series.push(prepared);
         totalSlices += slices;

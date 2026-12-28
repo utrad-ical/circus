@@ -69,6 +69,8 @@ const CreateNewJob = () => {
     const selection = entry.partialVolumeDescriptor;
     return {
       filter,
+      canDownload:
+        !!series && user.downloadVolumeDomains.includes(series.domain),
       counts: series && imageCounts(series.images, selection),
       matches: !!series && (!filter || matchesInput(filter, series, selection))
     };
@@ -250,10 +252,14 @@ const CreateNewJob = () => {
         </Alert>
       )}
       <div className={u.textRight}>
-        {user.globalPrivileges.includes('downloadVolume') && (
+        {user.downloadVolumeDomains.length > 0 && (
           <>
             <Button
-              disabled={!selectedPlugin || !selectedSeries.length}
+              disabled={
+                !selectedPlugin ||
+                !selectedSeries.length ||
+                !checks.every(c => c.canDownload)
+              }
               icon="material-arrow_circle_down"
               onClick={handleVolumeDownload}
             >

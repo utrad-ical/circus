@@ -2,6 +2,7 @@ import Badge from '#components/Badge.tsx';
 import React, { useMemo } from 'react';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import EditorPage from './EditorPage.tsx';
+import { isPrivileged } from './permissions.ts';
 import { allGroupsQuery } from '../../queries.ts';
 import MultiSelect from '#components/MultiSelect.tsx';
 import Select from '#components/Select.tsx';
@@ -107,7 +108,7 @@ const UserAdmin: React.FC<any> = props => {
               {item.groups.map(groupId => {
                 const group = groups.find(g => g.groupId === groupId);
                 if (!group) return null;
-                const style = group.privileges.includes('manageServer')
+                const style = group.privileges.some(isPrivileged)
                   ? 'danger'
                   : 'default';
                 return (

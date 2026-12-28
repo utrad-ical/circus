@@ -24,13 +24,27 @@ export const csRoleNames = [
 ] as const;
 
 export const globalPrivilege = z.enum([
-  'createProject',
-  'deleteProject',
   'manageServer',
+  'manageUsers',
+  'issueOnetime',
   'personalInfoView',
-  'downloadVolume',
-  'issueOnetime'
+  'issueAccessToken',
+  'publishMyList'
 ]);
+
+export const defaultGroupPrivileges = [
+  'issueAccessToken',
+  'publishMyList'
+] as const;
+
+export const domainPermissions = z.strictObject({
+  domains: ids('Domains whose series members can read.'),
+  writeDomains: ids('Domains where members can import images.'),
+  downloadVolumeDomains: ids('Domains whose image volumes members can export.'),
+  deleteDomains: ids('Domains where members can delete series.')
+});
+
+export const domainRoleNames = domainPermissions.keyof().options;
 
 /** A group in the database */
 export const groupDoc = z
@@ -38,7 +52,7 @@ export const groupDoc = z
     groupId: z.int().describe('Unique incremental group ID.'),
     groupName: z.string(),
     privileges: z.array(globalPrivilege),
-    domains: ids('Domains that group members are allowed to access.'),
+    ...domainPermissions.shape,
     readProjects: ids('Project IDs that members can read.'),
     writeProjects: ids('Project IDs that members can write.'),
     addSeriesProjects: ids('Project IDs where members can add series.'),
@@ -64,18 +78,28 @@ export const groupDoc = z
   })
   .describe('Represents a user group.');
 
-export const groupCreate = groupDoc.omit({
+const groupSettings = groupDoc.omit({
   groupId: true,
   createdAt: true,
   updatedAt: true
 });
 
-export const groupPatch = groupCreate.partial();
+export const groupCreate = groupSettings.extend({
+  privileges: groupSettings.shape.privileges.default([
+    ...defaultGroupPrivileges
+  ]),
+  writeDomains: domainPermissions.shape.writeDomains.default([]),
+  downloadVolumeDomains: domainPermissions.shape.downloadVolumeDomains.default(
+    []
+  ),
+  deleteDomains: domainPermissions.shape.deleteDomains.default([])
+});
+
+export const groupPatch = groupSettings.partial();
 
 export const permissionPatch = groupPatch.omit({
   groupName: true,
-  privileges: true,
-  domains: true
+  privileges: true
 });
 
 export const permissionsUpdate = z.strictObject({

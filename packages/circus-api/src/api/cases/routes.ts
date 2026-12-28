@@ -56,8 +56,7 @@ export const exportMhd = defineRoute({
   query: caseExportMhdQuery,
   responseContentTypes: ['application/gzip', 'application/zip'],
   description:
-    'Downloads an archive of image volumes, labels and case metadata. Requires read access to each case.',
-  requiredGlobalPrivilege: 'downloadVolume'
+    'Downloads an archive of image volumes, labels and case metadata. Requires read access to each case and Download Volume for every domain used by the exported revision.'
 });
 
 export const getCase = defineRoute({

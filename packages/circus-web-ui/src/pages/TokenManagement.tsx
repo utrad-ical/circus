@@ -9,6 +9,7 @@ import TimeDisplay from '#components/TimeDisplay.tsx';
 import React, { useState } from 'react';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { api } from '#utils/api.ts';
+import useLoginUser from '#utils/useLoginUser.ts';
 import { tokensQuery } from '../queries.ts';
 import CopyToClipboardButton from '#components/CopyToClipboardButton.tsx';
 import styles from './TokenManagement.module.css';
@@ -32,6 +33,7 @@ const AccessToken: React.FC<{ accessToken: string }> = props => {
 
 const TokenManagement: React.FC<{}> = props => {
   const { data } = useSuspenseQuery(tokensQuery());
+  const canIssue = useLoginUser().globalPrivileges.includes('issueAccessToken');
   const queryClient = useQueryClient();
   const reload = () => queryClient.invalidateQueries(tokensQuery());
 
@@ -41,7 +43,7 @@ const TokenManagement: React.FC<{}> = props => {
   const [description, setDescription] = useState('');
 
   const handleCreate = async () => {
-    if (!description.length) return;
+    if (!canIssue || !description.length) return;
     const res = await api<TokenCreated, TokenCreate>('/tokens', {
       method: 'post',
       data: { description }
@@ -116,23 +118,27 @@ const TokenManagement: React.FC<{}> = props => {
           )}
         </PanelList>
       </Panel>
-      <hr />
-      <h1>Add new token</h1>
-      <div className={styles.newTokenForm}>
-        <Input
-          placeholder="Description of the new token"
-          value={description}
-          onChange={ev => setDescription(ev.target.value)}
-        />
-        <Button
-          variant="primary"
-          disabled={description.length <= 0}
-          onClick={handleCreate}
-          icon="material-add"
-        >
-          Create
-        </Button>
-      </div>
+      {canIssue && (
+        <>
+          <hr />
+          <h1>Add new token</h1>
+          <div className={styles.newTokenForm}>
+            <Input
+              placeholder="Description of the new token"
+              value={description}
+              onChange={ev => setDescription(ev.target.value)}
+            />
+            <Button
+              variant="primary"
+              disabled={description.length <= 0}
+              onClick={handleCreate}
+              icon="material-add"
+            >
+              Create
+            </Button>
+          </div>
+        </>
+      )}
     </div>
   );
 };

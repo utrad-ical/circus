@@ -8,6 +8,9 @@ const loginInfo = z.object({
   loginId: z.string(),
   userEmail: z.string(),
   domains: z.array(z.string()),
+  writeDomains: z.array(z.string()).optional(),
+  downloadVolumeDomains: z.array(z.string()).optional(),
+  deleteDomains: z.array(z.string()).optional(),
   accessibleProjects: z.array(
     z.object({
       projectId: z.string(),
@@ -49,7 +52,15 @@ const action: CommandAction = ({ configPath }) => {
       loginInfo,
       token
     );
-    const domains = info.domains;
+    const domains = info.domains.map(name => {
+      if (!info.writeDomains) return name;
+      const roles = ['read'];
+      if (info.writeDomains.includes(name)) roles.push('write');
+      if (info.downloadVolumeDomains?.includes(name))
+        roles.push('downloadVolume');
+      if (info.deleteDomains?.includes(name)) roles.push('delete');
+      return `${styleText('bold', name)} — ${styleText('green', roles.join(', '))}`;
+    });
     const projects = info.accessibleProjects.map(
       ({ projectId, roles, project }) =>
         formatAccess(project.projectName, projectId, roles)

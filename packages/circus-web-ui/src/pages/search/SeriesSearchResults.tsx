@@ -43,8 +43,8 @@ const Operation: DataGridRenderer<SeriesSearchItem> = props => {
   const loginmanager = useLoginManager();
   const queryClient = useQueryClient();
   const user = useLoginUser()!;
-  const canDownload = user.globalPrivileges.includes('downloadVolume');
-  const canDelete = user.globalPrivileges.includes('manageServer');
+  const canDownload = user.downloadVolumeDomains.includes(series.domain);
+  const canDelete = user.deleteDomains.includes(series.domain);
 
   // Opened at the top level, not inside the row
   const handleDownload = () =>

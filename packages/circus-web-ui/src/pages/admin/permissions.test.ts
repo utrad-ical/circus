@@ -14,6 +14,9 @@ const group = (groupId: number): Group => ({
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
   domains: [],
+  writeDomains: [],
+  downloadVolumeDomains: [],
+  deleteDomains: [],
   privileges: [],
   readProjects: [],
   writeProjects: [],
@@ -48,6 +51,25 @@ test('column grants include Read, and clearing Read removes only the chosen row'
   });
   assert.equal(
     changesFor([editMatrix(granted, false, undefined, 'readPlugin')]).count,
+    0
+  );
+});
+
+test('Delete requires Write, while Download Volume only requires Read', () => {
+  const domains = makeMatrix('domain', [group(1)], [targets[0]]);
+  const withDelete = editMatrix(domains, true, undefined, 'deleteDomains');
+  assert.deepEqual(
+    withDelete.rows[0].granted,
+    new Set(['domains', 'writeDomains', 'deleteDomains'])
+  );
+  const all = editMatrix(withDelete, true, undefined, 'downloadVolumeDomains');
+  const readOnly = editMatrix(all, false, undefined, 'writeDomains');
+  assert.deepEqual(
+    readOnly.rows[0].granted,
+    new Set(['domains', 'downloadVolumeDomains'])
+  );
+  assert.equal(
+    changesFor([editMatrix(readOnly, false, undefined, 'domains')]).count,
     0
   );
 });

@@ -2,7 +2,8 @@ import { httpError } from '../../../middleware/errorHandler.ts';
 import {
   csRoleNames,
   dbRoleNames,
-  type GroupCreate,
+  domainRoleNames,
+  type Group,
   type PermissionPatch
 } from '@utrad-ical/circus-api-schema';
 import status from 'http-status';
@@ -35,9 +36,9 @@ export const handleGet: RouteMiddleware<typeof routes.getGroup> = ({
   };
 };
 
-const checkPermissions = (group: GroupCreate) => {
+const checkPermissions = (group: Pick<Group, keyof PermissionPatch>) => {
   const check = (
-    read: 'readProjects' | 'readPlugin',
+    read: 'readProjects' | 'readPlugin' | 'domains' | 'writeDomains',
     keys: readonly (keyof PermissionPatch)[]
   ) => {
     const allowed = new Set(group[read]);
@@ -51,12 +52,22 @@ const checkPermissions = (group: GroupCreate) => {
         );
     }
   };
+  check('domains', ['writeDomains', 'downloadVolumeDomains']);
+  check('writeDomains', ['deleteDomains']);
   check('readPlugin', csRoleNames);
   check(
     'readProjects',
     dbRoleNames.map(role => `${role}Projects` as const)
   );
 };
+
+const newDomains = (
+  group: Pick<Group, (typeof domainRoleNames)[number]>,
+  patch: PermissionPatch
+) =>
+  domainRoleNames.flatMap(role =>
+    (patch[role] ?? []).filter(name => !group[role].includes(name))
+  );
 
 export const handlePatch: RouteMiddleware<typeof routes.patchGroup> = ({
   transactionManager
@@ -67,11 +78,7 @@ export const handlePatch: RouteMiddleware<typeof routes.patchGroup> = ({
     await transactionManager.withTransaction(async models => {
       const group = await models.group.findByIdOrFail(groupId);
       checkPermissions({ ...group, ...patch });
-      if (patch.domains)
-        await checkNewDomains(
-          models,
-          patch.domains.filter(d => !group.domains.includes(d))
-        );
+      await checkNewDomains(models, newDomains(group, patch));
       await models.group.modifyOne(groupId, patch);
     });
     return ctx.body(null, 204);
@@ -87,6 +94,7 @@ export const handlePermissions: RouteMiddleware<
       throw httpError(400, 'Duplicate group in permission update.');
 
     await transactionManager.withTransaction(async models => {
+      const domains = new Set<string>();
       const plugins = new Set<string>();
       const projects = new Set<string>();
       for (const { groupId, updatedAt, permissions } of groups) {
@@ -98,13 +106,15 @@ export const handlePermissions: RouteMiddleware<
           );
         checkPermissions({ ...group, ...permissions });
         // A replacement list can retain old IDs that the grid cannot display.
+        for (const name of newDomains(group, permissions)) domains.add(name);
         for (const id of permissions.readPlugin ?? [])
           if (!group.readPlugin.includes(id)) plugins.add(id);
         for (const id of permissions.readProjects ?? [])
           if (!group.readProjects.includes(id)) projects.add(id);
         await models.group.modifyOne(groupId, permissions);
       }
-      // Check each new Read target once for the entire batch.
+      // Check each new target once for the entire batch.
+      await checkNewDomains(models, [...domains]);
       if (
         plugins.size &&
         (await models.plugin.findAll({ pluginId: { $in: [...plugins] } }))

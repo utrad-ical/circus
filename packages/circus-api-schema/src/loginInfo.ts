@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { csRoleNames, dbRoleNames, groupDoc } from './group.ts';
+import {
+  csRoleNames,
+  dbRoleNames,
+  domainPermissions,
+  groupDoc
+} from './group.ts';
 import { pluginDoc } from './plugin.ts';
 import { projectDoc } from './project.ts';
 import { userForAdmin } from './user.ts';
@@ -10,7 +15,7 @@ export const loginInfo = userForAdmin.pick({ userEmail: true, loginId: true });
 
 /** The privileges of the current user, calculated from the groups */
 export const userPrivileges = z.strictObject({
-  domains: z.array(z.string()),
+  ...domainPermissions.shape,
   globalPrivileges: z.array(z.string()),
   accessibleProjects: z.array(
     z.strictObject({

@@ -74,8 +74,7 @@ export const deleteMyList = defineRoute({
   verb: 'delete',
   path: '/mylists/:myListId',
   responseStatus: 204,
-  description:
-    'Deletes the specified my list. Only the owner can edit a list. Making a private list public requires publishMyList.'
+  description: 'Deletes the specified my list. Available to the owner.'
 });
 
 export const patchMyListItems = defineRoute({

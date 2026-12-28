@@ -63,6 +63,19 @@ const PreferenceEditor: FC<{
   );
 };
 
+const EnabledCheckbox = et.checkbox({ label: 'enabled' });
+
+const LoginEnabledEditor: et.Editor<boolean> = props => (
+  <>
+    <EnabledCheckbox {...props} />
+    {!props.value && (
+      <small>
+        &ensp;(Existing sessions and API tokens are also suspended.)
+      </small>
+    )}
+  </>
+);
+
 const UserAdmin = () => {
   const { data: groups } = useSuspenseQuery(assignableGroupsQuery());
 
@@ -89,7 +102,7 @@ const UserAdmin = () => {
       {
         caption: 'Login Enabled',
         key: 'loginEnabled',
-        editor: et.checkbox({ label: 'enabled' })
+        editor: LoginEnabledEditor
       }
     ];
   }, [groups]);

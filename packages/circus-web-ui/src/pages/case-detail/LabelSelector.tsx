@@ -20,6 +20,7 @@ const LabelSelector: React.FC<{
   volumeLoadingProgresses: number[];
   volumeLoadingErrors: (string | undefined)[];
   disabled?: boolean;
+  readOnly: boolean;
   multipleSeriesShown: boolean;
   metadata: (DicomVolumeMetadata | undefined)[];
 }> = props => {
@@ -30,6 +31,7 @@ const LabelSelector: React.FC<{
     volumeLoadingProgresses,
     volumeLoadingErrors,
     disabled,
+    readOnly,
     multipleSeriesShown,
     metadata
   } = props;
@@ -51,6 +53,7 @@ const LabelSelector: React.FC<{
           seriesIndex={seriesIndex}
           activeLabel={activeLabel}
           disabled={disabled}
+          readOnly={readOnly}
           multipleSeriesShown={multipleSeriesShown}
           metadata={activeSeriesMetadata}
           seriesInfo={seriesData[series.seriesUid]}
@@ -72,6 +75,7 @@ const SeriesItem: React.FC<{
   seriesIndex: number;
   activeLabel: InternalLabel | null;
   disabled?: boolean;
+  readOnly: boolean;
   multipleSeriesShown: boolean;
   metadata: DicomVolumeMetadata | undefined;
   seriesInfo: Series;
@@ -84,6 +88,7 @@ const SeriesItem: React.FC<{
     volumeLoadingError,
     activeLabel,
     disabled,
+    readOnly,
     multipleSeriesShown,
     metadata,
     seriesInfo
@@ -208,6 +213,7 @@ const SeriesItem: React.FC<{
             editingData={editingData}
             updateEditingData={updateEditingData}
             disabled={disabled}
+            readOnly={readOnly}
             onClick={handleLabelClick}
           />
         ))}
@@ -234,6 +240,7 @@ export const Label: React.FC<{
   editingData: EditingData;
   updateEditingData: EditingDataUpdater;
   disabled?: boolean;
+  readOnly: boolean;
   onClick: (labelIndex: number) => void;
 }> = props => {
   const {
@@ -244,6 +251,7 @@ export const Label: React.FC<{
     editingData,
     updateEditingData,
     disabled,
+    readOnly,
     onClick
   } = props;
 
@@ -403,10 +411,10 @@ export const Label: React.FC<{
       })}
       onClick={handleClick}
       onDoubleClick={(ev: React.MouseEvent) => ev.stopPropagation()}
-      draggable
-      onDragStart={handleDragStart}
-      onDrop={handleDrop}
-      onDragOver={handleDragOver}
+      draggable={!readOnly}
+      onDragStart={readOnly ? undefined : handleDragStart}
+      onDrop={readOnly ? undefined : handleDrop}
+      onDragOver={readOnly ? undefined : handleDragOver}
       onDragLeave={handleDragLeave}
     >
       <LabelDisplay

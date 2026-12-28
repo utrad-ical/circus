@@ -163,6 +163,7 @@ export type CaseDetailAction =
       type: 'change';
       payload: {
         newData: EditingData;
+        viewOnly?: boolean;
         /**
          * Tag is used to avoid pushing too many similar history items.
          * Changes with the same tag will be coalesced into one history item.
@@ -286,6 +287,11 @@ const reducer = produce((s: CaseDetailState, action: CaseDetailAction) => {
         );
       }
       const { tag, newData } = action.payload;
+      // Selection, visibility and layout changes must not mark a read-only case as edited.
+      if (action.payload.viewOnly) {
+        s.history[s.currentHistoryIndex] = newData;
+        break;
+      }
       s.history = s.history.slice(0, s.currentHistoryIndex + 1);
       if (typeof tag === 'string' && tag.length > 0 && tag === s.historyTag) {
         s.history.pop();

@@ -52,6 +52,7 @@ const LabelMenu: React.FC<{
   caseDispatch: React.Dispatch<c.CaseDetailAction>;
   viewers: { [index: string]: Viewer };
   disabled?: boolean;
+  readOnly: boolean;
   metadata: (DicomVolumeMetadata | undefined)[];
 }> = props => {
   const {
@@ -61,6 +62,7 @@ const LabelMenu: React.FC<{
     caseDispatch,
     viewers,
     disabled,
+    readOnly,
     metadata
   } = props;
 
@@ -97,7 +99,7 @@ const LabelMenu: React.FC<{
     updateEditingData
   );
 
-  const handleProcesssorSelect = (type: ProcessorType) => {
+  const handleProcessorSelect = (type: ProcessorType) => {
     if (processors[type].settingsModal) {
       setProcessorState(s => ({ ...s, type, showModal: true }));
     } else {
@@ -290,6 +292,49 @@ const LabelMenu: React.FC<{
     });
   };
 
+  const toggleAll = (
+    <Button
+      icon={
+        editingData.allLabelsHidden
+          ? 'material-visibility'
+          : 'material-visibility_off'
+      }
+      variant="link"
+      size="xsmall"
+      onClick={() => handleCommand('toggleHideAllLabels')}
+    >
+      All
+    </Button>
+  );
+  const reveal = (
+    <ShortcutIconButton
+      shortcut="R"
+      size="xsmall"
+      aria-label="Reveal in Viewer"
+      icon="material-location_on"
+      disabled={!activeLabel || disabled}
+      onClick={() => handleCommand('reveal')}
+    />
+  );
+
+  if (readOnly)
+    return (
+      <div className={styles.buttons}>
+        {toggleAll}
+        <div className={styles.spacer} />
+        {reveal}
+        {activeLabel?.type === 'point' && (
+          <Button
+            size="xsmall"
+            disabled={disabled}
+            onClick={() => handleProcessorSelect('section')}
+          >
+            {processors.section.caption}
+          </Button>
+        )}
+      </div>
+    );
+
   return (
     <div className={styles.buttons}>
       <AppearanceEditor
@@ -306,18 +351,7 @@ const LabelMenu: React.FC<{
         onChange={handleAppearanceChange}
         labelColors={labelColors}
       />
-      <Button
-        icon={
-          editingData.allLabelsHidden
-            ? 'material-visibility'
-            : 'material-visibility_off'
-        }
-        variant="link"
-        size="xsmall"
-        onClick={() => handleCommand('toggleHideAllLabels')}
-      >
-        All
-      </Button>
+      {toggleAll}
       <div className={styles.spacer} />
       {activeLabel && labelTypes[activeLabel.type].canConvertTo && (
         <Button
@@ -351,17 +385,10 @@ const LabelMenu: React.FC<{
           />
         )}
       </ActionPopover>
-      <ShortcutIconButton
-        shortcut="R"
-        size="xsmall"
-        aria-label="Reveal in Viewer"
-        icon="material-location_on"
-        disabled={!activeLabel || disabled}
-        onClick={() => handleCommand('reveal')}
-      />
+      {reveal}
       <ProcessorDropdown
         activeLabelType={activeLabel?.type}
-        onSelect={handleProcesssorSelect}
+        onSelect={handleProcessorSelect}
       />
       <Button
         size="xsmall"

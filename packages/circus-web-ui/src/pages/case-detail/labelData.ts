@@ -275,14 +275,15 @@ const rgbaColor = (rgb: string, alpha: number): string =>
 export const buildAnnotation = (
   label: InternalLabel,
   appearance: LabelAppearance,
-  isActive: boolean
+  isActive: boolean,
+  editable: boolean
 ): rs.Annotation => {
   switch (label.type) {
     case 'voxel': {
       const cloud = label.data.mask.clone();
       cloud.color = appearance.color;
       cloud.alpha = appearance.alpha;
-      cloud.active = isActive;
+      cloud.active = editable && isActive;
       cloud.id = label.temporaryKey;
       return cloud;
     }
@@ -290,7 +291,7 @@ export const buildAnnotation = (
     case 'cuboid': {
       const fig =
         label.type === 'ellipsoid' ? new rs.Ellipsoid() : new rs.Cuboid();
-      fig.editable = true;
+      fig.editable = editable;
       fig.color = rgbaColor(appearance.color, appearance.alpha);
       fig.min = label.data.min;
       fig.max = label.data.max;
@@ -301,7 +302,7 @@ export const buildAnnotation = (
     case 'rectangle': {
       const fig = new rs.PlaneFigure();
       fig.type = label.type === 'ellipse' ? 'circle' : 'rectangle';
-      fig.editable = true;
+      fig.editable = editable;
       fig.color = rgbaColor(appearance.color, appearance.alpha);
       fig.min = label.data.min;
       fig.max = label.data.max;
@@ -312,7 +313,7 @@ export const buildAnnotation = (
     case 'point': {
       const point = new rs.Point();
       point.id = label.temporaryKey;
-      point.editable = true;
+      point.editable = editable;
       point.color = rgbaColor(appearance.color, appearance.alpha);
       point.location = label.data.location;
       return point;
@@ -320,7 +321,7 @@ export const buildAnnotation = (
     case 'ruler': {
       const ruler = new rs.Ruler();
       ruler.id = label.temporaryKey;
-      ruler.editable = true;
+      ruler.editable = editable;
       ruler.color = rgbaColor(appearance.color, appearance.alpha);
       ruler.section = label.data.section;
       ruler.start = label.data.start;

@@ -1,10 +1,14 @@
 import { randomBytes } from 'node:crypto';
-import type { Models } from '../interface.ts';
+import type { TransactionManager } from '../interface.ts';
+
+export const tokenLimitMessage =
+  'A user can have at most 10 permanent access tokens.';
+
 const generateRandomToken = () => randomBytes(20).toString('hex');
 
 const generatePermanentToken = async (
-  models: Models,
-  userEmail: string, // This user must exist
+  transactionManager: TransactionManager,
+  userEmail: string,
   description: string
 ) => {
   const accessToken = generateRandomToken();
@@ -21,8 +25,17 @@ const generatePermanentToken = async (
     permanentTokenId,
     permanentTokenDescription: description
   };
-  await models.token.insert(data);
-  return data;
+  return transactionManager.withTransaction(async models => {
+    // Serialize issuance for this user, including requests from the admin CLI.
+    await models.user.findByIdOrFail(userEmail, { withLock: true });
+    const tokens = models.token.findAsCursor({
+      userId: userEmail,
+      permanentTokenId: { $ne: null }
+    });
+    if ((await tokens.count()) >= 10) return null;
+    await models.token.insert(data);
+    return data;
+  });
 };
 
 export default generatePermanentToken;

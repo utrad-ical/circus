@@ -1,7 +1,10 @@
 import { httpError } from '../errorHandler.ts';
 import type { RouteDefinition } from '../../defineRoute.ts';
 import status from 'http-status';
-import { assertCaseDomainAccess } from '../../privilegeUtils.ts';
+import {
+  assertCaseDomainAccess,
+  getAccessibleSeriesDomains
+} from '../../privilegeUtils.ts';
 import type { Models } from '../../interface.ts';
 import type { CircusMiddleware } from '../../typings/middlewares.ts';
 
@@ -90,14 +93,15 @@ const checkPrivilege: (
         );
     }
 
+    if (jobId && (requiredPluginPrivilege || requiredSeriesDomainCheck))
+      ctx.set('job', await models.pluginJob.findByIdOrFail(jobId));
+
     if (requiredPluginPrivilege) {
       let pluginId: string;
 
       // Check plugin privilege either via jobId or directly via pluginId
       if (jobId) {
-        const jobDoc = await models.pluginJob.findByIdOrFail(jobId);
-        ctx.set('job', jobDoc);
-        pluginId = jobDoc.pluginId;
+        pluginId = ctx.var.job.pluginId;
       } else if (requestedPluginId) {
         pluginId = requestedPluginId;
       } else {
@@ -132,31 +136,15 @@ const checkPrivilege: (
       if (!jobId)
         throw httpError(
           status.BAD_REQUEST,
-          'No plugin-job specified to check project privilege.'
+          'No plug-in job specified to check series access.'
         );
 
-      const jobDoc = await models.pluginJob.findByIdOrFail(jobId);
-      // Assign jobDoc to ctx for future reference
-      ctx.set('job', jobDoc);
-
-      const jobSeriesUids = jobDoc.series.map((s: any) => s.seriesUid);
-      const { domains: accessibleDomains } = ctx.var.userPrivileges;
-      const jobSeriesDomains = (
-        await models.series.aggregate([
-          { $match: { seriesUid: { $in: jobSeriesUids } } },
-          { $group: { _id: '$domain' } }
-        ])
-      ).map(doc => doc._id);
-
-      const domainCheck = jobSeriesDomains.every(sd =>
-        accessibleDomains.some(d => d === sd)
+      await getAccessibleSeriesDomains(
+        models,
+        ctx.var.userPrivileges,
+        ctx.var.job.series,
+        'You do not have privilege to access this plugin-job.'
       );
-      if (!domainCheck) {
-        throw httpError(
-          status.FORBIDDEN,
-          'You do not have privilege to access this plugin-job.'
-        );
-      }
     }
 
     await next();

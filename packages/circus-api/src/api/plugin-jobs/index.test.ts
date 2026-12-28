@@ -52,6 +52,37 @@ describe('plugin-job search', () => {
     assert.equal(Array.isArray(res.data.items), true);
   });
 
+  test('requires every distinct input series to be accessible', async t => {
+    const db = apiTest.database.db;
+    t.after(() => setUpMongoFixture(db, ['pluginJobs']));
+    const jobId = '01dxgwv3k0medrvhdag4mpw9wa';
+    const listId = '01ezahm939cbyfk73g3jhw1d0b';
+    const jobUrl = `api/plugin-jobs/${jobId}`;
+    const listUrl = `api/plugin-jobs/list/${listId}`;
+    const setSecondInput = (uid: string) =>
+      db
+        .collection('pluginJobs')
+        .updateOne({ jobId }, { $set: { 'series.1.seriesUid': uid } });
+
+    // Two ranges from the same series require only one matching document.
+    await setSecondInput('111.222.333.444.555');
+    assert.equal((await dave.get(jobUrl)).status, 200);
+    assert.equal((await dave.get(listUrl)).data.totalItems, 1);
+
+    await setSecondInput('1.2.3.999');
+    const search = await dave.get('api/plugin-jobs', {
+      params: { filter: JSON.stringify({ jobId }) }
+    });
+    assert.equal(search.data.totalItems, 0);
+    assert.equal((await dave.get(listUrl)).data.totalItems, 0);
+    assert.equal((await dave.get(jobUrl)).status, 403);
+    const add = await dave.patch(`api/mylists/${listId}/items`, {
+      operation: 'add',
+      resourceIds: [jobId]
+    });
+    assert.equal(add.status, 403);
+  });
+
   test('filters by patient information', async () => {
     const res = await dave.get('api/plugin-jobs', {
       params: {

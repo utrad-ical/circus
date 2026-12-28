@@ -26,7 +26,7 @@ before(async () => {
 
 beforeEach(async () => {
   const { database, validator } = await modelsPromise;
-  await setUpMongoFixture(database.db, ['series']);
+  await setUpMongoFixture(database.db, ['series', 'serverParams']);
   const dicomTagReader = await createDicomTagReader({});
   dicomFileRepository = new MemoryDicomFileRepository({});
   const logger = await createTestLogger();
@@ -54,13 +54,13 @@ test('imports a DICOM file', async () => {
   const fileContent = await fs.readFile(file);
   const seriesUid =
     '2.16.840.1.113662.2.1.2519.21582.2990505.2105152.2381633.20';
-  await importer.importDicom(fileContent.buffer as ArrayBuffer, 'someDomain');
+  await importer.importDicom(fileContent.buffer as ArrayBuffer, 'sirius.org');
 
   const seriesLoader = await dicomFileRepository.getSeries(seriesUid);
   assert.equal((await seriesLoader.load(8)) instanceof ArrayBuffer, true);
   const series = await models.series.findByIdOrFail(seriesUid);
   assert.equal(series.seriesUid, seriesUid);
-  assert.equal(series.domain, 'someDomain');
+  assert.equal(series.domain, 'sirius.org');
   assert.equal(series.images, '8');
 });
 
@@ -68,11 +68,23 @@ test('adds the image number to an existing series', async () => {
   const fileContent = await fs.readFile(file);
   const seriesUid =
     '2.16.840.1.113662.2.1.2519.21582.2990505.2105152.2381633.20';
-  await importer.importDicom(fileContent.buffer as ArrayBuffer, 'someDomain');
+  await importer.importDicom(fileContent.buffer as ArrayBuffer, 'sirius.org');
   await models.series.modifyOne(seriesUid, { images: '1-3,10' });
-  await importer.importDicom(fileContent.buffer as ArrayBuffer, 'someDomain');
+  await importer.importDicom(fileContent.buffer as ArrayBuffer, 'sirius.org');
   const series = await models.series.findByIdOrFail(seriesUid);
   assert.equal(series.images, '1-3,8,10');
+});
+
+test('does not register a series in an unknown domain', async () => {
+  const fileContent = await fs.readFile(file);
+  await assert.rejects(
+    importer.importDicom(fileContent.buffer as ArrayBuffer, 'unknown'),
+    /domain/i
+  );
+  assert.equal(
+    await models.series.findAsCursor({ domain: 'unknown' }).count(),
+    0
+  );
 });
 
 test('rejects a broken file', async () => {

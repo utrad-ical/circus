@@ -11,6 +11,7 @@ import type {
   TransactionManager
 } from './interface.ts';
 import type { DicomUtilityRunner } from './utils/createDicomUtilityRunner.ts';
+import { checkNewDomains } from './domains.ts';
 
 interface Options {
   /**
@@ -76,6 +77,7 @@ const createDicomImporter: FunctionService<
           });
         } else {
           // Insert as a new series
+          await checkNewDomains(models, [domain]);
           const doc = {
             ...tags,
             seriesDate: seriesDate || studyDate || null,

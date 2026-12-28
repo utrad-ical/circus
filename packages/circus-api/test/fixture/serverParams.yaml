@@ -2,5 +2,7 @@
   value: bar
 - key: color
   value: ['green', 'black', 'blue']
+- key: domains
+  value: ['default', 'sirius.org', 'vega.org', 'altair.org']
 - key: defaultDomain
   value: default

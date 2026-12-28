@@ -382,7 +382,12 @@ const permissionsRoute = createRoute({
   validateSearch: (
     search: Record<string, unknown>
   ): { by?: Axis; id?: string } => ({
-    by: search.by === 'plugin' || search.by === 'project' ? search.by : 'group',
+    by:
+      search.by === 'domain' ||
+      search.by === 'plugin' ||
+      search.by === 'project'
+        ? search.by
+        : 'group',
     id:
       typeof search.id === 'number'
         ? String(search.id)
@@ -390,6 +395,7 @@ const permissionsRoute = createRoute({
   }),
   loader: async ({ context: { queryClient } }) => {
     await Promise.all([
+      queryClient.fetchQuery(domainsQuery()),
       queryClient.fetchQuery(allGroupsQuery()),
       queryClient.fetchQuery(allProjectsQuery()),
       queryClient.fetchQuery(allPluginsQuery())
@@ -412,7 +418,6 @@ const routeTree = rootRoute.addChildren([
     page('admin/general', GeneralAdmin, [load(serverParamsQuery)], true),
     permissionsRoute,
     adminListPage('admin/group', GroupAdmin, 'admin/groups', [
-      load(domainsQuery),
       load(globalPrivilegesQuery)
     ]),
     adminListPage('admin/user', UserAdmin, 'admin/users', [

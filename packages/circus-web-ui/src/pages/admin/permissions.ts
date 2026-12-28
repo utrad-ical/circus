@@ -1,5 +1,6 @@
 import {
   csRoleNames,
+  domainRoleNames,
   type Group,
   type IconDefinition,
   type PermissionPatch,
@@ -8,9 +9,17 @@ import {
   type Project
 } from '@utrad-ical/circus-api-schema';
 
-export type Axis = 'group' | 'plugin' | 'project';
+export type Axis = 'group' | 'domain' | 'project' | 'plugin';
+
+export const isPrivileged = (name: string) =>
+  name === 'manageServer' || name === 'manageUsers' || name === 'issueOnetime';
+
 export type Permission = keyof PermissionPatch;
 export const labels = {
+  domains: 'Read',
+  writeDomains: 'Write',
+  downloadVolumeDomains: 'Download Volume',
+  deleteDomains: 'Delete',
   readPlugin: 'Read',
   executePlugin: 'Execute',
   manageJobs: 'Manage Jobs',
@@ -32,7 +41,7 @@ export type Row = {
   granted: Set<Permission>;
 };
 export type Matrix = {
-  kind: 'plugin' | 'project';
+  kind: Exclude<Axis, 'group'>;
   columns: readonly Permission[];
   rows: Row[];
 };
@@ -46,6 +55,7 @@ const projectColumns = [
 ] as const;
 
 export const permissionColumns = {
+  domain: domainRoleNames,
   plugin: csRoleNames,
   project: projectColumns
 };
@@ -89,7 +99,8 @@ export const editMatrix = (
   key?: Permission
 ): Matrix => {
   const { columns, rows } = matrix;
-  const read = matrix.kind === 'plugin' ? 'readPlugin' : 'readProjects';
+  // Read is the first column in every matrix.
+  const read = columns[0];
   return {
     ...matrix,
     rows: rows.map(item => {
@@ -97,8 +108,13 @@ export const editMatrix = (
       const granted = new Set(item.granted);
       if (!key || (!checked && key === read))
         return { ...item, granted: new Set(checked ? columns : []) };
-      if (checked) granted.add(read).add(key);
-      else granted.delete(key);
+      if (checked) {
+        granted.add(read).add(key);
+        if (key === 'deleteDomains') granted.add('writeDomains');
+      } else {
+        granted.delete(key);
+        if (key === 'writeDomains') granted.delete('deleteDomains');
+      }
       return { ...item, granted };
     })
   };

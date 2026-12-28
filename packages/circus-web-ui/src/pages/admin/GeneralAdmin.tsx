@@ -1,20 +1,42 @@
 import u from '#components/utilities.module.css';
 import Button from '#components/Button.tsx';
 import React, { useState, useMemo } from 'react';
+import { Link } from '@tanstack/react-router';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { api } from '#utils/api.ts';
 import useShowMessage from '#utils/useShowMessage.ts';
+import styles from './PermissionsAdmin.module.css';
 import AdminContainer from './AdminContainer.tsx';
 import type { PropertyEditorProperties } from '#components/PropertyEditor.tsx';
 import PropertyEditor from '#components/PropertyEditor.tsx';
 import * as et from '#components/editorTypes.tsx';
 import Select from '#components/Select.tsx';
 import { complaintsFromIssues } from './EditorPage.tsx';
-import { type ServerParams, serverParamsQuery } from '../../queries.ts';
+import {
+  type ServerParams,
+  serverParamsQuery,
+  domainsQuery
+} from '../../queries.ts';
 
 type Settings = ServerParams;
 
-const arrayOfStringsEditor = et.arrayOf(et.text(), '');
+const NameInput = et.text();
+const makeDomainsEditor = (savedDomains: string[]) => {
+  const DomainEditor: et.Editor<string> = props => {
+    const { value } = props;
+    return (
+      <div className={styles.name}>
+        <NameInput {...props} />
+        {savedDomains.includes(value) && (
+          <Link to="/admin/permissions" search={{ by: 'domain', id: value }}>
+            Permissions
+          </Link>
+        )}
+      </div>
+    );
+  };
+  return et.arrayOf(DomainEditor, '');
+};
 
 const GeneralAdmin: React.FC<{}> = props => {
   const queryClient = useQueryClient();
@@ -56,19 +78,26 @@ const GeneralAdmin: React.FC<{}> = props => {
         tag: 'general-admin',
         short: true
       });
+      await queryClient.invalidateQueries({
+        queryKey: domainsQuery().queryKey
+      });
       await loadSettings();
     } catch (err: any) {
       setComplaints(complaintsFromIssues(err.response?.data?.issues));
     }
   };
 
+  const domainsEditor = useMemo(
+    () => makeDomainsEditor(savedSettings.domains),
+    [savedSettings.domains]
+  );
   const properties = useMemo(
     () =>
       [
         {
           caption: 'Domains',
           key: 'domains',
-          editor: arrayOfStringsEditor
+          editor: domainsEditor
         },
         {
           caption: 'Default Domain',
@@ -78,7 +107,7 @@ const GeneralAdmin: React.FC<{}> = props => {
           )
         }
       ] as PropertyEditorProperties<Settings>,
-    [settings.domains]
+    [settings.domains, domainsEditor]
   );
 
   return (

@@ -22,7 +22,8 @@ import useShowMessage from '#utils/useShowMessage.ts';
 import {
   allGroupsQuery,
   allPluginsQuery,
-  allProjectsQuery
+  allProjectsQuery,
+  domainsQuery
 } from '../../queries.ts';
 import AdminContainer from './AdminContainer.tsx';
 import PermissionGrid from './PermissionGrid.tsx';
@@ -39,13 +40,24 @@ import {
 } from './permissions.ts';
 import styles from './PermissionsAdmin.module.css';
 
-const axes = { group: 'Group', project: 'Project', plugin: 'Plug-in' };
+const axes = {
+  group: 'Group',
+  domain: 'Domain',
+  project: 'Project',
+  plugin: 'Plug-in'
+};
 
-const TargetName = (props: Pick<Target, 'icon'> & { caption: string }) => {
-  const { caption, icon } = props;
+const TargetName = (
+  props: Pick<Target, 'icon'> & { caption: string; domain: boolean }
+) => {
+  const { caption, icon, domain } = props;
   return (
     <span className={styles.name}>
-      {icon ? <BodyPartIcon icon={icon} /> : <Icon icon="material-groups" />}
+      {icon ? (
+        <BodyPartIcon icon={icon} />
+      ) : (
+        <Icon icon={domain ? 'circus-series' : 'material-groups'} />
+      )}
       {caption}
     </span>
   );
@@ -151,7 +163,10 @@ const Editor = (props: {
           className={styles.target}
           value={target.id}
           options={Object.fromEntries(
-            targets.map(t => [t.id, { caption: t.name, icon: t.icon }])
+            targets.map(t => [
+              t.id,
+              { caption: t.name, icon: t.icon, domain: by === 'domain' }
+            ])
           )}
           renderer={TargetName}
           disabled={save.isPending}
@@ -186,7 +201,10 @@ const Editor = (props: {
         <Alert variant="danger">{message || apiErrorMessage(error)}</Alert>
       )}
       <div className={styles.hint}>
-        <span>Clearing Read removes all other permissions in that row.</span>
+        <span>
+          Clearing Read removes all other permissions in that row.
+          {(by === 'group' || by === 'domain') && ' Delete requires Write.'}
+        </span>
         <span className={styles.legend}>
           <span data-change="Granted">Granted</span>
           <span data-change="Removed">Removed</span>
@@ -210,6 +228,7 @@ const PermissionsAdmin = () => {
   const { by = 'group', id } = useSearch({ from: '/app/admin/permissions' });
   const navigate = useNavigate();
   const { data: groups } = useSuspenseQuery(allGroupsQuery());
+  const { data: domains } = useSuspenseQuery(domainsQuery());
   const { data: installed } = useSuspenseQuery(allPluginsQuery());
   const plugins = [...installed].sort(
     (a, b) =>
@@ -219,6 +238,7 @@ const PermissionsAdmin = () => {
   const { data: projects } = useSuspenseQuery(allProjectsQuery());
   const targets = {
     group: groups.map(groupTarget),
+    domain: domains.map(name => ({ id: name, name })),
     plugin: plugins.map(pluginTarget),
     project: projects
       .map(projectTarget)
@@ -234,22 +254,16 @@ const PermissionsAdmin = () => {
       : groups;
   const matrices: Matrix[] = [];
   if (target) {
-    if (by !== 'plugin')
-      matrices.push(
-        makeMatrix(
-          'project',
-          selectedGroups,
-          by === 'group' ? targets.project : [target]
-        )
-      );
-    if (by !== 'project')
-      matrices.push(
-        makeMatrix(
-          'plugin',
-          selectedGroups,
-          by === 'group' ? targets.plugin : [target]
-        )
-      );
+    for (const kind of ['domain', 'project', 'plugin'] as const) {
+      if (by === 'group' || by === kind)
+        matrices.push(
+          makeMatrix(
+            kind,
+            selectedGroups,
+            by === 'group' ? targets[kind] : [target]
+          )
+        );
+    }
   }
   return (
     <AdminContainer

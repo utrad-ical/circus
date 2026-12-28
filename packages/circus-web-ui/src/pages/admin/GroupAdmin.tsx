@@ -1,19 +1,27 @@
-import type { Group, GroupCreate } from '@utrad-ical/circus-api-schema';
+import {
+  defaultGroupPrivileges,
+  type Group,
+  type GroupCreate
+} from '@utrad-ical/circus-api-schema';
 import Badge from '#components/Badge.tsx';
 import { multiSelectEditor } from '#components/MultiSelect.tsx';
 import * as et from '#components/editorTypes.tsx';
 import type { DataGridColumnDefinition } from '#components/DataGrid.tsx';
+import { isPrivileged } from './permissions.ts';
 import { GroupPermissions } from './PermissionLinks.tsx';
 import React, { useMemo } from 'react';
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { domainsQuery, globalPrivilegesQuery } from '../../queries.ts';
+import { globalPrivilegesQuery } from '../../queries.ts';
 import EditorPage from './EditorPage.tsx';
 
 const makeEmptyItem = (): GroupCreate => {
   return {
     groupName: 'untitled group',
-    privileges: [],
+    privileges: [...defaultGroupPrivileges],
     domains: [],
+    writeDomains: [],
+    downloadVolumeDomains: [],
+    deleteDomains: [],
     readProjects: [],
     writeProjects: [],
     addSeriesProjects: [],
@@ -38,7 +46,7 @@ const listColumns: DataGridColumnDefinition<Group>[] = [
       return (
         <>
           {item.privileges.map((priv, i) => {
-            const style = priv === 'manageServer' ? 'danger' : 'primary';
+            const style = isPrivileged(priv) ? 'danger' : 'primary';
             return (
               <Badge key={i} variant={style}>
                 {priv}
@@ -50,7 +58,7 @@ const listColumns: DataGridColumnDefinition<Group>[] = [
     }
   },
   {
-    caption: 'Accessible Series Domains',
+    caption: 'Readable Domains',
     className: 'domains',
     renderer: ({ value: item }) => (
       <>
@@ -62,8 +70,16 @@ const listColumns: DataGridColumnDefinition<Group>[] = [
   }
 ];
 
+const PrivilegeLabel = (props: { caption: string; privilege: string }) => {
+  const { caption, privilege } = props;
+  return isPrivileged(privilege) ? (
+    <Badge variant="danger">{caption}</Badge>
+  ) : (
+    <>{caption}</>
+  );
+};
+
 const GroupAdmin = () => {
-  const { data: domains } = useSuspenseQuery(domainsQuery());
   const { data: privList } = useSuspenseQuery(globalPrivilegesQuery());
   const editorProperties = useMemo(
     () => [
@@ -72,17 +88,12 @@ const GroupAdmin = () => {
         key: 'privileges',
         caption: 'Global Privileges',
         editor: multiSelectEditor(
-          Object.fromEntries(privList.map(p => [p.privilege, p.caption])),
-          { type: 'checkbox' }
+          Object.fromEntries(privList.map(p => [p.privilege, p])),
+          { type: 'checkbox', renderer: PrivilegeLabel }
         )
-      },
-      {
-        key: 'domains',
-        caption: 'Accessible Domains',
-        editor: multiSelectEditor(domains, { type: 'checkbox' })
       }
     ],
-    [domains, privList]
+    [privList]
   );
 
   return (

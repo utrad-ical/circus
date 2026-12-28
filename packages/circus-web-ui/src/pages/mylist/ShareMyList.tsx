@@ -15,7 +15,8 @@ import styles from './ShareMyList.module.css';
 
 export const shareMyList = (list: MyList, path: string) => {
   const Share: DialogContent<boolean> = ({ onResolve }) => {
-    const { sharingGroups = [], userEmail } = useLoginUser();
+    const { sharingGroups = [], userEmail, globalPrivileges } = useLoginUser();
+    const canPublish = globalPrivileges.includes('publishMyList');
     const [isPublic, setPublic] = useState(list.public);
     const [editors, setEditors] = useState(list.editors);
     const [email, setEmail] = useState('');
@@ -132,6 +133,7 @@ export const shareMyList = (list: MyList, path: string) => {
               <input
                 type="checkbox"
                 checked={isPublic}
+                disabled={!list.public && !canPublish}
                 onChange={ev => setPublic(ev.target.checked)}
               />{' '}
               Public link

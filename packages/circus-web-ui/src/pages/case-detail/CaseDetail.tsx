@@ -208,7 +208,7 @@ const CaseDetail: React.FC<{}> = () => {
         break;
       }
       case 'exportMhd': {
-        if (!user.globalPrivileges.includes('downloadVolume')) return;
+        if (!user.downloadVolumeDomains.length) return;
         setExportDialogOpen(true);
       }
     }
@@ -402,7 +402,7 @@ const MenuBar: React.FC<{
           <MenuItem divider />
           <MenuItem header>Export</MenuItem>
           <MenuItem
-            disabled={!user.globalPrivileges.includes('downloadVolume')}
+            disabled={!user.downloadVolumeDomains.length}
             onSelect={() => onCommand('exportMhd')}
           >
             <Icon icon="material-file_export" />

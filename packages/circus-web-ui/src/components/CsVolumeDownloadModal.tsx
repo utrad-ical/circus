@@ -3,6 +3,7 @@ import u from '#components/utilities.module.css';
 import type { SeriesExportCsVolumeQuery } from '@utrad-ical/circus-api-schema';
 import type { Editor } from '#components/editorTypes.tsx';
 import React, { useCallback, useMemo } from 'react';
+import useLoginUser from '#utils/useLoginUser.ts';
 import { api } from '#utils/api.ts';
 import fillPartialVolumeDescriptors from '#utils/partialVolumeDescriptor.ts';
 import type { CompressionFormat } from './DownloadModal.tsx';
@@ -25,6 +26,7 @@ const createOptionsEditor = (
     CsVolumeDownloadOptions
   > = props => {
     const { value, onChange } = props;
+    const { downloadVolumeDomains } = useLoginUser();
     return (
       <div>
         Exporting{' '}
@@ -47,6 +49,7 @@ const createOptionsEditor = (
         </div>
         {editableSeries && (
           <SeriesSelector
+            allowedDomains={downloadVolumeDomains}
             value={value.series}
             onChange={series => onChange({ ...value, series })}
             collapsible

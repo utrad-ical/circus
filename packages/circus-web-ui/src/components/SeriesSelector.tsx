@@ -129,6 +129,7 @@ const useSeriesData = (entries: SeriesEntry[]) => {
 };
 
 interface SelectorProps {
+  allowedDomains?: string[];
   firstIndex?: number;
   maxSeries?: number;
   nextFilter?: string;
@@ -146,6 +147,7 @@ export const SeriesSelectorWithData: FC<
 > = props => {
   const {
     seriesData,
+    allowedDomains,
     firstIndex = 0,
     maxSeries,
     nextFilter,
@@ -168,13 +170,15 @@ export const SeriesSelectorWithData: FC<
   const atLimit = maxSeries !== undefined && value.length >= maxSeries;
   const showAdditional = showRelevantSeries && !atLimit;
 
-  const relevantFilter = useMemo(
-    () =>
+  const relevantFilter = useMemo(() => {
+    const filter =
       seriesSearchTarget === 'patientId'
         ? { 'patientInfo.patientId': primarySeries?.patientInfo?.patientId }
-        : { studyUid: primarySeries?.studyUid },
-    [primarySeries, seriesSearchTarget]
-  );
+        : { studyUid: primarySeries?.studyUid };
+    return allowedDomains
+      ? { ...filter, domain: { $in: allowedDomains } }
+      : filter;
+  }, [primarySeries, seriesSearchTarget, allowedDomains]);
 
   const handleAddSeriesClick = () => {
     setShowRelevantSeries(s => !s);

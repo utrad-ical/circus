@@ -13,38 +13,43 @@ import TimeDisplay from '#components/TimeDisplay.tsx';
 import styles from './HomePage.module.css';
 import useLoginUser from '#utils/useLoginUser.ts';
 
-const HomePage: React.FC<{}> = props => (
-  <div>
-    <h1>Welcome to CIRCUS!</h1>
-    <ul className={styles.menu}>
-      <Menu
-        link="/import-series"
-        icon="series-import"
-        title="Series Import"
-        description="Upload DICOM image files directly via the browser."
-      />
-      <Menu
-        link="/browse/series"
-        icon="series-search"
-        title="Series Search"
-        description="Search and edit existing cases."
-      />
-      <Menu
-        link="/browse/case"
-        icon="case-search"
-        title="Case Search"
-        description="Search and edit existing cases."
-      />
-      <Menu
-        link="/browse/plugin-jobs"
-        icon="job-search"
-        title="Plug-in Job Search"
-        description="Search and view CAD results."
-      />
-    </ul>
-    <Profile />
-  </div>
-);
+const HomePage = () => {
+  const user = useLoginUser();
+  return (
+    <div>
+      <h1>Welcome to CIRCUS!</h1>
+      <ul className={styles.menu}>
+        {user.writeDomains.length > 0 && (
+          <Menu
+            link="/import-series"
+            icon="series-import"
+            title="Series Import"
+            description="Upload DICOM image files directly via the browser."
+          />
+        )}
+        <Menu
+          link="/browse/series"
+          icon="series-search"
+          title="Series Search"
+          description="Search and edit existing cases."
+        />
+        <Menu
+          link="/browse/case"
+          icon="case-search"
+          title="Case Search"
+          description="Search and edit existing cases."
+        />
+        <Menu
+          link="/browse/plugin-jobs"
+          icon="job-search"
+          title="Plug-in Job Search"
+          description="Search and view CAD results."
+        />
+      </ul>
+      <Profile />
+    </div>
+  );
+};
 export default HomePage;
 
 const role2str = (role: string) => {

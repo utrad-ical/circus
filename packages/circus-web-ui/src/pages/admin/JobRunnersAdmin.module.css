@@ -107,17 +107,6 @@
   font-size: 90%;
   color: color-mix(in oklch, var(--text) 32%, var(--muted));
 }
-.runner .health {
-  --badge-color: var(--danger);
-  font-size: 1.4rem;
-}
-[data-status='healthy'] .health {
-  --badge-color: var(--theme);
-}
-[data-status='incompatible'] .health,
-[data-status='degraded'] .health {
-  --badge-color: var(--warning);
-}
 .capacity {
   justify-self: end;
   width: min(100%, 275px);

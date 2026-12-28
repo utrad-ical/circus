@@ -12,7 +12,7 @@ import {
 } from '@utrad-ical/circus-api-schema/job-manager';
 import type { Plugin } from '@utrad-ical/circus-api-schema';
 import Alert from '#components/Alert.tsx';
-import Badge from '#components/Badge.tsx';
+import RunnerHealthBadge from './RunnerHealthBadge.tsx';
 import BodyPartIcon from '#components/BodyPartIcon.tsx';
 import CopyToClipboardButton from '#components/CopyToClipboardButton.tsx';
 import Icon from '#components/Icon.tsx';
@@ -31,14 +31,6 @@ type RunnerProps = {
   registered: Map<string, Plugin>;
 };
 type RunnerPlugins = JobRunners[number]['plugins'];
-
-const statusLabels = {
-  healthy: 'Healthy',
-  degraded: 'Degraded',
-  unhealthy: 'Unhealthy',
-  incompatible: 'Incompatible',
-  unavailable: 'Unavailable'
-};
 
 const ConfigurationErrors = (props: {
   errors: JobRunners[number]['pluginErrors'];
@@ -229,17 +221,8 @@ const Runner = (props: RunnerProps) => {
             <span className={styles.endpoint}>{endpoint}</span>
           </div>
         </div>
-        <div data-status={status}>
-          <Badge className={styles.health}>
-            <Icon
-              icon={
-                status === 'healthy'
-                  ? 'material-check_circle'
-                  : 'material-warning'
-              }
-            />{' '}
-            {statusLabels[status]}
-          </Badge>
+        <div>
+          <RunnerHealthBadge status={status} />
           <div className={styles.check}>
             {version && <>v{version} · </>}
             {checkedAt ? (
@@ -259,7 +242,7 @@ const Runner = (props: RunnerProps) => {
         </div>
         <div className={styles.capacity}>
           <div>
-            <span>Slots in use</span>
+            <span>Running jobs</span>
             <strong>
               {reserved} / {maxConcurrency}
             </strong>
@@ -267,7 +250,7 @@ const Runner = (props: RunnerProps) => {
           <div
             className={styles.track}
             role="meter"
-            aria-label="Slots in use"
+            aria-label="Running jobs"
             aria-valuemin={0}
             aria-valuemax={maxConcurrency}
             aria-valuenow={reserved}

@@ -405,6 +405,36 @@ describe('Upload', () => {
     assert.match(res.data.error, /You cannot upload to this domain/);
   });
 
+  test('cannot replace or append images through a different domain', async () => {
+    const seriesUid = '1.2.276.0.7230010.3.1.3.3289186935.22648.1590026998.548';
+    const first = await file(path.join(dicomDir, 'foot-first001.dcm'));
+    const second = await file(path.join(dicomDir, 'foot-first002.dcm'));
+    const series = apiTest.database.db.collection('series');
+    assert.equal((await upload([[first, '1.dcm']])).status, 201);
+    const original = await series.findOne({ seriesUid });
+
+    // Dave can upload to both domains. Change a pixel in the replacement.
+    const replacement = new Uint8Array(await first.arrayBuffer());
+    replacement[replacement.length - 1] ^= 1;
+    const res = await upload(
+      [
+        [new Blob([replacement]), '1.dcm'],
+        [second, '2.dcm']
+      ],
+      { url: 'api/series/domain/vega.org' }
+    );
+    assert.equal(res.status, 422);
+    assert.equal(res.data.imported, 0);
+    assert.equal(res.data.errors.length, 2);
+    for (const error of res.data.errors)
+      assert.match(error.reason, /different domain/);
+
+    assert.deepEqual(await series.findOne({ seriesUid }), original);
+    const stored = await apiTest.dicomFileRepository.getSeries(seriesUid);
+    assert.equal(stored.images, '1');
+    assert.deepEqual(await stored.load(1), await first.arrayBuffer());
+  });
+
   test('reports the progress with the log', async () => {
     const { dave } = apiTest.clients;
     const progressId = (await dave.post('api/progress', {})).data.progressId;

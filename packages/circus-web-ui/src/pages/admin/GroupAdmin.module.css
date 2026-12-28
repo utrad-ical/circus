@@ -1,0 +1,32 @@
+.privilegeRow {
+  align-items: start;
+}
+
+.privileges {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 0.4em 0.65em;
+
+  li,
+  li label {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+
+  li label {
+    min-height: 1lh;
+    justify-items: start;
+  }
+
+  input {
+    margin: 0;
+  }
+
+  small {
+    color: var(--muted);
+    @media (max-width: 640px) {
+      grid-column: 2 / -1;
+    }
+  }
+}

@@ -5,7 +5,7 @@ import { Link } from '@tanstack/react-router';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { api } from '#utils/api.ts';
 import useShowMessage from '#utils/useShowMessage.ts';
-import styles from './PermissionsAdmin.module.css';
+import styles from './GeneralAdmin.module.css';
 import AdminContainer from './AdminContainer.tsx';
 import type { PropertyEditorProperties } from '#components/PropertyEditor.tsx';
 import PropertyEditor from '#components/PropertyEditor.tsx';
@@ -25,7 +25,7 @@ const makeDomainsEditor = (savedDomains: string[]) => {
   const DomainEditor: et.Editor<string> = props => {
     const { value } = props;
     return (
-      <div className={styles.name}>
+      <div className={styles.domain}>
         <NameInput {...props} />
         {savedDomains.includes(value) && (
           <Link to="/admin/permissions" search={{ by: 'domain', id: value }}>
@@ -112,6 +112,7 @@ const GeneralAdmin: React.FC<{}> = props => {
 
   return (
     <AdminContainer
+      className={styles.settings}
       title="General Server Configuration"
       icon="material-grid_view"
     >

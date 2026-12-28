@@ -1,5 +1,6 @@
 import {
   defaultGroupPrivileges,
+  type GlobalPrivileges,
   type Group,
   type GroupCreate
 } from '@utrad-ical/circus-api-schema';
@@ -13,6 +14,7 @@ import React, { useMemo } from 'react';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { globalPrivilegesQuery } from '../../queries.ts';
 import EditorPage from './EditorPage.tsx';
+import styles from './GroupAdmin.module.css';
 
 const makeEmptyItem = (): GroupCreate => {
   return {
@@ -70,12 +72,24 @@ const listColumns: DataGridColumnDefinition<Group>[] = [
   }
 ];
 
-const PrivilegeLabel = (props: { caption: string; privilege: string }) => {
+const descriptions = {
+  manageServer: 'Configure the server and manage all users and groups.',
+  manageUsers: 'Manage non-privileged accounts (not yet available).',
+  issueOnetime: 'Create a single-use sign-in link for any enabled account.',
+  personalInfoView: 'View patient names and IDs where permitted.',
+  issueAccessToken: 'Create permanent API tokens for your own account.',
+  publishMyList: 'Make your lists visible to all signed-in users with the link.'
+};
+
+const PrivilegeLabel = (props: GlobalPrivileges[number]) => {
   const { caption, privilege } = props;
-  return isPrivileged(privilege) ? (
-    <Badge variant="danger">{caption}</Badge>
-  ) : (
-    <>{caption}</>
+  return (
+    <>
+      <Badge variant={isPrivileged(privilege) ? 'danger' : 'primary'}>
+        {caption}
+      </Badge>
+      <small>{descriptions[privilege]}</small>
+    </>
   );
 };
 
@@ -87,9 +101,14 @@ const GroupAdmin = () => {
       {
         key: 'privileges',
         caption: 'Global Privileges',
+        className: styles.privilegeRow,
         editor: multiSelectEditor(
           Object.fromEntries(privList.map(p => [p.privilege, p])),
-          { type: 'checkbox', renderer: PrivilegeLabel }
+          {
+            type: 'checkbox',
+            renderer: PrivilegeLabel,
+            className: styles.privileges
+          }
         )
       }
     ],

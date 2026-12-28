@@ -32,6 +32,14 @@ export const globalPrivilege = z.enum([
   'publishMyList'
 ]);
 
+/** Membership in a group with any of these roles requires Manage Server to edit. */
+export const isPrivilegedRole = (name: string) =>
+  name === 'manageServer' || name === 'manageUsers' || name === 'issueOnetime';
+
+export const hasGlobalPrivilege = (privileges: string[], required: string) =>
+  privileges.includes(required) ||
+  (required === 'manageUsers' && privileges.includes('manageServer'));
+
 export const defaultGroupPrivileges = [
   'issueAccessToken',
   'publishMyList'
@@ -77,6 +85,11 @@ export const groupDoc = z
     updatedAt: dateField()
   })
   .describe('Represents a user group.');
+
+export const assignableGroup = groupDoc
+  .pick({ groupId: true, groupName: true })
+  .extend({ privileged: z.boolean() });
+export type AssignableGroup = z.input<typeof assignableGroup>;
 
 const groupSettings = groupDoc.omit({
   groupId: true,

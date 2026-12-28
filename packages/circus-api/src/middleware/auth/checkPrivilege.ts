@@ -1,6 +1,7 @@
 import { httpError } from '../errorHandler.ts';
 import type { RouteDefinition } from '../../defineRoute.ts';
 import status from 'http-status';
+import { hasGlobalPrivilege } from '@utrad-ical/circus-api-schema';
 import {
   assertCaseDomainAccess,
   getAccessibleSeriesDomains
@@ -34,13 +35,10 @@ const checkPrivilege: (
     } = ctx.req.param() as Record<string, string | undefined>;
     if (requiredGlobalPrivilege) {
       const { globalPrivileges } = ctx.var.userPrivileges;
-      const okay = requiredGlobalPrivilege.every(rp =>
-        globalPrivileges.some(pp => pp === rp)
-      );
       const failedPrivileges = requiredGlobalPrivilege.filter(
-        rp => !globalPrivileges.some(pp => pp === rp)
+        rp => !hasGlobalPrivilege(globalPrivileges, rp)
       );
-      if (!okay) {
+      if (failedPrivileges.length) {
         throw httpError(
           status.FORBIDDEN,
           `You do not have sufficient privilege to access this resource.${failedPrivileges.join(

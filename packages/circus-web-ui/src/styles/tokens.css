@@ -32,7 +32,7 @@
     --theme-text: contrast-color(var(--theme));
     --theme-dark: color-mix(in oklch, var(--theme), black 25%);
     --theme-dark-text: contrast-color(var(--theme-dark));
-    --accent: #f6348a;
+    --accent: light-dark(#c42c6d, #e95793);
 
     --success: oklch(0.6 0.15 145);
     --warning: oklch(0.75 0.15 70);

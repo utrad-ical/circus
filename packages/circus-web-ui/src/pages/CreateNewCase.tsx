@@ -11,15 +11,13 @@ import SeriesSelector from '#components/SeriesSelector.tsx';
 import React, { useMemo, useState } from 'react';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { api } from '#utils/api.ts';
+import { canWriteCases } from '#utils/permissions.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
 
 const CreateNewCase: React.FC<{}> = props => {
   const user = useLoginUser()!;
   const writableProjects = useMemo(
-    () =>
-      user.accessibleProjects.filter(
-        p => p.roles.includes('write') && p.roles.includes('read')
-      ),
+    () => user.accessibleProjects.filter(canWriteCases),
     [user]
   );
   const [selectedProject, setSelectedProject] = useState(
@@ -63,7 +61,13 @@ const CreateNewCase: React.FC<{}> = props => {
     );
   }
 
-  const prj = writableProjects.find(p => p.projectId === selectedProject)!;
+  const prj = writableProjects.find(p => p.projectId === selectedProject);
+  if (!prj)
+    return (
+      <Alert variant="danger">
+        You can no longer create cases in this project.
+      </Alert>
+    );
   const tags = namedProjectTags(prj.project.tags);
 
   return (

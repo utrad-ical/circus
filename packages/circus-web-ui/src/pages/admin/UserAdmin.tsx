@@ -4,6 +4,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import EditorPage from './EditorPage.tsx';
 import { assignableGroupsQuery } from '../../queries.ts';
 import MultiSelect from '#components/MultiSelect.tsx';
+import Switch, { switchEditor } from '#components/Switch.tsx';
 import Select from '#components/Select.tsx';
 import * as et from '#components/editorTypes.tsx';
 import type { DataGridColumnDefinition } from '#components/DataGrid.tsx';
@@ -48,14 +49,10 @@ const PreferenceEditor: FC<{
       <br />
       <label>
         <span>Show Personal Info:</span>&ensp;
-        <input
-          type="checkbox"
-          checked={props.value.personalInfoView}
-          onChange={e =>
-            props.onChange({
-              ...props.value,
-              personalInfoView: e.target.checked
-            })
+        <Switch
+          value={props.value.personalInfoView}
+          onChange={personalInfoView =>
+            props.onChange({ ...props.value, personalInfoView })
           }
         />
       </label>
@@ -63,18 +60,7 @@ const PreferenceEditor: FC<{
   );
 };
 
-const EnabledCheckbox = et.checkbox({ label: 'enabled' });
-
-const LoginEnabledEditor: et.Editor<boolean> = props => (
-  <>
-    <EnabledCheckbox {...props} />
-    {!props.value && (
-      <small>
-        &ensp;(Existing sessions and API tokens are also suspended.)
-      </small>
-    )}
-  </>
-);
+const isDisabled = (user: UserForAdmin) => !user.loginEnabled;
 
 const UserAdmin = () => {
   const { data: groups } = useSuspenseQuery(assignableGroupsQuery());
@@ -102,7 +88,12 @@ const UserAdmin = () => {
       {
         caption: 'Login Enabled',
         key: 'loginEnabled',
-        editor: LoginEnabledEditor
+        editor: switchEditor({
+          'aria-label': 'Login Enabled',
+          offLabel: 'Disabled',
+          onLabel: 'Enabled',
+          offMessage: 'Existing sessions and API tokens are also suspended.'
+        })
       }
     ];
   }, [groups]);
@@ -110,7 +101,14 @@ const UserAdmin = () => {
   const listColumns = useMemo<DataGridColumnDefinition<UserForAdmin>[]>(
     () => [
       { key: 'userEmail', caption: 'User ID (E-mail)' },
-      { key: 'loginId', caption: 'Login Name' },
+      {
+        caption: 'Login Name',
+        renderer: ({ value }) => (
+          <>
+            {value.loginId} {isDisabled(value) && <Badge>Disabled</Badge>}
+          </>
+        )
+      },
       { key: 'description', caption: 'Description' },
       {
         key: 'groups',
@@ -144,6 +142,7 @@ const UserAdmin = () => {
       resource={{ endPoint: 'admin/users', primaryKey: 'userEmail' }}
       editorProperties={editorProperties}
       listColumns={listColumns}
+      isRowMuted={isDisabled}
       makeEmptyItem={makeEmptyItem}
     />
   );

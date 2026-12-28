@@ -1,6 +1,7 @@
 import u from '#components/utilities.module.css';
 import Input from '#components/Input.tsx';
 import Panel, { PanelHeader, PanelBody } from '#components/Panel.tsx';
+import { switchEditor } from '#components/Switch.tsx';
 import { selectEditor } from '#components/Select.tsx';
 import Button from '#components/Button.tsx';
 import * as et from '#components/editorTypes.tsx';
@@ -94,7 +95,7 @@ const appearanceProperties: PropertyEditorProperties<UserPreferences> = [
   {
     key: 'personalInfoView',
     caption: 'Show personal info',
-    editor: et.checkbox({ label: 'show' }) as et.Editor<boolean | undefined>
+    editor: switchEditor({ 'aria-label': 'Show personal info' })
   }
 ];
 
@@ -102,7 +103,7 @@ const circusDBProperties: PropertyEditorProperties<UserPreferences> = [
   {
     key: 'referenceLine',
     caption: 'Reference lines',
-    editor: et.checkbox({ label: 'show' }) as et.Editor<boolean | undefined>
+    editor: switchEditor({ 'aria-label': 'Reference lines' })
   },
   {
     key: 'initailAlphaForNewLabels',
@@ -147,16 +148,20 @@ const circusDBProperties: PropertyEditorProperties<UserPreferences> = [
   {
     key: 'maintainAspectRatio',
     caption: 'Maintain aspect ratio',
-    editor: et.checkbox({
-      label: 'Always maintain aspect ratio (Shift + Drag to invert)'
-    }) as et.Editor<boolean | undefined>
+    editor: switchEditor({
+      'aria-label': 'Maintain aspect ratio',
+      offMessage: 'Shift + Drag to maintain aspect ratio.',
+      onMessage: 'Shift + Drag to resize freely.'
+    })
   },
   {
     key: 'fixCenterOfGravity',
     caption: 'Lock center of gravity',
-    editor: et.checkbox({
-      label: 'Always Lock center of gravity (Ctrl + Drag to invert)'
-    }) as et.Editor<boolean | undefined>
+    editor: switchEditor({
+      'aria-label': 'Lock center of gravity',
+      offMessage: 'Ctrl + Drag to lock the center of gravity.',
+      onMessage: 'Ctrl + Drag to unlock the center of gravity.'
+    })
   },
   {
     key: 'dimmedOutlineFor2DLabels',

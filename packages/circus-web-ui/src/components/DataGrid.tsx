@@ -30,6 +30,7 @@ export interface DataGridProps<T extends {}> {
   /** Keep interactive controls outside the row link or edit button. */
   actions?: DataGridRenderer<T>;
   active?: T;
+  isRowMuted?: (item: T) => boolean;
   columns: DataGridColumnDefinition<T>[];
   itemPrimaryKey?: keyof T;
   itemSelectable?: boolean;
@@ -47,6 +48,7 @@ const DataGrid = <T extends {}>(props: DataGridProps<T>) => {
     rowLink: RowLink,
     actions: Actions,
     active,
+    isRowMuted,
     className,
     itemPrimaryKey,
     itemSelectable,
@@ -128,6 +130,7 @@ const DataGrid = <T extends {}>(props: DataGridProps<T>) => {
                 key={id}
                 className={classnames(
                   styles.row,
+                  isRowMuted?.(item) && styles.muted,
                   active === item && styles.active
                 )}
               >

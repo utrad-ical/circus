@@ -54,6 +54,12 @@
   & + .row {
     border-top: 1px solid var(--border);
   }
+  &.muted:not(.active) {
+    background: var(--surface);
+    &:hover {
+      background: var(--hover-bg);
+    }
+  }
   &:hover {
     background: var(--surface);
   }

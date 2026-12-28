@@ -1,7 +1,6 @@
 import React, { type FC } from 'react';
 import NumberInput from './NumberInput.tsx';
 import ArrayEditor from './ArrayEditor.tsx';
-import styles from './editorTypes.module.css';
 import Input, { type InputProps } from './Input.tsx';
 
 /**
@@ -64,24 +63,6 @@ export const number = (
     );
   };
   return NumberEditor;
-};
-
-export const checkbox = (options: { label?: string } = {}): Editor<boolean> => {
-  const CheckboxEditor: Editor<boolean> = props => {
-    const { value, onChange, disabled } = props;
-    return (
-      <label className={styles.checkbox}>
-        <input
-          type="checkbox"
-          checked={!!value}
-          onChange={ev => onChange(ev.target.checked)}
-          disabled={disabled}
-        />
-        {options.label}
-      </label>
-    );
-  };
-  return CheckboxEditor;
 };
 
 /**

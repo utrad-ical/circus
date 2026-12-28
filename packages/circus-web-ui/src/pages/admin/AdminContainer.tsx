@@ -1,15 +1,15 @@
 import { hasGlobalPrivilege } from '@utrad-ical/circus-api-schema';
 import Alert from '#components/Alert.tsx';
-import React from 'react';
+import React, { type ReactNode } from 'react';
 import Icon from '#components/Icon.tsx';
 import useLoginUser from '#utils/useLoginUser.ts';
 
 const AdminContainer: React.FC<{
-  title: string;
+  title: ReactNode;
   icon: string;
   className?: string;
   requiredPrivilege?: 'manageServer' | 'manageUsers';
-  children?: React.ReactNode;
+  children?: ReactNode;
 }> = props => {
   const { title, icon, className, requiredPrivilege = 'manageServer' } = props;
 

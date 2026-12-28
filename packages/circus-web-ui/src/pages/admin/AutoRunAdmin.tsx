@@ -46,6 +46,7 @@ import PropertyEditor, {
 import * as et from '#components/editorTypes.tsx';
 import { EditorList, EditorPanel } from './EditorPage.tsx';
 import NumberInput from '#components/NumberInput.tsx';
+import { switchEditor } from '#components/Switch.tsx';
 import { selectEditor } from '#components/Select.tsx';
 import SearchConditionBar, {
   SearchFrame
@@ -124,21 +125,18 @@ const CadName = (props: { plugin: Plugin }) => {
   );
 };
 
+const isDisabled = (rule: AutoRule) => !rule.enabled;
+
 const ruleColumns = (
   plugins: Plugin[]
 ): DataGridColumnDefinition<AutoRule>[] => [
   {
     caption: 'Rule Name',
-    key: 'name'
-  },
-  {
-    caption: 'Status',
-    renderer: ({ value }) =>
-      value.enabled ? (
-        <Badge variant="primary">Enabled</Badge>
-      ) : (
-        <Badge>Disabled</Badge>
-      )
+    renderer: ({ value }) => (
+      <>
+        {value.name} {isDisabled(value) && <Badge>Disabled</Badge>}
+      </>
+    )
   },
   {
     caption: 'CAD',
@@ -167,7 +165,11 @@ const ruleProperties = (
   {
     key: 'enabled',
     caption: 'Status',
-    editor: et.checkbox({ label: 'Enabled' })
+    editor: switchEditor({
+      'aria-label': 'Rule status',
+      offLabel: 'Disabled',
+      onLabel: 'Enabled'
+    })
   },
   {
     key: 'pluginId',
@@ -358,7 +360,18 @@ const TargetEditor = (props: {
   );
 };
 
-const globalProperties: PropertyEditorProperties<AutoRunSettings> = [
+const makeGlobalProperties = (
+  timeZone: string
+): PropertyEditorProperties<AutoRunSettings> => [
+  {
+    key: 'enabled',
+    caption: 'Automatic job registration',
+    editor: switchEditor({
+      'aria-label': 'Automatic job registration',
+      offLabel: 'Disabled',
+      onLabel: 'Enabled'
+    })
+  },
   {
     key: 'waitMinutes',
     caption: 'Transfer wait',
@@ -417,7 +430,18 @@ const globalProperties: PropertyEditorProperties<AutoRunSettings> = [
       </div>
     )
   },
-  { key: 'time', caption: 'Global schedule', editor: ExecutableTimeEditor }
+  {
+    key: 'time',
+    caption: 'Global schedule',
+    editor: ({ value, onChange }) => (
+      <>
+        <ExecutableTimeEditor value={value} onChange={onChange} />
+        <small className={styles.scheduleHint}>
+          Server time zone: {timeZone}
+        </small>
+      </>
+    )
+  }
 ];
 
 type RuleComplaints = Partial<Record<keyof AutoRuleCreate, string>>;
@@ -487,6 +511,10 @@ const AutoRunAdmin = () => {
 
   const [draft, setDraft] = useState<AutoRunView>();
   const { settings, updatedAt, timeZone } = draft ?? stored;
+  const globalProperties = useMemo(
+    () => makeGlobalProperties(timeZone),
+    [timeZone]
+  );
   const globalComplaints = complaintsFor(
     autoRunSettings.safeParse(settings).error?.issues
   );
@@ -585,26 +613,21 @@ const AutoRunAdmin = () => {
   );
   return (
     <AdminContainer
-      title="Auto Run"
+      title={
+        <>
+          Auto Run
+          {!stored.settings.enabled && (
+            <Badge className={styles.disabledBadge}>Disabled</Badge>
+          )}
+        </>
+      }
       icon="material-autorenew"
       className={styles.page}
     >
       {/* A fieldset can collapse the grid's query container in Chromium. */}
       <div {...(busy ? { inert: '' } : {})}>
         <Panel>
-          <PanelHeader className={styles.toolbar}>
-            <label>
-              <input
-                type="checkbox"
-                checked={settings.enabled}
-                onChange={e =>
-                  update({ ...settings, enabled: e.target.checked })
-                }
-              />
-              Enable automatic job registration
-            </label>
-            <small>Server time zone: {timeZone}</small>
-          </PanelHeader>
+          <PanelHeader>Settings</PanelHeader>
           <PanelBody>
             {draft &&
               settings.enabled &&
@@ -651,6 +674,7 @@ const AutoRunAdmin = () => {
             items={rules}
             primaryKey="ruleId"
             listColumns={columns}
+            isRowMuted={isDisabled}
             active={rules.find(r => r.ruleId === original?.ruleId)}
             onCreate={plugins.length ? () => edit() : undefined}
             onEdit={(_, item) => edit(item)}

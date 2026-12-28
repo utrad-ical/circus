@@ -75,7 +75,7 @@ const listColumns: DataGridColumnDefinition<Group>[] = [
 const descriptions = {
   manageServer: 'Configure the server and manage all users and groups.',
   manageUsers:
-    'Manage accounts and assign groups with none of the privileges shown in red.',
+    'Manage accounts and assign groups without administrative privileges (red).',
   issueOnetime: 'Create a single-use sign-in link for any enabled account.',
   personalInfoView: 'View patient names and IDs where permitted.',
   issueAccessToken: 'Create permanent API tokens for your own account.',

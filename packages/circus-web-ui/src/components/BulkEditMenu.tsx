@@ -11,12 +11,14 @@ export const BulkEditMenu = (props: {
   label: string;
   icon: string;
   count: number;
+  disabled?: boolean;
   children: ReactNode;
 }) => {
-  const { id, label, icon, count, children } = props;
+  const { id, label, icon, count, disabled, children } = props;
   return (
     <DropdownButton
       id={id}
+      disabled={disabled}
       aria-label={label}
       className={styles.trigger}
       size="small"

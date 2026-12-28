@@ -58,9 +58,10 @@ import useFeedback, { actions } from './useFeedback.tsx';
 import styles from './PluginJobDetail.module.css';
 
 const Menu: React.FC<{
+  canManageFeedback: boolean;
   onMenuSelect: (selected: any) => void;
 }> = React.memo(props => {
-  const { onMenuSelect } = props;
+  const { onMenuSelect, canManageFeedback } = props;
   return (
     <DropdownButton
       id="submenu"
@@ -70,10 +71,12 @@ const Menu: React.FC<{
       align="end"
       noCaret
     >
-      <MenuItem eventKey="deleteFeedback">
-        <Icon icon="material-close" />
-        Delete feedback
-      </MenuItem>
+      {canManageFeedback && (
+        <MenuItem eventKey="deleteFeedback">
+          <Icon icon="material-close" />
+          Delete feedback
+        </MenuItem>
+      )}
       <MenuItem eventKey="investigate">
         <Icon icon="material-search" />
         Investigate
@@ -168,13 +171,16 @@ const JobResults = ({ job }: { job: PluginJob }) => {
 
   const [showInvestigateModal, setShowInvestigateModal] = useState(false);
   const [showDeleteFeedbackModal, setShowDeleteFeedbackModal] = useState(false);
-  const [noPermissionMessage, setNoPermissionMessage] = useState<string | null>(
-    null
+  const roles = user.accessiblePlugins.find(
+    p => p.pluginId === job.pluginId
+  )?.roles;
+  const canManageFeedback = !!roles?.includes('manageFeedback');
+  const canInputFeedback = !!roles?.includes(
+    feedbackState.isConsensual
+      ? 'inputConsensualFeedback'
+      : 'inputPersonalFeedback'
   );
-  const memoizedAccessiblePlugins = useMemo(
-    () => user.accessiblePlugins,
-    [user]
-  );
+  const editable = canInputFeedback && feedbackState.editable;
   const queryClient = useQueryClient();
 
   const { data: pluginData } = useSuspenseQuery(pluginQuery(job.pluginId));
@@ -186,9 +192,7 @@ const JobResults = ({ job }: { job: PluginJob }) => {
     queries: seriesUids.map(uid => seriesQuery(uid)),
     combine: dataOf
   });
-  const viewPersonalInfoFlag = memoizedAccessiblePlugins
-    .filter(p => p.roles.includes('viewPersonalInfo'))
-    .some(p => p.pluginId === job.pluginId);
+  const viewPersonalInfoFlag = roles?.includes('viewPersonalInfo');
   const seriesData = useMemo(
     () =>
       Object.fromEntries(
@@ -256,27 +260,9 @@ const JobResults = ({ job }: { job: PluginJob }) => {
     loadAttachment.list = () =>
       api<string[]>(`plugin-jobs/${job.jobId}/attachment`);
 
-    const inputtableFeedback = memoizedAccessiblePlugins
-      .filter(p =>
-        p.roles.includes(
-          feedbackState.isConsensual
-            ? 'inputConsensualFeedback'
-            : 'inputPersonalFeedback'
-        )
-      )
-      .some(p => p.pluginId === job.pluginId);
-
-    setNoPermissionMessage(
-      inputtableFeedback
-        ? null
-        : `You do not have permission to input ${
-            feedbackState.isConsensual ? 'consensual' : 'personal'
-          } feedback`
-    );
-
     return {
       consensual: feedbackState.isConsensual,
-      editable: inputtableFeedback && feedbackState.editable,
+      editable,
       // Published plug-in displays use the legacy ui-kit context types.
       job: job as CsResultsContextType['job'],
       plugin: pluginData as CsResultsContextType['plugin'],
@@ -285,14 +271,7 @@ const JobResults = ({ job }: { job: PluginJob }) => {
       loadDisplay: loadDisplay(pluginData.pluginId),
       UserDisplay
     };
-  }, [
-    job,
-    pluginData,
-    feedbackState.isConsensual,
-    feedbackState.editable,
-    insertLog,
-    memoizedAccessiblePlugins
-  ]);
+  }, [job, pluginData, feedbackState.isConsensual, editable, insertLog]);
 
   const handleFeedbackChange = useCallback(
     (state: FeedbackReport<unknown>) => {
@@ -324,6 +303,7 @@ const JobResults = ({ job }: { job: PluginJob }) => {
   };
 
   const handleRegisterClick = async () => {
+    if (!editable || !feedbackState.valid || busy) return;
     setBusy(true);
     try {
       const mode = feedbackState.isConsensual ? 'consensual' : 'personal';
@@ -387,7 +367,10 @@ const JobResults = ({ job }: { job: PluginJob }) => {
             size="xl"
           />
           <MyListStar resourceType="pluginJobs" resourceId={jobId} />
-          <Menu onMenuSelect={handleMenuSelect} />
+          <Menu
+            canManageFeedback={canManageFeedback}
+            onMenuSelect={handleMenuSelect}
+          />
         </div>
         <CsResultsContext.Provider value={resultsContext}>
           <MainDisplay
@@ -403,7 +386,7 @@ const JobResults = ({ job }: { job: PluginJob }) => {
           />
         </CsResultsContext.Provider>
         <div className={classnames('job-detail-footer', styles.footer)}>
-          {noPermissionMessage && (
+          {!canInputFeedback && feedbackState.editable && (
             <span
               className={classnames(
                 'regisiter-message',
@@ -411,7 +394,7 @@ const JobResults = ({ job }: { job: PluginJob }) => {
                 u.danger
               )}
             >
-              {noPermissionMessage}
+              You do not have permission to input {modeText} feedback.
             </span>
           )}
           {feedbackState.message && (
@@ -425,7 +408,7 @@ const JobResults = ({ job }: { job: PluginJob }) => {
               {feedbackState.message}
             </span>
           )}
-          {feedbackState.editable && (
+          {editable && (
             <Fragment>
               <PieProgress
                 max={feedbackState.count.total}
@@ -438,7 +421,7 @@ const JobResults = ({ job }: { job: PluginJob }) => {
             icon={
               feedbackState.isConsensual ? 'material-crown' : 'material-person'
             }
-            disabled={!feedbackState.valid || busy}
+            disabled={!editable || !feedbackState.valid || busy}
             onClick={handleRegisterClick}
           >
             Register {modeText} feedback
@@ -457,7 +440,7 @@ const JobResults = ({ job }: { job: PluginJob }) => {
           </Dialog>
           <Dialog
             size="large"
-            open={showDeleteFeedbackModal}
+            open={canManageFeedback && showDeleteFeedbackModal}
             onClose={() => setShowDeleteFeedbackModal(false)}
           >
             <DeleteFeedbackModal />

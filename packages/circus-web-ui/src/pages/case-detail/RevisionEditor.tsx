@@ -177,6 +177,7 @@ const useCompositions = (
 };
 
 const RevisionEditor: React.FC<{
+  readOnly: boolean;
   editingData: EditingData;
   initEditingDataLayout: EditingDataLayoutInitializer;
   updateEditingData: EditingDataUpdater;
@@ -187,6 +188,7 @@ const RevisionEditor: React.FC<{
   busy: boolean;
 }> = props => {
   const {
+    readOnly,
     editingData,
     initEditingDataLayout,
     updateEditingData,
@@ -339,15 +341,15 @@ const RevisionEditor: React.FC<{
     'wand',
     'wandEraser'
   ].some(t => t === activeToolName);
-  const activeLabelIsVoxel = activeLabel && activeLabel.type === 'voxel';
+  const canEditVoxels = !readOnly && activeLabel?.type === 'voxel';
   useEffect(() => {
-    if (!editorEnabled && activeLabelIsVoxel) {
+    if (!editorEnabled && canEditVoxels) {
       setEditorEnabled(true);
       if (toolNameAtEditorDisabledRef.current) {
         setActiveTool(toolNameAtEditorDisabledRef.current);
         toolNameAtEditorDisabledRef.current = undefined;
       }
-    } else if (editorEnabled && !activeLabelIsVoxel) {
+    } else if (editorEnabled && !canEditVoxels) {
       if (activeToolIsEditor) {
         toolNameAtEditorDisabledRef.current = activeToolName;
         setActiveTool('pager');
@@ -355,16 +357,18 @@ const RevisionEditor: React.FC<{
       setEditorEnabled(false);
     }
   }, [
-    activeLabelIsVoxel,
+    canEditVoxels,
     activeToolIsEditor,
     editorEnabled,
     activeToolName,
     setActiveTool
   ]);
 
-  const voxelDisabledReason = activeLabelIsVoxel
-    ? undefined
-    : 'Select a voxel label to use this tool.';
+  const voxelDisabledReason = readOnly
+    ? 'This case is read-only.'
+    : canEditVoxels
+      ? undefined
+      : 'Select a voxel label to use this tool.';
   const volume = loading[editingData.activeSeriesIndex];
   const wandDisabledReason =
     voxelDisabledReason ??
@@ -377,6 +381,7 @@ const RevisionEditor: React.FC<{
   const [paging, setPaging] = useState(false);
   const suspendWand =
     activeTool instanceof rs.WandTool && (!!wandDisabledReason || paging);
+  const showPager = suspendWand || (readOnly && activeToolIsEditor);
 
   const handleChangeLayoutKind = (kind: c.LayoutKind) => {
     updateEditingData(d => {
@@ -406,6 +411,7 @@ const RevisionEditor: React.FC<{
         | rs.Point
         | rs.Ruler
     ) => {
+      if (readOnly) return;
       const { revision } = editingData;
       const seriesIndex = revision.series.findIndex(
         s => s.labels.findIndex(v => v.temporaryKey === annotation.id) >= 0
@@ -540,7 +546,8 @@ const RevisionEditor: React.FC<{
               color: label.data.color ?? '#ff0000',
               alpha: label.data.alpha ?? 1
             },
-            isActive
+            isActive,
+            !readOnly
           )
         );
       });
@@ -589,6 +596,7 @@ const RevisionEditor: React.FC<{
   }, [
     compositions,
     editingData,
+    readOnly,
     viewOptions.showReferenceLine,
     viewOptions.scrollbar,
     modifierKeyBehaviors,
@@ -638,7 +646,7 @@ const RevisionEditor: React.FC<{
   const handleSeriesDialogResolve = async (
     result: SeriesEntryWithLabels[] | null
   ) => {
-    if (busy) return;
+    if (busy || readOnly) return;
     const activeSeriesIndex = 0;
     const activeSeriesMetadata = metadata[activeSeriesIndex];
     if (!activeSeriesMetadata) return;
@@ -1007,6 +1015,7 @@ const RevisionEditor: React.FC<{
       <SideContainer>
         <Collapser title="Series / Labels" noPadding>
           <LabelMenu
+            readOnly={readOnly}
             editingData={editingData}
             onReveal={handleReveal}
             updateEditingData={updateEditingData}
@@ -1016,6 +1025,7 @@ const RevisionEditor: React.FC<{
             metadata={metadata}
           />
           <LabelSelector
+            readOnly={readOnly}
             seriesData={seriesData}
             volumeLoadingProgresses={volumeLoadingProgresses}
             volumeLoadingErrors={volumeLoadingErrors}
@@ -1025,16 +1035,18 @@ const RevisionEditor: React.FC<{
             multipleSeriesShown={multipleSeriesShown}
             metadata={metadata}
           />
-          <div className={styles.addSeriesPane}>
-            <Button
-              size="xsmall"
-              icon="material-add"
-              onClick={handleModifySeries}
-              disabled={busy}
-            >
-              Add series
-            </Button>
-          </div>
+          {!readOnly && (
+            <div className={styles.addSeriesPane}>
+              <Button
+                size="xsmall"
+                icon="material-add"
+                onClick={handleModifySeries}
+                disabled={busy}
+              >
+                Add series
+              </Button>
+            </div>
+          )}
 
           {activeLabel &&
             Object.keys(projectData.labelAttributesSchema.properties || {})
@@ -1056,7 +1068,7 @@ const RevisionEditor: React.FC<{
                       })
                     )
                   }
-                  disabled={busy}
+                  disabled={busy || readOnly}
                 />
               </div>
             )}
@@ -1072,7 +1084,7 @@ const RevisionEditor: React.FC<{
               onValidate={valid =>
                 caseDispatch(c.validateCaseAttributes(valid))
               }
-              disabled={busy}
+              disabled={busy || readOnly}
             />
           </Collapser>
         )}
@@ -1083,7 +1095,7 @@ const RevisionEditor: React.FC<{
         onTouchStartCapture={holdPager}
       >
         <ToolBar
-          active={suspendWand ? 'pager' : activeToolName}
+          active={showPager ? 'pager' : activeToolName}
           onChangeTool={setActiveTool}
           toolOptions={toolOptions}
           setToolOption={setToolOption}
@@ -1118,7 +1130,7 @@ const RevisionEditor: React.FC<{
             updateEditingData={updateEditingData}
             compositions={compositions}
             stateChanger={stateChanger}
-            tool={suspendWand ? undefined : activeTool}
+            tool={showPager ? undefined : activeTool}
             onCreateViewer={handleCreateViewer}
             onDestroyViewer={handleDestroyViewer}
             initialStateSetter={initialStateSetter}
@@ -1128,7 +1140,11 @@ const RevisionEditor: React.FC<{
           />
         )}
       </div>
-      <Dialog open={seriesDialogOpen} dismissable={false} size="large">
+      <Dialog
+        open={!readOnly && seriesDialogOpen}
+        dismissable={false}
+        size="large"
+      >
         <SeriesSelectorDialog
           onResolve={handleSeriesDialogResolve}
           initialValue={editingData.revision.series}

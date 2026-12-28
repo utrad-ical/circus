@@ -10,6 +10,8 @@ import Icon from '#components/Icon.tsx';
 import MyListStar from '#components/MyListStar.tsx';
 import PatientInfoBox from '#components/PatientInfoBox.tsx';
 import TimeDisplay from '#components/TimeDisplay.tsx';
+import useLoginUser from '#utils/useLoginUser.ts';
+import { canWriteCases, canExecuteJobs } from '#utils/permissions.ts';
 import { seriesQuery } from '../queries.ts';
 import SeriesPreview from './SeriesPreview.tsx';
 import styles from './SeriesDetail.module.css';
@@ -17,6 +19,7 @@ import styles from './SeriesDetail.module.css';
 const SeriesDetail: FC = () => {
   const { uid: seriesUid } = useParams({ from: '/app/series/$uid' });
   const { data: series } = useSuspenseQuery(seriesQuery(seriesUid));
+  const user = useLoginUser();
   const [expanded, setExpanded] = useState(false);
   const ranges = mr.initialize(series.images);
   const related = { q: `seriesUid:${seriesUid}` };
@@ -43,6 +46,7 @@ const SeriesDetail: FC = () => {
           </Link>
           <Link
             to="/new-case/$seriesUid"
+            disabled={!user.accessibleProjects.some(canWriteCases)}
             params={{ seriesUid }}
             className={classnames(button.button, button.primary)}
           >
@@ -50,6 +54,7 @@ const SeriesDetail: FC = () => {
           </Link>
           <Link
             to="/new-job/$seriesUid"
+            disabled={!user.accessiblePlugins.some(canExecuteJobs)}
             params={{ seriesUid }}
             className={classnames(button.button, button.primary)}
           >

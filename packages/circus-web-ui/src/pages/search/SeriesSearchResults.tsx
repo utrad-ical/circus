@@ -30,6 +30,7 @@ import {
 import { showMessage } from '#utils/messages.ts';
 import { api } from '#utils/api.ts';
 import { useLoginManager } from '#utils/loginManager.ts';
+import { canWriteCases, canExecuteJobs } from '#utils/permissions.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
 import {
   Modality,
@@ -43,6 +44,8 @@ const Operation: DataGridRenderer<SeriesSearchItem> = props => {
   const loginmanager = useLoginManager();
   const queryClient = useQueryClient();
   const user = useLoginUser()!;
+  const canCreateCase = user.accessibleProjects.some(canWriteCases);
+  const canCreateJob = user.accessiblePlugins.some(canExecuteJobs);
   const canDownload = user.downloadVolumeDomains.includes(series.domain);
   const canDelete = user.deleteDomains.includes(series.domain);
 
@@ -111,12 +114,18 @@ const Operation: DataGridRenderer<SeriesSearchItem> = props => {
       <ResultActions
         ids={{ 'Series UID': series.seriesUid, 'Study UID': series.studyUid }}
       >
-        <MenuItem href={`/new-case/${series.seriesUid}`}>
+        <MenuItem
+          disabled={!canCreateCase}
+          href={canCreateCase ? `/new-case/${series.seriesUid}` : undefined}
+        >
           <strong className={styles.create}>
             <Icon icon="circus-case" /> New Case
           </strong>
         </MenuItem>
-        <MenuItem href={`/new-job/${series.seriesUid}`}>
+        <MenuItem
+          disabled={!canCreateJob}
+          href={canCreateJob ? `/new-job/${series.seriesUid}` : undefined}
+        >
           <strong className={styles.create}>
             <Icon icon="circus-job" /> New Job
           </strong>

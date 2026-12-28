@@ -1,6 +1,7 @@
 import MyListStar from '#components/MyListStar.tsx';
 import type { CaseSearchItem } from '@utrad-ical/circus-api-schema';
 import type { CaseTags } from '@utrad-ical/circus-api-schema';
+import Badge from '#components/Badge.tsx';
 import Button from '#components/Button.tsx';
 import LoadingIndicator from '#components/LoadingIndicator.tsx';
 import { alert, confirm } from '#components/dialogs.tsx';
@@ -30,6 +31,7 @@ import { showMessage } from '#utils/messages.ts';
 import { useLocalList } from '#utils/searchList.ts';
 import { api } from '#utils/api.ts';
 import useKeyboardShortcut from '#utils/useKeyboardShortcut.ts';
+import { canWriteCases } from '#utils/permissions.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
 import { Project, Tags, Times } from '../search/SearchResultRenderer.tsx';
 import { caseQuery, seriesQuery } from '../../queries.ts';
@@ -60,6 +62,10 @@ const CaseDetail: React.FC<{}> = () => {
     ...caseQuery(caseId),
     refetchOnMount: false
   });
+  const project = user.accessibleProjects.find(
+    p => p.projectId === initialCaseData.projectId
+  );
+  const readOnly = !project || !canWriteCases(project);
   const latestRevision =
     initialCaseData.revisions[initialCaseData.revisions.length - 1];
   const initialSeries = useSuspenseQueries({
@@ -75,9 +81,7 @@ const CaseDetail: React.FC<{}> = () => {
     caseStoreReducer,
     undefined,
     () => {
-      const project = user.accessibleProjects.find(
-        p => p.projectId === initialCaseData.projectId
-      )!;
+      if (!project) throw new Error('You do not have access to this project.');
       const seriesData = Object.fromEntries(
         initialSeries.map(series => [series.seriesUid, series])
       );
@@ -131,9 +135,9 @@ const CaseDetail: React.FC<{}> = () => {
   const updateEditingData = useCallback<EditingDataUpdater>(
     (updater, tag) => {
       const newData = produce(editingData, updater);
-      caseDispatch(c.change({ newData, tag }));
+      caseDispatch(c.change({ newData, tag, viewOnly: readOnly }));
     },
-    [editingData]
+    [editingData, readOnly]
   );
 
   const initEditingDataLayout = useCallback<EditingDataLayoutInitializer>(
@@ -154,6 +158,7 @@ const CaseDetail: React.FC<{}> = () => {
   };
 
   const handleTagChange = async (value: string[]) => {
+    if (readOnly) return;
     try {
       await api<unknown, CaseTags>(`cases/${caseData!.caseId}/tags`, {
         method: 'put',
@@ -162,11 +167,13 @@ const CaseDetail: React.FC<{}> = () => {
       });
     } catch (err: any) {
       await alert('Error: ' + err.message);
+      return;
     }
     setTags(value);
   };
 
   const handleSaveDialog = async (message: string) => {
+    if (readOnly) return;
     const revision = editingData.revision;
     setSaveDialogOpen(false);
     try {
@@ -188,6 +195,7 @@ const CaseDetail: React.FC<{}> = () => {
   };
 
   const handleMenuBarCommand = async (command: MenuBarCommand) => {
+    if (readOnly && command !== 'exportMhd') return;
     switch (command) {
       case 'undo':
         caseDispatch(c.undo());
@@ -257,11 +265,13 @@ const CaseDetail: React.FC<{}> = () => {
               />
             ))}
             {tags.length === 0 && <span>(none)</span>}
-            <TagEditor
-              projectData={projectData}
-              value={tags}
-              onChange={handleTagChange}
-            />
+            {!readOnly && (
+              <TagEditor
+                projectData={projectData}
+                value={tags}
+                onChange={handleTagChange}
+              />
+            )}
           </div>
           <div>
             Case: {caseId}
@@ -271,6 +281,7 @@ const CaseDetail: React.FC<{}> = () => {
         </div>
       </Collapser>
       <MenuBar
+        readOnly={readOnly}
         caseStore={caseStore}
         onCommand={handleMenuBarCommand}
         onRevisionSelect={handleRevisionSelect}
@@ -278,6 +289,7 @@ const CaseDetail: React.FC<{}> = () => {
         busy={busy}
       />
       <RevisionEditor
+        readOnly={readOnly}
         busy={busy}
         caseDispatch={caseDispatch}
         editingData={editingData}
@@ -295,7 +307,7 @@ const CaseDetail: React.FC<{}> = () => {
           revisions={caseStore.caseData!.revisions}
         />
       </Dialog>
-      <Dialog open={saveDialogOpen} dismissable={false}>
+      <Dialog open={!readOnly && saveDialogOpen} dismissable={false}>
         <SaveModal
           value={editingData.revision.description}
           revisionHistory={
@@ -314,13 +326,15 @@ export default CaseDetail;
 type MenuBarCommand = 'undo' | 'redo' | 'revert' | 'save' | 'exportMhd';
 
 const MenuBar: React.FC<{
+  readOnly: boolean;
   caseStore: c.CaseDetailState;
   onCommand: (command: MenuBarCommand) => void;
   onRevisionSelect: (index: number) => Promise<void>;
   isUpdated: boolean;
   busy: boolean;
 }> = React.memo(props => {
-  const { caseStore, onCommand, onRevisionSelect, isUpdated, busy } = props;
+  const { readOnly, caseStore, onCommand, onRevisionSelect, isUpdated, busy } =
+    props;
   const user = useLoginUser();
 
   useKeyboardShortcut('Ctrl+Z', () => {
@@ -356,37 +370,43 @@ const MenuBar: React.FC<{
       </div>
       <div className={styles.right}>
         {unsavedAlertMessage}
-        <ShortcutTooltip label="Undo" shortcut="Ctrl+Z">
-          <Button
-            aria-label="Undo"
-            icon="material-skip_previous"
-            disabled={!c.canUndo(caseStore) || busy}
-            onClick={() => onCommand('undo')}
-          />
-        </ShortcutTooltip>
-        <ShortcutTooltip label="Redo" shortcut="Ctrl+Shift+Z">
-          <Button
-            aria-label="Redo"
-            icon="material-skip_next"
-            disabled={!c.canRedo(caseStore) || busy}
-            onClick={() => onCommand('redo')}
-          />
-        </ShortcutTooltip>
-        &ensp;
-        <ShortcutTooltip label="Save" shortcut="Ctrl+S">
-          <Button
-            variant="primary"
-            onClick={() => onCommand('save')}
-            disabled={
-              busy ||
-              !caseStore.caseAttributesAreValid ||
-              caseStore.labelsWithInvalidAttributes.length > 0
-            }
-            icon="material-download_2"
-          >
-            Save
-          </Button>
-        </ShortcutTooltip>
+        {readOnly ? (
+          <Badge>Read only</Badge>
+        ) : (
+          <>
+            <ShortcutTooltip label="Undo" shortcut="Ctrl+Z">
+              <Button
+                aria-label="Undo"
+                icon="material-skip_previous"
+                disabled={!c.canUndo(caseStore) || busy}
+                onClick={() => onCommand('undo')}
+              />
+            </ShortcutTooltip>
+            <ShortcutTooltip label="Redo" shortcut="Ctrl+Shift+Z">
+              <Button
+                aria-label="Redo"
+                icon="material-skip_next"
+                disabled={!c.canRedo(caseStore) || busy}
+                onClick={() => onCommand('redo')}
+              />
+            </ShortcutTooltip>
+            &ensp;
+            <ShortcutTooltip label="Save" shortcut="Ctrl+S">
+              <Button
+                variant="primary"
+                onClick={() => onCommand('save')}
+                disabled={
+                  busy ||
+                  !caseStore.caseAttributesAreValid ||
+                  caseStore.labelsWithInvalidAttributes.length > 0
+                }
+                icon="material-download_2"
+              >
+                Save
+              </Button>
+            </ShortcutTooltip>
+          </>
+        )}
         <DropdownButton
           id="submenu"
           variant="link"
@@ -395,11 +415,15 @@ const MenuBar: React.FC<{
           noCaret
           disabled={busy}
         >
-          <MenuItem eventKey="1" onSelect={() => onCommand('revert')}>
-            <Icon icon="material-close" />
-            Revert
-          </MenuItem>
-          <MenuItem divider />
+          {!readOnly && (
+            <>
+              <MenuItem eventKey="1" onSelect={() => onCommand('revert')}>
+                <Icon icon="material-close" />
+                Revert
+              </MenuItem>
+              <MenuItem divider />
+            </>
+          )}
           <MenuItem header>Export</MenuItem>
           <MenuItem
             disabled={!user.downloadVolumeDomains.length}

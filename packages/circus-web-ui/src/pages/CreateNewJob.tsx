@@ -11,7 +11,7 @@ import u from '#components/utilities.module.css';
 import Alert from '#components/Alert.tsx';
 import Button from '#components/Button.tsx';
 import Icon from '#components/Icon.tsx';
-import LoadingIndicator from '#components/LoadingIndicator.tsx';
+import { canExecuteJobs } from '#utils/permissions.ts';
 import { confirm } from '#components/dialogs.tsx';
 import Select from '#components/Select.tsx';
 import CsVolumeDownloadModal from '#components/CsVolumeDownloadModal.tsx';
@@ -42,10 +42,7 @@ const CreateNewJob = () => {
   const [showVolumeDownloadModal, setShowVolumeDownloadModal] = useState(false);
   const user = useLoginUser();
   const accessiblePlugins = useMemo(
-    () =>
-      user.accessiblePlugins.filter(
-        p => p.roles.includes('executePlugin') && p.roles.includes('readPlugin')
-      ),
+    () => user.accessiblePlugins.filter(canExecuteJobs),
     [user]
   );
 
@@ -88,6 +85,7 @@ const CreateNewJob = () => {
       checks.some(c => c.filter));
   const canCreate =
     selectedPlugin &&
+    accessiblePlugins.some(p => p.pluginId === selectedPlugin) &&
     pluginInfo.isSuccess &&
     !pluginInfo.isFetching &&
     !countError &&
@@ -96,7 +94,6 @@ const CreateNewJob = () => {
   // Pre-select previously-used plug-in
   useEffect(() => {
     if (
-      accessiblePlugins &&
       !selectedPlugin &&
       defaultPlugin &&
       accessiblePlugins.find(p => p.pluginId === defaultPlugin)
@@ -157,12 +154,12 @@ const CreateNewJob = () => {
     setShowVolumeDownloadModal(true);
   };
 
-  if (!Array.isArray(accessiblePlugins)) {
-    return <LoadingIndicator />;
-  }
-
   if (!accessiblePlugins.length) {
-    return <Alert variant="danger">There is no plug-in installed.</Alert>;
+    return (
+      <Alert variant="danger">
+        You do not have permission to run any plug-ins.
+      </Alert>
+    );
   }
 
   const pluginOptions: { [pluginId: string]: any } = {};

@@ -194,7 +194,17 @@ export const handleSearch: RouteMiddleware<
     const domainFilter = {
       'domain.0': { $exists: true },
       $expr: {
-        $setIsSubset: ['$domain', { $literal: ctx.var.userPrivileges.domains }]
+        $and: [
+          // A lookup returns one document per UID even for repeated inputs.
+          { $setEquals: ['$seriesUid', '$seriesInfo.seriesUid'] },
+          { $eq: [{ $size: '$domain' }, { $size: '$seriesInfo' }] },
+          {
+            $setIsSubset: [
+              '$domain',
+              { $literal: ctx.var.userPrivileges.domains }
+            ]
+          }
+        ]
       }
     };
 

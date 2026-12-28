@@ -127,7 +127,8 @@ export const assertCaseDomainAccess = (
 export const getAccessibleSeriesDomains = async (
   models: Models,
   userPrivileges: UserPrivilegeInfo,
-  entries: { seriesUid: string }[]
+  entries: { seriesUid: string }[],
+  deniedMessage = 'You cannot access all referenced series.'
 ) => {
   const uids = new Set(entries.map(s => s.seriesUid));
   const series = await models.series.aggregate([
@@ -140,10 +141,7 @@ export const getAccessibleSeriesDomains = async (
     { $project: { _id: 0, domain: 1 } }
   ]);
   if (!uids.size || series.length !== uids.size)
-    throw httpError(
-      status.FORBIDDEN,
-      'You cannot access all referenced series.'
-    );
+    throw httpError(status.FORBIDDEN, deniedMessage);
   return [...new Set<string>(series.map(s => s.domain))];
 };
 

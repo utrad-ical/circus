@@ -57,15 +57,15 @@ const createDicomImporter: FunctionService<
       throw new Error('Series UID of this DICOM file is invalid.');
     }
 
-    const seriesLoader = await dicomFileRepository.getSeries(seriesUid);
-    await seriesLoader.save(instanceNumber, fileContent);
-
     try {
       await transactionManager.withTransaction(async models => {
         const series = await models.series.findById(seriesUid);
 
         logger.trace({ instanceNumber }, 'Importing DICOM instance');
         if (series) {
+          if (series.domain !== domain)
+            throw new Error('This series belongs to a different domain.');
+
           // Add image number
           const images = mr.append(
             mr.initialize(series.images),
@@ -88,6 +88,10 @@ const createDicomImporter: FunctionService<
             doc as Parameters<typeof models.series.insert>[0]
           );
         }
+
+        // Claim the UID before writing the file, even for concurrent first uploads.
+        const seriesLoader = await dicomFileRepository.getSeries(seriesUid);
+        await seriesLoader.save(instanceNumber, fileContent);
       });
       logger.trace({ instanceNumber }, 'DICOM instance imported');
     } catch (err) {

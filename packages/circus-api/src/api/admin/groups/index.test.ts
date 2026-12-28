@@ -72,6 +72,20 @@ test('adds a new group', async () => {
   assert.equal(res.status, 201);
 });
 
+test('rejects unregistered domains on group creation and update', async () => {
+  const domains = ['sirius.org', 'unknown'];
+  const created = await client.post('api/admin/groups', {
+    ...basicGroupData,
+    domains
+  });
+  assert.equal(created.status, 400);
+  const updated = await client.patch('api/admin/groups/1', { domains });
+  assert.equal(updated.status, 400);
+  assert.deepEqual((await client.get('api/admin/groups/1')).data.domains, [
+    'sirius.org'
+  ]);
+});
+
 test('returns 400 for an invalid group update', async () => {
   const res1 = await client.request({
     method: 'patch',

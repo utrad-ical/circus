@@ -7,6 +7,7 @@ import {
 } from '@utrad-ical/circus-api-schema';
 import status from 'http-status';
 import { globalPrivileges } from '../../../privilegeUtils.ts';
+import { checkNewDomains } from '../../../domains.ts';
 import type { RouteMiddleware } from '../../../typings/middlewares.ts';
 import type * as routes from './routes.ts';
 import performSearch from '../../performSearch.ts';
@@ -66,6 +67,11 @@ export const handlePatch: RouteMiddleware<typeof routes.patchGroup> = ({
     await transactionManager.withTransaction(async models => {
       const group = await models.group.findByIdOrFail(groupId);
       checkPermissions({ ...group, ...patch });
+      if (patch.domains)
+        await checkNewDomains(
+          models,
+          patch.domains.filter(d => !group.domains.includes(d))
+        );
       await models.group.modifyOne(groupId, patch);
     });
     return ctx.body(null, 204);
@@ -117,13 +123,17 @@ export const handlePermissions: RouteMiddleware<
 };
 
 export const handlePost: RouteMiddleware<typeof routes.postGroup> = ({
-  models
+  models,
+  transactionManager
 }) => {
   return async (ctx, json) => {
-    checkPermissions(ctx.req.valid('json'));
+    const group = ctx.req.valid('json');
+    checkPermissions(group);
     const groupId = await models.group.newSequentialId();
-    const inserting = { ...ctx.req.valid('json'), groupId };
-    await models.group.insert(inserting);
+    await transactionManager.withTransaction(async models => {
+      await checkNewDomains(models, group.domains);
+      await models.group.insert({ ...group, groupId });
+    });
     return json({ groupId }, status.CREATED);
   };
 };

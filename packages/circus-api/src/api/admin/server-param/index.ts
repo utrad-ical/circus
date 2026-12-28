@@ -1,4 +1,6 @@
 import { settingsKey } from '../../../auto-run/settings.ts';
+import { checkDomainSettings } from '../../../domains.ts';
+import type { TransactionManager } from '../../../interface.ts';
 import { httpError } from '../../../middleware/errorHandler.ts';
 import type { RouteMiddleware } from '../../../typings/middlewares.ts';
 import type * as routes from './routes.ts';
@@ -33,27 +35,33 @@ export const handleGet: RouteMiddleware<typeof routes.getServerParam> = ({
   };
 };
 
+const saveParams = async (
+  transactionManager: TransactionManager,
+  values: Record<string, unknown>
+) => {
+  Object.keys(values).forEach(checkKey);
+  await transactionManager.withTransaction(async models => {
+    await checkDomainSettings(models, values);
+    for (const [key, value] of Object.entries(values))
+      await models.serverParam.upsert(key, { value });
+  });
+};
+
 export const handlePutOne: RouteMiddleware<typeof routes.putServerParam> = ({
-  models
+  transactionManager
 }) => {
   return async ctx => {
     const key = ctx.req.param().key;
-    checkKey(key);
-    const value = ctx.req.valid('json');
-    await models.serverParam.upsert(key, { value });
+    await saveParams(transactionManager, { [key]: ctx.req.valid('json') });
     return ctx.body(null, 204); // No Content
   };
 };
 
 export const handlePutAll: RouteMiddleware<typeof routes.putServerParams> = ({
-  models
+  transactionManager
 }) => {
   return async ctx => {
-    const values = ctx.req.valid('json');
-    Object.keys(values).forEach(checkKey);
-    for (const key in values) {
-      await models.serverParam.upsert(key, { value: values[key] });
-    }
+    await saveParams(transactionManager, ctx.req.valid('json'));
     return ctx.body(null, 204); // No Content
   };
 };

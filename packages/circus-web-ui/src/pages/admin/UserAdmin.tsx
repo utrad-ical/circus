@@ -1,9 +1,8 @@
 import Badge from '#components/Badge.tsx';
-import React, { useMemo } from 'react';
+import React, { useMemo, type FC } from 'react';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import EditorPage from './EditorPage.tsx';
-import { isPrivileged } from './permissions.ts';
-import { allGroupsQuery } from '../../queries.ts';
+import { assignableGroupsQuery } from '../../queries.ts';
 import MultiSelect from '#components/MultiSelect.tsx';
 import Select from '#components/Select.tsx';
 import * as et from '#components/editorTypes.tsx';
@@ -30,7 +29,7 @@ type Preferences = Required<
   Pick<UserPreferences, 'theme' | 'personalInfoView'>
 >;
 
-const PreferenceEditor: React.FC<{
+const PreferenceEditor: FC<{
   value: Preferences;
   onChange: (newValue: Preferences) => void;
 }> = props => {
@@ -64,8 +63,8 @@ const PreferenceEditor: React.FC<{
   );
 };
 
-const UserAdmin: React.FC<any> = props => {
-  const { data: groups } = useSuspenseQuery(allGroupsQuery());
+const UserAdmin = () => {
+  const { data: groups } = useSuspenseQuery(assignableGroupsQuery());
 
   const editorProperties = useMemo<any>(() => {
     const groupIdMap: Record<number, string> = {};
@@ -108,9 +107,7 @@ const UserAdmin: React.FC<any> = props => {
               {item.groups.map(groupId => {
                 const group = groups.find(g => g.groupId === groupId);
                 if (!group) return null;
-                const style = group.privileges.some(isPrivileged)
-                  ? 'danger'
-                  : 'default';
+                const style = group.privileged ? 'danger' : 'default';
                 return (
                   <Badge variant={style} key={groupId}>
                     {group.groupName}
@@ -129,6 +126,7 @@ const UserAdmin: React.FC<any> = props => {
   return (
     <EditorPage
       title="Users"
+      requiredPrivilege="manageUsers"
       icon="material-person"
       resource={{ endPoint: 'admin/users', primaryKey: 'userEmail' }}
       editorProperties={editorProperties}

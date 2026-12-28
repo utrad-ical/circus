@@ -6,6 +6,7 @@ export {
   clinicalCaseDoc
 } from './clinicalCase.ts';
 export {
+  assignableGroup,
   csRoleNames,
   dbRoleNames,
   defaultGroupPrivileges,
@@ -15,7 +16,10 @@ export {
   groupCreate,
   groupDoc,
   groupPatch,
+  hasGlobalPrivilege,
+  isPrivilegedRole,
   permissionsUpdate,
+  type AssignableGroup,
   type PermissionPatch,
   type PermissionsUpdate
 } from './group.ts';

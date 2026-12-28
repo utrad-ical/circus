@@ -5,7 +5,10 @@ import React, { type FC, type MouseEvent } from 'react';
 import { useAtomValue } from 'jotai';
 import { nextPreviousListAtom } from '#utils/searchList.ts';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
-import type { MyListResourceType } from '@utrad-ical/circus-api-schema';
+import {
+  hasGlobalPrivilege,
+  type MyListResourceType
+} from '@utrad-ical/circus-api-schema';
 import useLoginUser from '#utils/useLoginUser.ts';
 import styles from './MainNav.module.css';
 import searchStyles from './search/SearchPanel.module.css';
@@ -235,55 +238,63 @@ const MainNav: FC<{}> = props => {
               link="/tokens"
             />
           </NavMenu>
-          {isAdmin && (
+          {hasGlobalPrivilege(user.globalPrivileges, 'manageUsers') && (
             <NavMenu name="Administration" link="/admin">
-              <NavSubMenu
-                icon="material-grid_view"
-                name="Server Configuration"
-                link="/admin/general"
-              />
-              <NavSubMenu
-                icon="material-groups"
-                name="Groups"
-                link="/admin/group"
-              />
+              {isAdmin && (
+                <>
+                  <NavSubMenu
+                    icon="material-grid_view"
+                    name="Server Configuration"
+                    link="/admin/general"
+                  />
+                  <NavSubMenu
+                    icon="material-groups"
+                    name="Groups"
+                    link="/admin/group"
+                  />
+                </>
+              )}
               <NavSubMenu
                 icon="material-person"
                 name="Users"
                 link="/admin/user"
               />
-              <NavSubMenu
-                icon="material-lock"
-                name="Permissions"
-                link="/admin/permissions"
-              />
-              <NavMenuHeader>CIRCUS DB</NavMenuHeader>
-              <NavSubMenu
-                icon="material-school"
-                name="Projects"
-                link="/admin/project"
-              />
-              <NavMenuHeader>CIRCUS CS</NavMenuHeader>
-              <NavSubMenu
-                icon="material-dns"
-                name="Job Runners"
-                link="/admin/job-runners"
-              />
-              <NavSubMenu
-                icon="circus-app"
-                name="CAD Plug-ins"
-                link="/admin/plugins"
-              />
-              <NavSubMenu
-                icon="material-autorenew"
-                name="Auto Run"
-                link="/admin/auto-run"
-              />
-              <NavSubMenu
-                icon="material-pending_actions"
-                name="Job Queue"
-                link="/admin/plugin-job-queue"
-              />
+              {isAdmin && (
+                <>
+                  <NavSubMenu
+                    icon="material-lock"
+                    name="Permissions"
+                    link="/admin/permissions"
+                  />
+                  <NavMenuHeader>CIRCUS DB</NavMenuHeader>
+                  <NavSubMenu
+                    icon="material-school"
+                    name="Projects"
+                    link="/admin/project"
+                  />
+                  <NavMenuHeader>CIRCUS CS</NavMenuHeader>
+                  <NavSubMenu
+                    icon="material-dns"
+                    name="Job Runners"
+                    link="/admin/job-runners"
+                  />
+                  <NavSubMenu
+                    icon="circus-app"
+                    name="CAD Plug-ins"
+                    link="/admin/plugins"
+                  />
+                  <NavSubMenu
+                    icon="material-autorenew"
+                    name="Auto Run"
+                    link="/admin/auto-run"
+                  />
+                  <NavSubMenu
+                    icon="material-pending_actions"
+                    name="Job Queue"
+                    link="/admin/plugin-job-queue"
+                  />
+                </>
+              )}
             </NavMenu>
           )}
         </ul>

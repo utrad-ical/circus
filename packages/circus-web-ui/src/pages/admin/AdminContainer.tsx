@@ -1,3 +1,4 @@
+import { hasGlobalPrivilege } from '@utrad-ical/circus-api-schema';
 import Alert from '#components/Alert.tsx';
 import React from 'react';
 import Icon from '#components/Icon.tsx';
@@ -7,17 +8,16 @@ const AdminContainer: React.FC<{
   title: string;
   icon: string;
   className?: string;
+  requiredPrivilege?: 'manageServer' | 'manageUsers';
   children?: React.ReactNode;
 }> = props => {
-  const { title, icon, className } = props;
+  const { title, icon, className, requiredPrivilege = 'manageServer' } = props;
 
   const user = useLoginUser();
-  const isAdmin = user && user.globalPrivileges.indexOf('manageServer') > -1;
-
-  if (!isAdmin) {
+  if (!user || !hasGlobalPrivilege(user.globalPrivileges, requiredPrivilege)) {
     return (
       <Alert variant="danger">
-        You do not have privilege to access the administration pages.
+        You do not have access to this administration page.
       </Alert>
     );
   }

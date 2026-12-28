@@ -1,0 +1,18 @@
+span.healthy,
+span.degraded,
+span.incompatible,
+span.unhealthy,
+span.unavailable {
+  font-size: 1.4rem;
+}
+span.healthy {
+  --badge-color: var(--theme);
+}
+span.degraded,
+span.incompatible {
+  --badge-color: var(--warning);
+}
+span.unhealthy,
+span.unavailable {
+  --badge-color: var(--danger);
+}

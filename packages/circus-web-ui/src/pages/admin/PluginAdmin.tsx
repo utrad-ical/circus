@@ -1,9 +1,17 @@
 import { PluginPermissions } from './PermissionLinks.tsx';
 import EditorPage from './EditorPage.tsx';
-import React, { type FC } from 'react';
+import React, { createContext, useContext } from 'react';
+import { Link } from '@tanstack/react-router';
 import type { Plugin } from '@utrad-ical/circus-api-schema';
-import { isRunnerReady } from '@utrad-ical/circus-api-schema/job-manager';
+import {
+  isRunnerReady,
+  type JobRunners
+} from '@utrad-ical/circus-api-schema/job-manager';
+import { ActionPopover, PopoverPanel } from '#components/ActionPopover.tsx';
 import BodyPartIcon from '#components/BodyPartIcon.tsx';
+import Icon from '#components/Icon.tsx';
+import RunnerHealthBadge from './RunnerHealthBadge.tsx';
+import styles from './PluginAdmin.module.css';
 import IconEditor from './IconEditor.tsx';
 import PluginInputsEditor from './PluginInputsEditor.tsx';
 import CopyToClipboardButton from '#components/CopyToClipboardButton.tsx';
@@ -70,13 +78,70 @@ const RefreshDisplays = (props: { plugin: Plugin }) => {
   if (!plugin.displayStrategy.some(d => d.type?.startsWith('@'))) return null;
   return (
     <Button
-      size="small"
+      size="xsmall"
+      variant="link"
+      title="Refresh displays"
+      aria-label="Refresh displays"
       disabled={refresh.isPending}
       icon="material-autorenew"
       onClick={() => refresh.mutate()}
+    />
+  );
+};
+
+const RunnersContext = createContext<JobRunners>([]);
+
+const PluginRunners = (props: { plugin: Plugin }) => {
+  const { plugin } = props;
+  const runners = useContext(RunnersContext);
+  const matches = runners.flatMap(({ id, status, plugins }) => {
+    const image = plugins.find(p => p.pluginId === plugin.pluginId);
+    return image ? [{ id, status, enabled: image.enabled }] : [];
+  });
+  const available = matches.some(
+    ({ status, enabled }) => enabled && isRunnerReady(status)
+  );
+  const count = `${matches.length} ${matches.length === 1 ? 'runner' : 'runners'}`;
+  const heading = `${plugin.pluginName} v${plugin.version}`;
+  const warning = 'No runner is ready to run this plug-in.';
+  return (
+    <ActionPopover
+      size="xsmall"
+      variant="link"
+      align="end"
+      popupLabel={`Job runners for ${heading}`}
+      buttonTitle={available ? undefined : warning}
+      aria-label={available ? count : `${count}. ${warning}`}
+      title={
+        <>
+          {available ? (
+            <Icon icon="material-dns" />
+          ) : (
+            <Icon icon="material-warning" className={styles.warning} />
+          )}
+          {count}
+        </>
+      }
     >
-      Refresh displays
-    </Button>
+      <PopoverPanel heading={heading} icon="material-dns">
+        {matches.length === 0 && <p>No known runners for this plug-in.</p>}
+        {matches.map(({ id, status, enabled }) => (
+          <div key={id} className={styles.runner}>
+            <div>
+              <strong>{id}</strong>
+              <small>
+                {enabled ? 'Enabled' : 'Disabled'}
+                {!isRunnerReady(status) && ' · Last known configuration'}
+              </small>
+            </div>
+            <RunnerHealthBadge status={status} />
+          </div>
+        ))}
+        <Link to="/admin/job-runners">
+          Job Runners <Icon icon="material-chevron_right" />
+        </Link>
+      </PopoverPanel>
+    </ActionPopover>
   );
 };
 
@@ -86,7 +151,10 @@ const PluginActions = (props: { value: Plugin }) => {
     <>
       <CopyToClipboardButton size="xsmall" string={value.pluginId} />
       <RefreshDisplays plugin={value} />
-      <PluginPermissions value={value} />
+      <div className={styles.actions}>
+        <PluginRunners plugin={value} />
+        <PluginPermissions value={value} />
+      </div>
     </>
   );
 };
@@ -126,10 +194,7 @@ const editorProperties = [
 
 const AvailablePlugins = () => {
   const { data: installed } = useSuspenseQuery(allPluginsQuery());
-  const { data: runners } = useSuspenseQuery({
-    ...jobRunnersQuery(),
-    refetchInterval: 15000
-  });
+  const runners = useContext(RunnersContext);
   const queryClient = useQueryClient();
   const register = useMutation({
     mutationFn: (pluginId: string) =>
@@ -178,21 +243,27 @@ const AvailablePlugins = () => {
   );
 };
 
-const PluginAdmin: FC = () => {
+const PluginAdmin = () => {
+  const { data: runners } = useSuspenseQuery({
+    ...jobRunnersQuery(),
+    refetchInterval: 15000
+  });
   return (
-    <EditorPage
-      title="CAD Plug-ins"
-      icon="circus-app"
-      resource={{ endPoint: 'admin/plugins', primaryKey: 'pluginId' }}
-      editorProperties={editorProperties}
-      listColumns={listColumns}
-      listActions={PluginActions}
-      makeEmptyItem={() => ({})}
-      targetName={item => `${item.pluginName} v${item.version}`}
-      enableNewItem={false}
-    >
-      <AvailablePlugins />
-    </EditorPage>
+    <RunnersContext.Provider value={runners}>
+      <EditorPage
+        title="CAD Plug-ins"
+        icon="circus-app"
+        resource={{ endPoint: 'admin/plugins', primaryKey: 'pluginId' }}
+        editorProperties={editorProperties}
+        listColumns={listColumns}
+        listActions={PluginActions}
+        makeEmptyItem={() => ({})}
+        targetName={item => `${item.pluginName} v${item.version}`}
+        enableNewItem={false}
+      >
+        <AvailablePlugins />
+      </EditorPage>
+    </RunnersContext.Provider>
   );
 };
 

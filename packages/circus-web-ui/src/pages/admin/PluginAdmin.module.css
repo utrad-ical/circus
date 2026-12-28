@@ -1,0 +1,26 @@
+.warning {
+  color: var(--warning);
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: 6.5em 11em;
+  align-items: center;
+  justify-items: start;
+  gap: 4px 8px;
+  margin-left: auto;
+  @container (width < 900px) {
+    grid-template-columns: auto;
+    justify-items: end;
+  }
+}
+
+.runner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}

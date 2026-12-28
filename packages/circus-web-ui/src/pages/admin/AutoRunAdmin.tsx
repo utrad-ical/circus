@@ -666,9 +666,9 @@ const AutoRunAdmin = () => {
           </PanelFooter>
         </Panel>
         <section>
-          <h3>
+          <h2>
             <Icon icon="material-checklist" /> Rules
-          </h3>
+          </h2>
           <EditorList
             title="Rules"
             items={rules}

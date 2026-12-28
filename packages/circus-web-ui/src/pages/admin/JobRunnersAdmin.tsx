@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { format, formatDistanceToNowStrict } from 'date-fns';
 import {
   useSuspenseQuery,
   useMutation,
@@ -11,6 +12,7 @@ import {
 } from '@utrad-ical/circus-api-schema/job-manager';
 import type { Plugin } from '@utrad-ical/circus-api-schema';
 import Alert from '#components/Alert.tsx';
+import RunnerHealthBadge from './RunnerHealthBadge.tsx';
 import BodyPartIcon from '#components/BodyPartIcon.tsx';
 import CopyToClipboardButton from '#components/CopyToClipboardButton.tsx';
 import Icon from '#components/Icon.tsx';
@@ -29,14 +31,6 @@ type RunnerProps = {
   registered: Map<string, Plugin>;
 };
 type RunnerPlugins = JobRunners[number]['plugins'];
-
-const statusLabels = {
-  healthy: 'Healthy',
-  degraded: 'Degraded',
-  unhealthy: 'Unhealthy',
-  incompatible: 'Incompatible',
-  unavailable: 'Unavailable'
-};
 
 const ConfigurationErrors = (props: {
   errors: JobRunners[number]['pluginErrors'];
@@ -228,20 +222,19 @@ const Runner = (props: RunnerProps) => {
           </div>
         </div>
         <div>
-          <span className={styles.health} data-status={status}>
-            <Icon
-              icon={
-                status === 'healthy'
-                  ? 'material-check_circle'
-                  : 'material-warning'
-              }
-            />
-            {statusLabels[status]}
-          </span>
+          <RunnerHealthBadge status={status} />
           <div className={styles.check}>
             {version && <>v{version} · </>}
             {checkedAt ? (
-              <>Checked {new Date(checkedAt).toLocaleTimeString('en-GB')}</>
+              <time
+                dateTime={checkedAt}
+                title={format(checkedAt, 'yyyy-MM-dd HH:mm:ss')}
+              >
+                Checked{' '}
+                {Date.now() - Date.parse(checkedAt) < 2000
+                  ? 'just now'
+                  : formatDistanceToNowStrict(checkedAt, { addSuffix: true })}
+              </time>
             ) : (
               'Awaiting health check'
             )}
@@ -249,7 +242,7 @@ const Runner = (props: RunnerProps) => {
         </div>
         <div className={styles.capacity}>
           <div>
-            <span>Slots in use</span>
+            <span>Running jobs</span>
             <strong>
               {reserved} / {maxConcurrency}
             </strong>
@@ -257,7 +250,7 @@ const Runner = (props: RunnerProps) => {
           <div
             className={styles.track}
             role="meter"
-            aria-label="Slots in use"
+            aria-label="Running jobs"
             aria-valuemin={0}
             aria-valuemax={maxConcurrency}
             aria-valuenow={reserved}

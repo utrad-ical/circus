@@ -230,23 +230,20 @@ export const createApp: FunctionService<
     {
       '/rs/ws/volume': rsWebsocketVolumeConnectionHandlerCreator({
         authFunctionProvider: req => {
-          // Returns a function that checks if the user has the
-          // privilege to access the volume.
-          // The session cookie (web UI), or a token in the query string
+          // Use the session cookie (web UI) or a token in the query string.
           const { token: queryToken } = parseQuery(req.url ?? '/');
           const token =
             sessionFromRawRequest(req.headers.cookie) ??
             (typeof queryToken === 'string' ? queryToken : undefined);
           if (!token) return async () => false;
-          const accessibleDomains = (async () => {
-            const result = await resolveAccessToken(models, token);
-            return result.ok ? result.userPrivileges.domains : [];
-          })();
+          // A connection can outlive the account's access. Check each transfer.
           return async seriesUid => {
-            const domains = await accessibleDomains;
+            const result = await resolveAccessToken(models, token);
+            if (!result.ok) return false;
             const series = await models.series.findById(seriesUid);
-            if (!series) return false;
-            return domains.includes(series.domain);
+            return (
+              !!series && result.userPrivileges.domains.includes(series.domain)
+            );
           };
         }
       })

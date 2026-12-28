@@ -93,7 +93,10 @@ describe('login', () => {
     assert.equal(sessionCookieOf(res), undefined);
   });
 
-  test('rejects a user whose login is disabled', async () => {
+  test('disabling login blocks new and existing sessions', async () => {
+    const cookie = await loginAsAlice();
+    const info = () =>
+      ax.get('api/login-info', { headers: { Cookie: cookie } });
     const users = apiTest.database.db.collection('users');
     await users.updateOne(
       { userEmail: 'alice@example.com' },
@@ -106,12 +109,14 @@ describe('login', () => {
         { headers: csrf }
       );
       assert.equal(res.status, httpStatus.UNAUTHORIZED);
+      assert.equal((await info()).status, httpStatus.UNAUTHORIZED);
     } finally {
       await users.updateOne(
         { userEmail: 'alice@example.com' },
         { $set: { loginEnabled: true } }
       );
     }
+    assert.equal((await info()).status, httpStatus.OK);
   });
 
   test('requires the CSRF header', async () => {

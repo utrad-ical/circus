@@ -26,7 +26,7 @@ export const resolveAccessToken = async (
     } as const;
   }
   const user = await models.user.findById(token.userId);
-  if (!user) return invalidToken;
+  if (!user?.loginEnabled) return invalidToken;
   const userPrivileges = await determineUserAccessInfo(models, user);
   return { ok: true as const, token, user, userPrivileges };
 };

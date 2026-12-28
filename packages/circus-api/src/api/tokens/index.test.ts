@@ -16,14 +16,16 @@ before(async () => {
   apiTest = await setUpAppForRoutesTest({
     rsWebsocketVolumeConnectionHandlerCreator:
       ({ authFunctionProvider }) =>
-      async (socket, request) => {
+      (socket, request) => {
         const allowed = authFunctionProvider(request);
-        socket.send(
-          JSON.stringify([
-            await allowed('111.222.333.444.444'),
-            await allowed('111.222.333.444.777')
-          ])
-        );
+        socket.on('message', async () => {
+          socket.send(
+            JSON.stringify([
+              await allowed('111.222.333.444.444'),
+              await allowed('111.222.333.444.777')
+            ])
+          );
+        });
       }
   });
   client = apiTest.clients.alice;
@@ -99,7 +101,7 @@ test('limits permanent tokens per user across the API and admin CLI', async t =>
   assert.equal((await issue()).status, 201);
 });
 
-test('authenticates an existing API key over HTTP and RS WebSocket', async () => {
+test('rechecks an API key over HTTP and an open RS WebSocket', async t => {
   const accessToken = randomBytes(20).toString('hex');
   const permanentTokenId = randomBytes(20).toString('hex');
   const expires = new Date('2100-12-31T00:00:00');
@@ -136,19 +138,34 @@ test('authenticates an existing API key over HTTP and RS WebSocket', async () =>
   const url = new URL('rs/ws/volume', apiTest.url);
   url.protocol = 'ws:';
   url.searchParams.set('token', accessToken);
+  const socket = new WebSocket(url);
+  t.after(() => socket.terminate());
+  await once(socket, 'open');
   const volumeAccess = async () => {
-    const socket = new WebSocket(url);
-    try {
-      const [message] = await once(socket, 'message');
-      return JSON.parse(message.toString());
-    } finally {
-      if (socket.readyState !== WebSocket.CLOSED) {
-        const closed = once(socket, 'close');
-        socket.close();
-        await closed;
-      }
-    }
+    socket.send('check');
+    const [message] = await once(socket, 'message');
+    return JSON.parse(message.toString());
   };
+  assert.deepEqual(await volumeAccess(), [true, false]);
+
+  const setEnabled = (loginEnabled: boolean) =>
+    apiTest.database.db
+      .collection('users')
+      .updateOne(
+        { userEmail: 'alice@example.com' },
+        { $set: { loginEnabled } }
+      );
+  await setEnabled(false);
+  try {
+    assert.equal(
+      (await keyClient.get('/api/login-info')).status,
+      httpStatus.UNAUTHORIZED
+    );
+    assert.deepEqual(await volumeAccess(), [false, false]);
+  } finally {
+    await setEnabled(true);
+  }
+  assert.equal((await keyClient.get('/api/login-info')).status, httpStatus.OK);
   assert.deepEqual(await volumeAccess(), [true, false]);
 
   await tokens.updateOne(

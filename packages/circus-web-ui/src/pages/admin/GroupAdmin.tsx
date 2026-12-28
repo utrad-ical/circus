@@ -1,5 +1,6 @@
 import {
   defaultGroupPrivileges,
+  isPrivilegedRole,
   type GlobalPrivileges,
   type Group,
   type GroupCreate
@@ -8,7 +9,6 @@ import Badge from '#components/Badge.tsx';
 import { multiSelectEditor } from '#components/MultiSelect.tsx';
 import * as et from '#components/editorTypes.tsx';
 import type { DataGridColumnDefinition } from '#components/DataGrid.tsx';
-import { isPrivileged } from './permissions.ts';
 import { GroupPermissions } from './PermissionLinks.tsx';
 import React, { useMemo } from 'react';
 import { useSuspenseQuery } from '@tanstack/react-query';
@@ -48,7 +48,7 @@ const listColumns: DataGridColumnDefinition<Group>[] = [
       return (
         <>
           {item.privileges.map((priv, i) => {
-            const style = isPrivileged(priv) ? 'danger' : 'primary';
+            const style = isPrivilegedRole(priv) ? 'danger' : 'primary';
             return (
               <Badge key={i} variant={style}>
                 {priv}
@@ -74,7 +74,8 @@ const listColumns: DataGridColumnDefinition<Group>[] = [
 
 const descriptions = {
   manageServer: 'Configure the server and manage all users and groups.',
-  manageUsers: 'Manage non-privileged accounts (not yet available).',
+  manageUsers:
+    'Manage accounts and assign groups with none of the privileges shown in red.',
   issueOnetime: 'Create a single-use sign-in link for any enabled account.',
   personalInfoView: 'View patient names and IDs where permitted.',
   issueAccessToken: 'Create permanent API tokens for your own account.',
@@ -85,7 +86,7 @@ const PrivilegeLabel = (props: GlobalPrivileges[number]) => {
   const { caption, privilege } = props;
   return (
     <>
-      <Badge variant={isPrivileged(privilege) ? 'danger' : 'primary'}>
+      <Badge variant={isPrivilegedRole(privilege) ? 'danger' : 'primary'}>
         {caption}
       </Badge>
       <small>{descriptions[privilege]}</small>

@@ -1,6 +1,7 @@
 import Button from '#components/Button.tsx';
 import React from 'react';
-import { Link, type LinkProps } from '@tanstack/react-router';
+import useLoginUser from '#utils/useLoginUser.ts';
+import { Link, Navigate, type LinkProps } from '@tanstack/react-router';
 import AdminContainer from './AdminContainer.tsx';
 import styles from './AdminIndex.module.css';
 
@@ -17,6 +18,12 @@ const Btn: React.FC<{
 );
 
 const AdminIndex: React.FC = () => {
+  const { globalPrivileges } = useLoginUser();
+  if (
+    globalPrivileges.includes('manageUsers') &&
+    !globalPrivileges.includes('manageServer')
+  )
+    return <Navigate to="/admin/user" replace />;
   return (
     <AdminContainer
       title="Administration"

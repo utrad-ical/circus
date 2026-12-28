@@ -72,6 +72,7 @@ import {
 } from '#utils/listView.ts';
 import {
   adminPageQuery,
+  assignableGroupsQuery,
   allGroupsQuery,
   allPluginsQuery,
   allProjectsQuery,
@@ -421,7 +422,7 @@ const routeTree = rootRoute.addChildren([
       load(globalPrivilegesQuery)
     ]),
     adminListPage('admin/user', UserAdmin, 'admin/users', [
-      load(allGroupsQuery)
+      load(assignableGroupsQuery)
     ]),
     adminListPage('admin/project', ProjectAdmin, 'admin/projects', [
       load(allGroupsQuery)

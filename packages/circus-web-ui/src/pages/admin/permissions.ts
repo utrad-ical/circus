@@ -11,9 +11,6 @@ import {
 
 export type Axis = 'group' | 'domain' | 'project' | 'plugin';
 
-export const isPrivileged = (name: string) =>
-  name === 'manageServer' || name === 'manageUsers' || name === 'issueOnetime';
-
 export type Permission = keyof PermissionPatch;
 export const labels = {
   domains: 'Read',

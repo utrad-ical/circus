@@ -34,6 +34,7 @@ const EditorPage = <Item extends object>(props: {
   makeEmptyItem: () => object;
   editorProperties: PropertyEditorProperties<any>;
   enableNewItem?: boolean;
+  requiredPrivilege?: 'manageServer' | 'manageUsers';
   children?: ReactNode;
 }) => {
   const [editing, setEditing] = useState<
@@ -61,6 +62,7 @@ const EditorPage = <Item extends object>(props: {
     makeEmptyItem,
     editorProperties,
     enableNewItem = true,
+    requiredPrivilege,
     children
   } = props;
 
@@ -132,7 +134,12 @@ const EditorPage = <Item extends object>(props: {
   };
 
   return (
-    <AdminContainer title={title} icon={icon} className="admin-editor">
+    <AdminContainer
+      title={title}
+      icon={icon}
+      className="admin-editor"
+      requiredPrivilege={requiredPrivilege}
+    >
       <EditorList
         title={title}
         items={data.items as Item[]}

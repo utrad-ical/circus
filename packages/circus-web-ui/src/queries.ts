@@ -2,6 +2,7 @@
 // Errors are shown by the pages or the router, not by `api()`.
 import { queryOptions } from '@tanstack/react-query';
 import type {
+  AssignableGroup,
   AutoRule,
   AutoRunView,
   CaseDetail,
@@ -134,6 +135,13 @@ const adminListQuery = <T>(endPoint: string) =>
     queryKey: [endPoint, 'all'],
     queryFn: async ({ signal }) =>
       (await get<SearchResponse<T>>(`${endPoint}?unlimited=1`, signal)).items
+  });
+
+export const assignableGroupsQuery = () =>
+  queryOptions({
+    queryKey: ['admin/groups', 'assignable'],
+    queryFn: ({ signal }) =>
+      get<AssignableGroup[]>('admin/assignable-groups', signal)
   });
 
 export const allGroupsQuery = () => adminListQuery<Group>('admin/groups');

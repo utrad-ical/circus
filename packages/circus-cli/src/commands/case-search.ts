@@ -13,6 +13,7 @@ export default searchAction<CaseSearchItem>(
       'patient ID': c.patientInfo.patientId,
       'patient name': c.patientInfo.patientName
     }),
+    status: c.latestRevision.status ?? '',
     tags: c.tags.join(', '),
     updated: formatDate(c.updatedAt)
   })

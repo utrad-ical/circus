@@ -52,7 +52,7 @@ for (const confirmed of [false, true]) {
                   creator: 'fixture@example.test',
                   date: '2026-11-19T00:00:00.000Z',
                   series: [],
-                  status: 'draft',
+                  status: 'approved',
                   description: 'Original revision',
                   attributes: { score: 1 }
                 }
@@ -88,7 +88,6 @@ for (const confirmed of [false, true]) {
               {
                 series: [],
                 attributes: { score: 2 },
-                status: 'draft',
                 description: 'Updated revision'
               }
             ]

@@ -5,11 +5,26 @@
   border-radius: 5px;
   border-style: solid;
   border-width: 1px;
+  font-size: 0.875em;
   font-weight: bold;
   min-width: 70px;
   background-color: var(--tag-color);
   color: contrast-color(var(--tag-color));
   border-color: oklch(from var(--tag-color) calc(l - 0.06) c h);
+
+  &.outlined {
+    color: light-dark(
+      oklch(from var(--tag-color) 44% c h),
+      oklch(from var(--tag-color) 80% c h)
+    );
+    border-color: currentColor;
+    background-color: oklch(from currentColor l c h / 10%);
+    max-width: 100%;
+    vertical-align: middle;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 
 .tagList {

@@ -1,4 +1,5 @@
 import React from 'react';
+import classnames from 'classnames';
 import useLoginUser from '#utils/useLoginUser.ts';
 import styles from './Tag.module.css';
 
@@ -8,12 +9,16 @@ import styles from './Tag.module.css';
 export const PhysicalTag: React.FC<{
   name: string;
   color?: string;
+  outlined?: boolean;
 }> = React.memo(props => {
-  const color = props.color || '#f00';
-  const style = { '--tag-color': color } as React.CSSProperties;
+  const { name, color, outlined } = props;
+  const style = { '--tag-color': color || '#f00' } as React.CSSProperties;
   return (
-    <span className={styles.tag} style={style}>
-      {props.name}
+    <span
+      className={classnames(styles.tag, outlined && styles.outlined)}
+      style={style}
+    >
+      {name}
     </span>
   );
 });

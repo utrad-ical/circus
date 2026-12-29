@@ -1,6 +1,37 @@
 import { z } from 'zod';
 import { color, dateField, kebab, num } from './formats.ts';
 import { jsonSchemaSubset } from './jsonSchemaSubset.ts';
+import { revisionStatus, type RevisionStatus } from './revision.ts';
+
+// Label types available in the case editor. Unrestricted projects also accept legacy API types.
+export const editableLabelType = z.enum([
+  'voxel',
+  'cuboid',
+  'ellipsoid',
+  'rectangle',
+  'ellipse',
+  'point',
+  'ruler'
+]);
+
+const revisionStatusSettings = z.strictObject({
+  enabled: z.boolean(),
+  options: z
+    .array(revisionStatus)
+    .refine(
+      values => values.includes('draft') && values.includes('approved'),
+      'Draft and Approved are required.'
+    )
+    .refine(
+      values => new Set(values).size === values.length,
+      'Duplicate revision status.'
+    )
+});
+
+export const defaultRevisionStatus = {
+  enabled: false,
+  options: ['draft', 'review', 'approved'] as RevisionStatus[]
+};
 
 /** A project in the database */
 export const projectDoc = z
@@ -18,6 +49,17 @@ export const projectDoc = z
       })
       .describe('Project icon.'),
     description: z.string().max(1024).describe('Description of the project.'),
+    revisionStatus: revisionStatusSettings,
+    allowedLabelTypes: z
+      .array(editableLabelType)
+      .refine(
+        types => new Set(types).size === types.length,
+        'Duplicate label type.'
+      )
+      .nullable()
+      .describe(
+        'Label types allowed when saving a revision. Null allows all types.'
+      ),
     tags: z
       .array(
         z.looseObject({
@@ -59,10 +101,14 @@ export const projectDoc = z
   })
   .describe('Represents a project.');
 
-export const projectCreate = projectDoc.omit({
+const projectFields = projectDoc.omit({
   projectId: true,
   createdAt: true,
   updatedAt: true
 });
 
-export const projectPatch = projectCreate.partial();
+export const projectCreate = projectFields.extend({
+  allowedLabelTypes: projectFields.shape.allowedLabelTypes.default(null),
+  revisionStatus: revisionStatusSettings.default(defaultRevisionStatus)
+});
+export const projectPatch = projectFields.partial();

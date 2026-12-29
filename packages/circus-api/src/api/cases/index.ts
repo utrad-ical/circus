@@ -56,23 +56,42 @@ export const handlePostRevision: RouteMiddleware<
   typeof routes.postRevision
 > = ({ transactionManager, blobStorage }) => {
   return async ctx => {
-    const issues = checkRevisionAttributes(
-      ctx.var.project,
-      ctx.req.valid('json')
-    );
+    const input = ctx.req.valid('json');
+    const { enabled, options } = ctx.var.project.revisionStatus;
+    const { status: revisionStatus = enabled ? 'draft' : null } = input;
+    if (enabled && (!revisionStatus || !options.includes(revisionStatus)))
+      throw httpError(
+        400,
+        'Select a revision status enabled for this project.'
+      );
+    if (!enabled && revisionStatus !== null)
+      throw httpError(400, 'Revision status is disabled for this project.');
+
+    const { allowedLabelTypes } = ctx.var.project;
+    if (allowedLabelTypes) {
+      for (const [index, series] of input.series.entries()) {
+        const invalid = series.labels.find(
+          label => !allowedLabelTypes.some(type => type === label.type)
+        );
+        if (invalid)
+          throw httpError(
+            400,
+            `Series #${index}: this project does not allow ${invalid.type} labels.`
+          );
+      }
+    }
+    const issues = checkRevisionAttributes(ctx.var.project, input);
     if (issues.length) {
       const err = new ValidationError(issues);
       err.phase = 'request';
       throw err;
     }
 
-    const blobIds = ctx.req
-      .valid('json')
-      .series.flatMap(s =>
-        s.labels.flatMap(l =>
-          l.type === 'voxel' && l.data.voxels !== null ? [l.data.voxels] : []
-        )
-      );
+    const blobIds = input.series.flatMap(s =>
+      s.labels.flatMap(l =>
+        l.type === 'voxel' && l.data.voxels !== null ? [l.data.voxels] : []
+      )
+    );
     const missingBlobIds = (
       await Promise.all(
         blobIds.map(async id => (!(await blobStorage.exists(id)) ? id : null))
@@ -88,7 +107,8 @@ export const handlePostRevision: RouteMiddleware<
     }
 
     const rev = {
-      ...ctx.req.valid('json'),
+      ...input,
+      status: revisionStatus,
       date: new Date(),
       creator: ctx.var.user.userEmail
     };
@@ -142,7 +162,12 @@ export const handlePostRevision: RouteMiddleware<
 };
 
 const caseFilter = mongoFilter({
-  ...fieldsOf(clinicalCaseDoc, ['projectId', 'caseId', 'tags']),
+  ...fieldsOf(clinicalCaseDoc, [
+    'projectId',
+    'caseId',
+    'tags',
+    'latestRevision.status'
+  ]),
   'revisions.series.seriesUid': seriesDoc.shape.seriesUid,
   ...fieldsOf(seriesDoc, [
     'patientInfo.patientId',

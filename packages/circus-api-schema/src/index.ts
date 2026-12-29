@@ -47,8 +47,19 @@ export {
 export * from './pluginInputs.ts';
 export { pluginJobSeries } from './pluginJobSeries.ts';
 export { preferences } from './preferences.ts';
-export { projectCreate, projectDoc, projectPatch } from './project.ts';
-export { revision, revisionCreate } from './revision.ts';
+export {
+  defaultRevisionStatus,
+  editableLabelType,
+  projectCreate,
+  projectDoc,
+  projectPatch
+} from './project.ts';
+export {
+  revision,
+  revisionCreate,
+  revisionStatus,
+  type RevisionStatus
+} from './revision.ts';
 export { revisionSeriesEntry } from './revisionSeriesEntry.ts';
 export { schemaEntry } from './schemaEntry.ts';
 export {

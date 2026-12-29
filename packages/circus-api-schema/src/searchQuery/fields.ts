@@ -28,6 +28,7 @@ export const caseSearchFields: SearchFields = {
   seriesUid: { path: 'revisions.series.seriesUid', type: 'text' },
   projectId: { path: 'projectId', type: 'text' },
   tag: { path: 'tags', type: 'textArray' },
+  status: { path: 'latestRevision.status', type: 'text' },
   ...patientFields,
   createdAt: { path: 'createdAt', type: 'date' },
   updatedAt: { path: 'updatedAt', type: 'date' }

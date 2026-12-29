@@ -5,6 +5,17 @@ import {
   revisionSeriesEntryCreate
 } from './revisionSeriesEntry.ts';
 
+export const revisionStatus = z.enum([
+  'draft',
+  'review',
+  'returned',
+  'revised',
+  'verified',
+  'rejected',
+  'approved'
+]);
+export type RevisionStatus = z.infer<typeof revisionStatus>;
+
 /** A revision of a case */
 export const revision = z.strictObject({
   creator: z
@@ -17,7 +28,11 @@ export const revision = z.strictObject({
   attributes: z
     .record(z.string(), z.unknown())
     .describe('Case attributes defined by the project.'),
-  status: z.string().describe('Revision status recorded by the client.'),
+  // Older clients could record arbitrary strings.
+  status: z
+    .string()
+    .nullable()
+    .describe('Status at the time of saving, or null when disabled.'),
   series: z
     .array(revisionSeriesEntry)
     .min(1)
@@ -28,6 +43,12 @@ export const revision = z.strictObject({
 export const revisionCreate = revision
   .omit({ creator: true, date: true })
   .extend({
+    description: revision.shape.description.default(''),
+    status: revisionStatus
+      .nullish()
+      .describe(
+        'Omit to use draft when enabled or null when disabled. An explicit status must be enabled in the project.'
+      ),
     series: z
       .array(revisionSeriesEntryCreate)
       .min(1)

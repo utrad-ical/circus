@@ -4,6 +4,7 @@ import Panel, { PanelHeader, PanelBody } from '#components/Panel.tsx';
 import { switchEditor } from '#components/Switch.tsx';
 import { selectEditor } from '#components/Select.tsx';
 import Button from '#components/Button.tsx';
+import { AddItemButton } from '#components/ArrayEditor.tsx';
 import * as et from '#components/editorTypes.tsx';
 import type { PropertyEditorProperties } from '#components/PropertyEditor.tsx';
 import PropertyEditor from '#components/PropertyEditor.tsx';
@@ -17,69 +18,56 @@ import type { UserPreferences } from '@utrad-ical/circus-api-schema';
 import ScrollbarEditor from './ScrollBarsEditor.tsx';
 import SearchPresetsEditor from './SearchPresetsEditor.tsx';
 import { preferencesQuery } from '../queries.ts';
+import styles from './Preferences.module.css';
 
 const TemplateEditor: et.Editor<string[] | undefined> = props => {
-  const { value = [], onChange } = props;
-  const [newTemplate, setNewTemplate] = useState<string>('');
-  const handleDeleteClick = (deleteMessage: string) => {
-    const newValue = value.filter(message => message !== deleteMessage);
-    onChange(newValue);
-  };
+  const { value = [], onChange, disabled } = props;
+  const [draft, setDraft] = useState('');
+  const canAdd = !disabled && draft.trim() !== '' && !value.includes(draft);
 
-  const handleAddClick = (addMessage: string) => {
-    setNewTemplate('');
-    const newValue = value.concat(addMessage).sort();
-    onChange(newValue);
-  };
-
-  const canNotAdd = () => {
-    return (
-      newTemplate.length < 1 || value.some(message => message === newTemplate)
-    );
+  const add = () => {
+    if (!canAdd) return;
+    onChange([...value, draft].sort());
+    setDraft('');
   };
 
   return (
-    <>
-      <span
-        className="revision-message-template"
-        style={{ display: 'flex', alignItems: 'center', gap: '0.5em' }}
-      >
-        <label style={{ whiteSpace: 'nowrap' }}>New Template</label>
+    <ul className={styles.templates}>
+      {value.map(message => (
+        <li key={message}>
+          <span>{message}</span>
+          <Button
+            variant="link"
+            size="xsmall"
+            icon="material-close"
+            title="Remove"
+            aria-label={`Remove ${message}`}
+            disabled={disabled}
+            onClick={() => onChange(value.filter(item => item !== message))}
+          />
+        </li>
+      ))}
+      <li>
         <Input
-          type="text"
-          value={newTemplate}
-          onChange={(ev: any) => setNewTemplate(ev.target.value)}
+          aria-label="New template"
+          placeholder="New template"
+          value={draft}
+          disabled={disabled}
+          onChange={ev => setDraft(ev.target.value)}
+          onKeyDown={ev => {
+            if (
+              ev.key === 'Enter' &&
+              !ev.nativeEvent.isComposing &&
+              ev.keyCode !== 229
+            )
+              add();
+          }}
         />
-        <Button
-          variant="primary"
-          disabled={canNotAdd()}
-          onClick={() => handleAddClick(newTemplate)}
-        >
+        <AddItemButton disabled={!canAdd} onClick={add}>
           Add
-        </Button>
-      </span>
-      {!Array.isArray(value) || !value.length ? (
-        <div className={u.muted}>(no templates)</div>
-      ) : (
-        <ul className={u.plainList}>
-          {value.map(message => {
-            return (
-              <li key={message}>
-                {message}{' '}
-                <Button
-                  size="xsmall"
-                  variant="primary"
-                  icon="material-close"
-                  onClick={() => handleDeleteClick(message)}
-                >
-                  Delete
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </>
+        </AddItemButton>
+      </li>
+    </ul>
   );
 };
 

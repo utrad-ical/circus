@@ -144,3 +144,11 @@ To test the container images built from the checkout, stop `pnpm dev` and run `d
 `circus-api`, `circus-api-schema`, `circus-cli`, `circus-job-runner` and `circus-web-ui` share a version number. Other packages are versioned independently.
 
 The [release workflow](./.github/workflows/publish-docker-image.yml) publishes the API, web and job runner images to GHCR and attaches `api-reference.json` to the GitHub release. To generate the public API reference locally, run `pnpm --filter @utrad-ical/circus-api run api-reference`.
+
+Use `pnpm publish` when publishing a workspace package to npm so that the package includes the root `LICENSE` file.
+
+## License
+
+CIRCUS is released under the [MIT License](./LICENSE). Third-party code and assets retain their own licenses. See the notices for [CIRCUS RS](./packages/circus-rs/NOTICE.md) and the [web UI](./packages/circus-web-ui/NOTICE.md).
+
+The MIT License does not cover the DICOM test images. See the [LIDC-IDRI attribution](./packages/circus-rs/test-data/test-dicom/LICENSE.md) for the two images from that collection.

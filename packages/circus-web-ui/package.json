@@ -25,7 +25,7 @@
     "CAD"
   ],
   "author": "UTRAD ICAL Team",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "devDependencies": {
     "@material-symbols/svg-600": "0.48.2",
     "@types/bytes": "^3.1.6",

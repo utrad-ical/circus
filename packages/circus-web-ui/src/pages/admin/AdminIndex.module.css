@@ -49,7 +49,6 @@
     letter-spacing: -0.015em;
   }
   .tile + span {
-    align-self: start;
     padding-block: 9px;
   }
   small {

@@ -92,9 +92,14 @@ const action: CommandAction = ({ getFetch, prompts }) => {
         }
       })();
 
-      // A filter that just edits labels must not carry over an approval.
+      // A filter can restore any input revision, including an old approval.
       if (options.status !== undefined) newRev.status = options.status;
-      else if (command && newRev.status === latestRevision.status)
+      else if (
+        command &&
+        (allRevs ? revisions : [latestRevision]).some(
+          r => r.status === newRev.status
+        )
+      )
         newRev.status = undefined;
 
       if (desc !== undefined) {

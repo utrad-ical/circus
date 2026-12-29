@@ -48,7 +48,7 @@ export default (program: Command) => {
 
         You can specify the new values for the first four fields. The "date" and "creator" fields output from the filter will always be ignored.
 
-        The default status is draft when the project uses revision statuses, or null otherwise. An unchanged status in the filter output is not carried over. Use --status to set it explicitly, including when repeating the same status.
+        The default status is draft when the project uses revision statuses, or null otherwise. If a filter returns a status from any input revision, the default applies. Use --status to set the status explicitly.
 
         Within the filter command, the environment variable "CIRCUS_CASE_ID" is available.
 

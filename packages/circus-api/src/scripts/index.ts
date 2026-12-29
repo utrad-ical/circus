@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { styleText } from 'node:util';
 import { printCommandError } from './Command.ts';
 import { configure as addPermanentToken } from './add-permanent-token.ts';
+import { configure as changeSeriesDomain } from './change-series-domain.ts';
 import { configure as clearToken } from './clear-token.ts';
 import { configure as dbCheck } from './db-check.ts';
 import { configure as dumpDicom } from './dump-dicom.ts';
@@ -64,6 +65,7 @@ const main = async (argv: string[]) => {
     .command('series')
     .description('Maintain stored DICOM series');
   refreshSeriesParameters(series);
+  changeSeriesDomain(series);
 
   const token = program.command('token').description('Manage access tokens');
   addPermanentToken(token);

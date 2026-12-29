@@ -29,7 +29,7 @@ test('lists the admin command groups and supports both forms of subcommand help'
 
   for (const [group, commands] of Object.entries({
     db: ['check', 'migrate'],
-    series: ['refresh-parameters'],
+    series: ['refresh-parameters', 'change-domain'],
     token: ['issue', 'clear'],
     util: ['dump-dicom', 'hash-password', 'ulid']
   })) {

@@ -43,6 +43,8 @@ import post from './commands/post.ts';
 import postArgs from './commands/post.args.ts';
 import put from './commands/put.ts';
 import putArgs from './commands/put.args.ts';
+import seriesChangeDomain from './commands/series-change-domain.ts';
+import seriesChangeDomainArgs from './commands/series-change-domain.args.ts';
 import seriesImport from './commands/series-import.ts';
 import seriesImportArgs from './commands/series-import.args.ts';
 import seriesExport from './commands/series-export.ts';
@@ -94,11 +96,12 @@ const commandGroups: {
   },
   {
     name: 'series',
-    description: 'Search, import, and export DICOM series',
+    description: 'Search, import, export and manage DICOM series',
     commands: [
       [seriesSearchArgs, seriesSearch],
       [seriesImportArgs, seriesImport],
-      [seriesExportArgs, seriesExport]
+      [seriesExportArgs, seriesExport],
+      [seriesChangeDomainArgs, seriesChangeDomain]
     ]
   },
   {

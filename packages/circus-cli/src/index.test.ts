@@ -14,9 +14,10 @@ const run = async (...args: string[]) => {
 };
 
 const commandNames = (help: string) =>
-  Array.from(help.matchAll(/^ {2}([a-z]+)\b/gm), match => match[1]).filter(
-    name => name !== 'help'
-  );
+  Array.from(
+    help.matchAll(/^ {2}([a-z][a-z-]*)\b/gm),
+    match => match[1]
+  ).filter(name => name !== 'help');
 
 test('shows group, subcommand, and leaf help', async () => {
   const groups = {
@@ -24,7 +25,7 @@ test('shows group, subcommand, and leaf help', async () => {
     auth: ['login', 'logout', 'status'],
     case: ['search', 'create', 'addrev', 'export'],
     job: ['search', 'create'],
-    series: ['search', 'import', 'export'],
+    series: ['search', 'import', 'export', 'change-domain'],
     blob: ['get', 'post'],
     mylist: ['show']
   };

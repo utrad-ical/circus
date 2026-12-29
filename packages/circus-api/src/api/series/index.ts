@@ -1,4 +1,5 @@
 import { attachMyListIds } from '../../mylist/attachMyListIds.ts';
+import { changeSeriesDomain } from '../../changeSeriesDomain.ts';
 import { assertVolumeDownload } from '../../privilegeUtils.ts';
 import { httpError } from '../../middleware/errorHandler.ts';
 import * as mr from 'multi-integer-range';
@@ -270,6 +271,16 @@ export const handleSearch: RouteMiddleware<
     return json(result);
   };
 };
+
+export const handleChangeDomain: RouteMiddleware<typeof routes.changeDomain> =
+  ({ transactionManager }) =>
+  async ctx => {
+    const { domain } = ctx.req.valid('json');
+    await transactionManager.withTransaction(models =>
+      changeSeriesDomain(models, ctx.req.param().seriesUid, domain)
+    );
+    return ctx.body(null, 204);
+  };
 
 export const handleDelete: RouteMiddleware<typeof routes.deleteSeries> = ({
   transactionManager,

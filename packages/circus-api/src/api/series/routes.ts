@@ -3,6 +3,7 @@ import { searchQuery, listSearchQuery } from '../../schemas/searchQuery.ts';
 import { defineRoute, defineRouteGroup, route } from '../../defineRoute.ts';
 import { searchResultOf } from '../../schemas/derive.ts';
 import {
+  handleChangeDomain,
   handleDelete,
   handleGet,
   handleGetExportCsVolume,
@@ -96,6 +97,16 @@ export const getSeriesOrientation = defineRoute({
   response: seriesOrientation
 });
 
+export const changeDomain = defineRoute({
+  verb: 'patch',
+  path: '/series/:seriesUid/domain',
+  requiredGlobalPrivilege: 'manageServer',
+  internal: true,
+  request: z.strictObject({ domain: z.string().min(1) }),
+  responseStatus: 204,
+  description: 'Changes the domain of one series. Requires Manage Server.'
+});
+
 export const deleteSeries = defineRoute({
   verb: 'delete',
   path: '/series/:seriesUid',
@@ -115,6 +126,7 @@ export default defineRouteGroup({
     route(exportCsVolume, handleGetExportCsVolume),
     route(getSeries, handleGet),
     route(getSeriesOrientation, handleGetOrientation),
+    route(changeDomain, handleChangeDomain),
     route(deleteSeries, handleDelete)
   ]
 });

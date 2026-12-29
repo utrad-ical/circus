@@ -471,6 +471,97 @@ describe('Upload', () => {
   });
 });
 
+describe('Change domain', () => {
+  const uid = '111.222.333.444.888';
+  const url = (id: string) => `api/series/${id}/domain`;
+
+  beforeEach(async () => {
+    await setUpMongoFixture(apiTest.database.db, [
+      'series',
+      'clinicalCases',
+      'pluginJobs'
+    ]);
+  });
+
+  test('only Manage Server is required and case domains follow the series', async () => {
+    const db = apiTest.database.db;
+    const series = db.collection('series');
+    const target = { domain: 'default' };
+    assert.equal((await ax.bob.patch(url(uid), target)).status, 403);
+    assert.equal(
+      (await ax.alice.patch(url(uid), { domain: 'unknown' })).status,
+      400
+    );
+    assert.equal((await ax.alice.patch(url('1.2.999'), target)).status, 404);
+    const before = await series.findOne({ seriesUid: uid });
+    assert.equal((await ax.alice.patch(url(uid), target)).status, 204);
+    assert.deepEqual(await series.findOne({ seriesUid: uid }), {
+      ...before,
+      ...target
+    });
+    const cases = await db
+      .collection('clinicalCases')
+      .find({ 'revisions.series.seriesUid': uid })
+      .toArray();
+    assert.ok(
+      cases.length &&
+        cases.every(
+          c => c.domains.length === 1 && c.domains[0] === target.domain
+        )
+    );
+  });
+
+  test('checks earlier revisions and allows repairing a mixed case', async () => {
+    const db = apiTest.database.db;
+    const cases = db.collection<{
+      revisions: { series: { seriesUid: string }[] }[];
+      domains: string[];
+    }>('clinicalCases');
+    const historical = '222.333.444.555.666';
+    const filter = { 'revisions.series.seriesUid': uid };
+    await cases.updateOne(filter, {
+      $push: {
+        revisions: {
+          $each: [{ series: [{ seriesUid: historical }] }],
+          $position: 0
+        }
+      },
+      $set: { domains: ['vega.org', 'sirius.org'] }
+    });
+    assert.equal(
+      (await ax.dave.patch(url(historical), { domain: 'default' })).status,
+      409
+    );
+    assert.equal(
+      (await ax.dave.patch(url(historical), { domain: 'vega.org' })).status,
+      204
+    );
+    assert.deepEqual(
+      (await cases.findOne({ 'revisions.series.seriesUid': historical }))!
+        .domains,
+      ['vega.org']
+    );
+    assert.equal(
+      (await ax.dave.patch(url(historical), { domain: 'default' })).status,
+      409
+    );
+  });
+
+  test('rejects queued and running jobs and moves that would split a finished job', async () => {
+    const domain = 'default';
+    const queued = '111.222.333.444.777';
+    assert.equal((await ax.dave.patch(url(queued), { domain })).status, 409);
+    await apiTest.database.db
+      .collection('pluginJobs')
+      .updateOne({ status: 'in_queue' }, { $set: { status: 'processing' } });
+    assert.equal((await ax.dave.patch(url(queued), { domain })).status, 409);
+    assert.equal(
+      (await ax.dave.patch(url('111.222.333.444.555'), { domain })).status,
+      409
+    );
+  });
+});
+
 describe('Delete', () => {
   test('deletes a single series', async () => {
     const res = await ax.dave.request({

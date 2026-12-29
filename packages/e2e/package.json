@@ -1,6 +1,7 @@
 {
   "name": "@utrad-ical/circus-e2e",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "End-to-end tests of the CIRCUS web UI",
   "scripts": {

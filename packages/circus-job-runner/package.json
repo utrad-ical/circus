@@ -2,6 +2,7 @@
   "name": "@utrad-ical/circus-job-runner",
   "version": "2.0.0-alpha.7",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "start": "node src/main.ts",

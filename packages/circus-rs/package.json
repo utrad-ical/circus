@@ -73,6 +73,7 @@
   },
   "files": [
     "dist",
+    "NOTICE.md",
     "config/default.js"
   ]
 }

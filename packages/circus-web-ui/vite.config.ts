@@ -9,6 +9,7 @@ export default defineConfig({
   // Nothing to copy as-is; everything is bundled from `index.html`
   publicDir: false,
   build: {
+    license: { fileName: 'THIRD-PARTY-LICENSES.md' },
     sourcemap: true,
     // Minimum versions to support contrast-color() and anchor positioning
     cssTarget: ['chrome147', 'edge147', 'firefox147', 'safari26']

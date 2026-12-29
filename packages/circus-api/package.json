@@ -15,7 +15,7 @@
     "url": "https://github.com/utrad-ical/circus.git",
     "directory": "packages/circus-api"
   },
-  "license": "UNLICENSED",
+  "license": "MIT",
   "dependencies": {
     "@hono/node-server": "2.1.8",
     "@remix-run/multipart-parser": "1.1.1",

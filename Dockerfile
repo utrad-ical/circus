@@ -27,6 +27,8 @@ RUN pnpm install --frozen-lockfile && \
 FROM caddy:2 AS web
 
 COPY --from=build /var/circus/packages/circus-web-ui/dist /srv
+COPY LICENSE packages/circus-web-ui/NOTICE.md /srv/
+COPY packages/circus-rs/NOTICE.md /srv/NOTICE-RS.md
 COPY docker/caddy/Caddyfile /etc/caddy/Caddyfile
 
 EXPOSE 80
@@ -79,6 +81,7 @@ FROM node:${NODE_VERSION}-bookworm-slim AS job-runner
 
 WORKDIR /var/circus
 COPY --from=runner-deps /var/circus/ ./
+COPY LICENSE ./
 COPY packages/circus-api-schema/src packages/circus-api-schema/src
 COPY packages/circus-job-runner/src packages/circus-job-runner/src
 COPY packages/circus-lib/src packages/circus-lib/src

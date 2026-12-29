@@ -267,9 +267,12 @@ dl.seriesSummary {
       margin-inline-end: 0.8em;
     }
   }
-  .status,
+  .jobs .status,
   .feedback {
     font-size: 85%;
+  }
+  .status,
+  .feedback {
     text-align: right;
   }
 }

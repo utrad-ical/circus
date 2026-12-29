@@ -98,6 +98,14 @@ export const handlePostRevision: RouteMiddleware<
       const aCase = await models.clinicalCase.findByIdOrFail(
         ctx.var.clinicalCase.caseId
       );
+      // Serialize new references with concurrent series moves and deletions.
+      const current = new Set(
+        aCase.latestRevision.series.map(s => s.seriesUid)
+      );
+      for (const uid of new Set(rev.series.map(s => s.seriesUid))) {
+        if (!current.has(uid))
+          await models.series.findById(uid, { withLock: true });
+      }
       const domains = await getAccessibleSeriesDomains(
         models,
         ctx.var.userPrivileges,

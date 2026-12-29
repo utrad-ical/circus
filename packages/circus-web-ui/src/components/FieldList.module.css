@@ -1,0 +1,38 @@
+.fields {
+  display: grid;
+  grid-template-columns: var(--field-label-width, min(39%, 150px)) minmax(
+      0,
+      1fr
+    );
+  column-gap: 12px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+
+  > div {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: baseline;
+    padding-block: 3px;
+  }
+  dt {
+    color: color-mix(in oklch, var(--muted) 75%, var(--text));
+    font-weight: normal;
+  }
+  dd {
+    margin: 0;
+  }
+}
+
+.copyable {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}

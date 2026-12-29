@@ -1,5 +1,5 @@
 import generateUniqueId from '../../utils/generateUniqueId.ts';
-import nodepass from 'node-php-password';
+import { hashPassword } from '../../utils/password.ts';
 
 export async function up(db, models) {
   const projectId = generateUniqueId();
@@ -43,7 +43,7 @@ export async function up(db, models) {
   await db.collection('users').insertOne({
     userEmail: 'circus@circus.example.com',
     loginId: 'circus',
-    password: nodepass.hash('circus'),
+    password: hashPassword('circus'),
     groups: [1],
     lastLoginTime: new Date(),
     lastLoginIp: '',

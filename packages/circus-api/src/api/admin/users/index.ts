@@ -1,5 +1,4 @@
 import status from 'http-status';
-import nodepass from 'node-php-password';
 import { isPrivilegedRole } from '@utrad-ical/circus-api-schema';
 import type { Models } from '../../../interface.ts';
 import { httpError } from '../../../middleware/errorHandler.ts';
@@ -7,6 +6,7 @@ import type {
   CircusContext,
   RouteMiddleware
 } from '../../../typings/middlewares.ts';
+import { hashPassword } from '../../../utils/password.ts';
 import { defaultPreferences } from '../../../utils/preferenceUtils.ts';
 import performSearch from '../../performSearch.ts';
 import type * as routes from './routes.ts';
@@ -92,7 +92,7 @@ export const handlePatch: RouteMiddleware<typeof routes.patchUser> = ({
     const { password, ...updating } = ctx.req.valid('json');
     const patch = {
       ...updating,
-      ...(password ? { password: nodepass.hash(password) } : {})
+      ...(password ? { password: hashPassword(password) } : {})
     };
     await transactionManager.withTransaction(async models => {
       if (!isServerAdmin(ctx)) {
@@ -118,7 +118,7 @@ export const handlePost: RouteMiddleware<typeof routes.postUser> = ({
     const user = {
       ...rest,
       preferences: { ...defaultPreferences(), ...preferences },
-      password: nodepass.hash(password),
+      password: hashPassword(password),
       lastLoginTime: new Date(0),
       lastLoginIp: ''
     };

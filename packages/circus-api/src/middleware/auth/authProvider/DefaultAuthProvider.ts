@@ -1,5 +1,5 @@
 import type { AuthProvider, Models } from '../../../interface.ts';
-import nodepass from 'node-php-password';
+import { verifyPassword } from '../../../utils/password.ts';
 import type { FunctionService } from '@utrad-ical/circus-lib';
 
 const createDefaultAuthProvider: FunctionService<
@@ -15,7 +15,7 @@ const createDefaultAuthProvider: FunctionService<
       });
       if (!users.length) return { result: 'NG' };
       const user = users[0];
-      if (nodepass.verify(password, user.password)) {
+      if (verifyPassword(password, user.password)) {
         return {
           result: 'OK',
           authenticatedUserEmail: user.userEmail

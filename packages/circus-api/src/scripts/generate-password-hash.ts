@@ -1,6 +1,6 @@
 import type { Command } from 'commander';
 import inquirer from 'inquirer';
-import password from 'node-php-password';
+import { hashPassword } from '../utils/password.ts';
 import { runCommand, type CommandService } from './Command.ts';
 
 export const configure = (program: Command) =>
@@ -29,6 +29,6 @@ export const command: CommandService<{}> = async () => {
       throw new Error('Password mismatch.');
     }
 
-    console.log(password.hash(pwd1));
+    console.log(hashPassword(pwd1));
   };
 };

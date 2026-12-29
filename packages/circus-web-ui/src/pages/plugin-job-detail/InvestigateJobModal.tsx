@@ -6,6 +6,7 @@ import { describePartialVolumeDescriptor } from '@utrad-ical/circus-rs';
 import { useCsResults } from '@utrad-ical/circus-ui-kit';
 import Icon from '#components/Icon.tsx';
 import { DialogBody, DialogHeader } from '#components/Dialog.tsx';
+import { Field, FieldList } from '#components/FieldList.tsx';
 import Tabs, { Tab } from '#components/Tabs.tsx';
 import type { PluginJob, Series } from '@utrad-ical/circus-api-schema';
 import SeriesInfoPopover from '#components/SeriesInfoPopover.tsx';
@@ -37,39 +38,22 @@ const InvestigateJobModal: React.FC<{
       <DialogBody>
         <Tabs defaultActiveKey={1}>
           <Tab eventKey={1} title="Overview">
-            <table className={classnames(table.table, table.hover)}>
-              <tbody>
-                <tr>
-                  <th>Job Status</th>
-                  <td>{job.status}</td>
-                </tr>
-                <tr>
-                  <th>Job registered at</th>
-                  <td>
-                    <TimeDisplay value={job.createdAt} />
-                  </td>
-                </tr>
-                <tr>
-                  <th>Started at</th>
-                  <td>
-                    <TimeDisplay value={job.startedAt} />
-                  </td>
-                </tr>
-                <tr>
-                  <th>Finished at</th>
-                  <td>
-                    <TimeDisplay value={job.finishedAt} />
-                  </td>
-                </tr>
-                <tr>
-                  <th>Started by</th>
-                  <td>
-                    <UserDisplay userEmail={job.userEmail} autoRun={autoRun} />
-                    {autoRun && ' (attempt ' + autoRun.attempt + ')'}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+            <FieldList className={styles.overview}>
+              <Field label="Job Status">{job.status}</Field>
+              <Field label="Job registered at">
+                <TimeDisplay value={job.createdAt} />
+              </Field>
+              <Field label="Started at">
+                <TimeDisplay value={job.startedAt} />
+              </Field>
+              <Field label="Finished at">
+                <TimeDisplay value={job.finishedAt} />
+              </Field>
+              <Field label="Started by">
+                <UserDisplay userEmail={job.userEmail} autoRun={autoRun} />
+                {autoRun && ' (attempt ' + autoRun.attempt + ')'}
+              </Field>
+            </FieldList>
             <SeriesEntries value={series} seriesData={seriesData} />
           </Tab>
           <Tab eventKey={2} title="Raw Results">

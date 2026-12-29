@@ -1,9 +1,32 @@
-.saveModal {
-  display: contents;
-  input {
-    width: 100%;
+.fields {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: 14px;
+  > label,
+  > span {
+    margin: 0;
+    font-weight: bold;
   }
-  .templates {
-    margin-top: 10px;
+}
+
+.statuses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0;
+    cursor: pointer;
+  }
+}
+
+.message {
+  display: flex;
+  gap: 4px;
+  input {
+    min-width: 0;
   }
 }

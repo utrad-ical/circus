@@ -37,38 +37,27 @@ const labelPackTypeOptions: { [type in LabelPackTypeOptions]: string } = {
   combined: 'Combined'
 };
 
-const createCaseExportOptionsEditor: (
-  revisions?: CaseRevision[]
-) => Editor<CaseExportOptions> = revisions => props => {
+const createCaseExportOptionsEditor: (options: {
+  revisions?: CaseRevision[];
+  showStatus?: boolean;
+}) => Editor<CaseExportOptions> = options => props => {
+  const { revisions, showStatus = false } = options;
   const { value, onChange } = props;
 
   const handleRevSelectorChange = (revisionIndex: number) => {
     onChange({ ...value, revisionIndex });
   };
 
-  const RevSelector = useMemo<Editor<number>>(
-    () =>
-      ({ value, onChange }) => {
-        if (!revisions) return null;
-        return (
-          <RevisionSelector
-            selected={value}
-            onSelect={onChange}
-            revisions={revisions}
-          />
-        );
-      },
-    []
-  );
-
   return (
     <div>
       {revisions && (
         <div className={styles.option}>
           Target revision:{' '}
-          <RevSelector
-            value={value.revisionIndex!}
-            onChange={handleRevSelectorChange}
+          <RevisionSelector
+            revisions={revisions}
+            showStatus={showStatus}
+            selected={value.revisionIndex!}
+            onSelect={handleRevSelectorChange}
           />
         </div>
       )}
@@ -114,8 +103,9 @@ const CaseExportModal: FC<{
   /** The revision selected first; used with `revisions` */
   revisionIndex?: number;
   revisions?: CaseRevision[];
+  showStatus?: boolean;
 }> = props => {
-  const { onClose, caseIds, revisionIndex, revisions } = props;
+  const { onClose, caseIds, revisionIndex, revisions, showStatus } = props;
   const caption = `Export ${caseIds.length} case${
     caseIds.length !== 1 ? 's' : ''
   }`;
@@ -137,8 +127,8 @@ const CaseExportModal: FC<{
   );
 
   const OptionsEditor = useMemo(
-    () => createCaseExportOptionsEditor(revisions),
-    [revisions]
+    () => createCaseExportOptionsEditor({ revisions, showStatus }),
+    [revisions, showStatus]
   );
 
   return (

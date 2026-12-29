@@ -44,6 +44,12 @@
 }
 
 .label {
+  display: flex;
+  align-items: center;
+  .disallowed {
+    color: var(--danger);
+    margin-right: 5px;
+  }
   list-style-type: none;
   border-bottom: 1px solid var(--border);
   height: 30px;

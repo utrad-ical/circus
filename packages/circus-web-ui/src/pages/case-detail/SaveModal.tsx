@@ -4,27 +4,28 @@ import Icon from '#components/Icon.tsx';
 import DropdownButton from '#components/DropdownButton.tsx';
 import { DialogBody, DialogFooter, DialogHeader } from '#components/Dialog.tsx';
 import MenuItem from '#components/MenuItem.tsx';
-import type { CaseRevision } from '@utrad-ical/circus-api-schema';
-import React, { Fragment, useState } from 'react';
+import RevisionStatusBadge from '#components/RevisionStatusBadge.tsx';
+import {
+  revisionStatus,
+  type CaseRevision,
+  type Project,
+  type RevisionStatus
+} from '@utrad-ical/circus-api-schema';
+import React, { type FC, Fragment, useId, useState } from 'react';
 import useLoginUser from '#utils/useLoginUser.ts';
 import styles from './SaveModal.module.css';
 
-interface Template {
-  title: string;
-  messages: string[];
-}
-
-const SaveModal: React.FC<{
-  value: string;
+const SaveModal: FC<{
+  settings: Project['revisionStatus'];
   revisionHistory: CaseRevision[];
   onHide: () => void;
-  onOkClick: (props: any) => void;
+  onSave: (message: string, status: RevisionStatus | null) => void;
 }> = props => {
-  const { revisionHistory, onHide, onOkClick } = props;
-  const [value, setValue] = useState(props.value);
-  const handleChange = (event: any) => {
-    setValue(event.target.value);
-  };
+  const { settings, revisionHistory, onHide, onSave } = props;
+  const [message, setMessage] = useState('');
+  const [status, setStatus] = useState<RevisionStatus>('draft');
+  const id = useId();
+  const save = () => onSave(message, settings.enabled ? status : null);
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (
       event.key === 'Enter' &&
@@ -34,68 +35,97 @@ const SaveModal: React.FC<{
     ) {
       // Closing the dialog restores focus to Save before Enter activates it.
       event.preventDefault();
-      onOkClick(value);
+      save();
     }
   };
-  const handleSelectTemplate = (template: string) => {
-    setValue(template);
-  };
 
-  const user = useLoginUser();
-  const revisionMessageTemplates = user.preferences.revisionMessageTemplates;
-  const templates: Template[] = revisionMessageTemplates
-    ? [{ title: 'Saved templates', messages: revisionMessageTemplates }]
-    : [];
-  revisionHistory.length > 0 &&
-    templates.push({
-      title: 'Revision history',
-      messages: Array.from(
-        new Set(revisionHistory.map(revision => revision.description).sort())
-      )
-    });
+  const { revisionMessageTemplates = [] } = useLoginUser().preferences;
+  const history = revisionHistory
+    .map(r => r.description)
+    .reverse()
+    .filter(text => !revisionMessageTemplates.includes(text));
+  const templates = [
+    { title: 'Saved templates', messages: revisionMessageTemplates },
+    { title: 'Revision history', messages: history }
+  ]
+    .map(group => ({
+      ...group,
+      messages: [...new Set(group.messages.filter(text => text.trim()))]
+    }))
+    .filter(group => group.messages.length);
 
   return (
-    <div className={styles.saveModal}>
-      <DialogHeader>Save</DialogHeader>
+    <>
+      <DialogHeader>Save Revision</DialogHeader>
       <DialogBody>
-        <label>Revision message</label>
-        <Input
-          data-autofocus
-          value={value}
-          onChange={handleChange}
-          onKeyDown={handleKeyDown}
-        />
-        {templates.length > 0 && (
-          <DropdownButton
-            className={styles.templates}
-            title={<Icon icon="material-replay" />}
-          >
-            {templates.map((template, index) => (
-              <Fragment key={index}>
-                {index !== 0 && <MenuItem divider />}
-                <MenuItem header>{template.title}</MenuItem>
-                {template.messages.map((message, i) => (
-                  <MenuItem
-                    key={i}
-                    onClick={() => handleSelectTemplate(message)}
-                  >
-                    {message}
-                  </MenuItem>
+        <div className={styles.fields}>
+          {settings.enabled && (
+            <>
+              <span id={id + '-status'}>Status</span>
+              <div
+                className={styles.statuses}
+                role="radiogroup"
+                aria-labelledby={id + '-status'}
+              >
+                {revisionStatus.options
+                  .filter(s => settings.options.includes(s))
+                  .map(s => (
+                    <label key={s}>
+                      <input
+                        type="radio"
+                        name={id}
+                        checked={status === s}
+                        onChange={() => setStatus(s)}
+                        onKeyDown={handleKeyDown}
+                      />
+                      <RevisionStatusBadge status={s} />
+                    </label>
+                  ))}
+              </div>
+            </>
+          )}
+          <label htmlFor={id}>Message</label>
+          <div className={styles.message}>
+            <Input
+              id={id}
+              data-autofocus
+              placeholder="Optional message"
+              value={message}
+              onChange={ev => setMessage(ev.target.value)}
+              onKeyDown={handleKeyDown}
+            />
+            {templates.length > 0 && (
+              <DropdownButton
+                align="end"
+                aria-label="Templates and revision history"
+                buttonTitle="Templates and revision history"
+                title={<Icon icon="material-replay" />}
+              >
+                {templates.map(({ title, messages }, index) => (
+                  <Fragment key={title}>
+                    {index !== 0 && <MenuItem divider />}
+                    <MenuItem header>{title}</MenuItem>
+                    {messages.map(text => (
+                      <MenuItem key={text} onSelect={() => setMessage(text)}>
+                        {text}
+                      </MenuItem>
+                    ))}
+                  </Fragment>
                 ))}
-              </Fragment>
-            ))}
-          </DropdownButton>
-        )}
+              </DropdownButton>
+            )}
+          </div>
+        </div>
       </DialogBody>
       <DialogFooter>
         <Button variant="link" onClick={onHide}>
           Cancel
         </Button>
-        <Button onClick={() => onOkClick(value)} variant="primary">
-          OK
+        <Button onClick={save} variant="primary">
+          Save
         </Button>
       </DialogFooter>
-    </div>
+    </>
   );
 };
 

@@ -1,6 +1,7 @@
 import type {
   CaseRevision,
-  CaseRevisionCreate
+  CaseRevisionCreate,
+  RevisionStatus
 } from '@utrad-ical/circus-api-schema';
 import type { LayoutInfo } from '#components/gridLayout.ts';
 import { api } from '#utils/api.ts';
@@ -101,7 +102,8 @@ export const externalRevisionToInternal = async (
 export const saveRevision = async (
   caseId: string,
   revision: Revision,
-  description: string
+  description: string,
+  status: RevisionStatus | null
 ) => {
   const saveData: CaseRevisionCreate = {
     description,
@@ -110,7 +112,7 @@ export const saveRevision = async (
       ...series,
       labels: await asyncMap(series.labels, internalLabelToExternal)
     })),
-    status: 'approved'
+    status
   };
 
   await api<unknown, CaseRevisionCreate>(`cases/${caseId}/revision`, {

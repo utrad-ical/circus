@@ -2,7 +2,8 @@ import MyListStar from '#components/MyListStar.tsx';
 import {
   sameSeriesConfiguration,
   type CaseSearchItem,
-  type CaseTags
+  type CaseTags,
+  type RevisionStatus
 } from '@utrad-ical/circus-api-schema';
 import Badge from '#components/Badge.tsx';
 import Button from '#components/Button.tsx';
@@ -129,6 +130,12 @@ const CaseDetail: React.FC<{}> = () => {
     () => !!caseStore.patientInfo
   );
   const isUpdated = caseStore.currentHistoryIndex > 0;
+  const allowed = projectData?.allowedLabelTypes;
+  const hasDisallowedLabels =
+    !!allowed &&
+    !!editingData?.revision.series.some(series =>
+      series.labels.some(label => !allowed.includes(label.type))
+    );
 
   // Also warns before reloading or closing the page
   useBlocker({
@@ -189,12 +196,15 @@ const CaseDetail: React.FC<{}> = () => {
     setTags(value);
   };
 
-  const handleSaveDialog = async (message: string) => {
-    if (readOnly) return;
+  const handleSaveDialog = async (
+    message: string,
+    status: RevisionStatus | null
+  ) => {
+    if (readOnly || hasDisallowedLabels) return;
     const revision = editingData.revision;
     setSaveDialogOpen(false);
     try {
-      await saveRevision(caseId, revision, message);
+      await saveRevision(caseId, revision, message, status);
       showMessage('Successfully registered a revision.', 'success', {
         short: true
       });
@@ -228,7 +238,7 @@ const CaseDetail: React.FC<{}> = () => {
         break;
       }
       case 'save': {
-        if (!editingData) return;
+        if (!editingData || hasDisallowedLabels) return;
         setSaveDialogOpen(true);
         break;
       }
@@ -303,6 +313,7 @@ const CaseDetail: React.FC<{}> = () => {
         onCommand={handleMenuBarCommand}
         onRevisionSelect={handleRevisionSelect}
         isUpdated={isUpdated}
+        hasDisallowedLabels={hasDisallowedLabels}
         busy={busy}
       />
       <RevisionEditor
@@ -321,18 +332,17 @@ const CaseDetail: React.FC<{}> = () => {
         <CaseExportModal
           caseIds={[caseId]}
           revisionIndex={caseStore.editingRevisionIndex}
+          showStatus={projectData.revisionStatus.enabled}
           onClose={() => setExportDialogOpen(false)}
           revisions={caseStore.caseData!.revisions}
         />
       </Dialog>
       <Dialog open={!readOnly && saveDialogOpen} dismissable={false}>
         <SaveModal
-          value={editingData.revision.description}
-          revisionHistory={
-            caseStore.caseData ? caseStore.caseData.revisions : []
-          }
+          settings={projectData.revisionStatus}
+          revisionHistory={caseData.revisions}
           onHide={() => setSaveDialogOpen(false)}
-          onOkClick={message => handleSaveDialog(message)}
+          onSave={handleSaveDialog}
         />
       </Dialog>
     </FullSpanContainer>
@@ -349,10 +359,18 @@ const MenuBar: React.FC<{
   onCommand: (command: MenuBarCommand) => void;
   onRevisionSelect: (index: number) => Promise<void>;
   isUpdated: boolean;
+  hasDisallowedLabels: boolean;
   busy: boolean;
 }> = React.memo(props => {
-  const { readOnly, caseStore, onCommand, onRevisionSelect, isUpdated, busy } =
-    props;
+  const {
+    readOnly,
+    caseStore,
+    onCommand,
+    onRevisionSelect,
+    isUpdated,
+    hasDisallowedLabels,
+    busy
+  } = props;
   const user = useLoginUser();
 
   useKeyboardShortcut('Ctrl+Z', () => {
@@ -365,9 +383,14 @@ const MenuBar: React.FC<{
 
   useKeyboardShortcut('Ctrl+S', () => onCommand('save'));
 
-  const unsavedAlertMessage = isUpdated ? (
-    <>You have unsaved changes&nbsp;</>
-  ) : null;
+  const unsavedAlertMessage =
+    !readOnly && hasDisallowedLabels ? (
+      <span className={styles.labelWarning} role="alert">
+        Remove or convert the marked labels before saving.
+      </span>
+    ) : isUpdated ? (
+      <>You have unsaved changes&nbsp;</>
+    ) : null;
 
   return (
     <div className={styles.menuBar}>
@@ -375,6 +398,7 @@ const MenuBar: React.FC<{
         Revision:&ensp;
         <RevisionSelector
           revisions={caseStore.caseData!.revisions}
+          showStatus={caseStore.projectData!.revisionStatus.enabled}
           selected={caseStore.editingRevisionIndex}
           onSelect={onRevisionSelect}
           disabled={busy}
@@ -415,6 +439,7 @@ const MenuBar: React.FC<{
                 onClick={() => onCommand('save')}
                 disabled={
                   busy ||
+                  hasDisallowedLabels ||
                   !caseStore.caseAttributesAreValid ||
                   caseStore.labelsWithInvalidAttributes.length > 0
                 }

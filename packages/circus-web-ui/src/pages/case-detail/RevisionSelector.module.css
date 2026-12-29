@@ -1,8 +1,12 @@
-.revisionSelect {
-  .item > span {
-    margin: 0 3px;
-  }
+.item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  vertical-align: middle;
   .description {
     font-weight: bold;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }

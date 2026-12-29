@@ -4,7 +4,7 @@ import type { DicomVolumeMetadata } from '@utrad-ical/circus-rs';
 import classNames from 'classnames';
 import Icon from '#components/Icon.tsx';
 import React, { useMemo, useRef, useState } from 'react';
-import type { Series } from '@utrad-ical/circus-api-schema';
+import type { Project, Series } from '@utrad-ical/circus-api-schema';
 import { newViewerCellItem, performLayout } from './caseStore.ts';
 import type { InternalLabel } from './labelData.ts';
 import LabelDisplay from './LabelDisplay.tsx';
@@ -14,6 +14,7 @@ import type { ViewerMode } from './ViewerGrid.tsx';
 import styles from './LabelSelector.module.css';
 
 const LabelSelector: React.FC<{
+  allowedLabelTypes: Project['allowedLabelTypes'];
   editingData: EditingData;
   updateEditingData: EditingDataUpdater;
   seriesData: { [seriesUid: string]: Series };
@@ -45,6 +46,7 @@ const LabelSelector: React.FC<{
     <ul className={styles.seriesList}>
       {revision.series.map((series, seriesIndex) => (
         <SeriesItem
+          allowedLabelTypes={props.allowedLabelTypes}
           key={`${seriesIndex}:${series.seriesUid}`}
           volumeLoadingProgress={volumeLoadingProgresses[seriesIndex]}
           volumeLoadingError={volumeLoadingErrors[seriesIndex]}
@@ -68,6 +70,7 @@ export default LabelSelector;
 ////////////////////////////////////////////////////////////////////////////////
 
 const SeriesItem: React.FC<{
+  allowedLabelTypes: Project['allowedLabelTypes'];
   editingData: EditingData;
   updateEditingData: EditingDataUpdater;
   volumeLoadingProgress: number;
@@ -205,6 +208,10 @@ const SeriesItem: React.FC<{
       <ul className={styles.caseLabelList}>
         {series.labels.map((label, labelIndex) => (
           <Label
+            disallowed={
+              !!props.allowedLabelTypes &&
+              !props.allowedLabelTypes.includes(label.type)
+            }
             key={label.temporaryKey}
             label={label}
             activeLabel={activeLabel}
@@ -233,6 +240,7 @@ let dragData: { seriesIndex: number; labelIndex: number };
 let isDraggingColorPreview: false | 'hidden' | 'apparent' = false;
 
 export const Label: React.FC<{
+  disallowed: boolean;
   label: InternalLabel;
   labelIndex: number;
   seriesIndex: number;
@@ -417,6 +425,14 @@ export const Label: React.FC<{
       onDragOver={readOnly ? undefined : handleDragOver}
       onDragLeave={handleDragLeave}
     >
+      {props.disallowed && (
+        <span
+          className={styles.disallowed}
+          title={`This project no longer allows ${label.type} labels.`}
+        >
+          <Icon icon="material-warning" />
+        </span>
+      )}
       <LabelDisplay
         className={styles.labelDisplay}
         label={label}

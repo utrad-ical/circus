@@ -1017,6 +1017,7 @@ const RevisionEditor: React.FC<{
       <SideContainer>
         <Collapser title="Series / Labels" noPadding>
           <LabelMenu
+            allowedLabelTypes={projectData.allowedLabelTypes}
             readOnly={readOnly}
             editingData={editingData}
             onReveal={handleReveal}
@@ -1027,6 +1028,7 @@ const RevisionEditor: React.FC<{
             metadata={metadata}
           />
           <LabelSelector
+            allowedLabelTypes={projectData.allowedLabelTypes}
             readOnly={readOnly}
             seriesData={seriesData}
             volumeLoadingProgresses={volumeLoadingProgresses}

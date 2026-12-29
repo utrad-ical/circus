@@ -8,9 +8,10 @@ import { processors, processorTypes } from './processor-types.ts';
 
 const ProcessorDropdown: FC<{
   activeLabelType: LabelType | undefined;
+  canCreateLabel: boolean;
   onSelect: (key: ProcessorType) => void;
 }> = props => {
-  const { activeLabelType, onSelect } = props;
+  const { activeLabelType, canCreateLabel, onSelect } = props;
   return (
     <DropdownButton
       onSelect={type => onSelect(type as ProcessorType)}
@@ -25,9 +26,9 @@ const ProcessorDropdown: FC<{
             key={type}
             eventKey={type}
             disabled={
-              !processors[type].labelType.some(
-                labelType => labelType === activeLabelType
-              )
+              !activeLabelType ||
+              !processors[type].labelType.includes(activeLabelType) ||
+              (!canCreateLabel && type !== 'section')
             }
           >
             {processors[type].caption}

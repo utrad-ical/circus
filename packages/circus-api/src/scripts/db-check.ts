@@ -96,17 +96,16 @@ const createProgress = (total: number) => {
 };
 
 /**
- * Checks the attributes of the latest revisions of the cases with the
- * current schemas of their projects. A mismatch is a warning, because
- * the project schemas may have changed after the cases were saved;
- * such a case cannot be saved until its attributes are fixed.
+ * Older cases can span domains or predate the current attribute schemas.
+ * Report both as warnings without failing the document check.
  */
-const checkCaseAttributes = async (models: Models) => {
+const checkCaseWarnings = async (models: Models, attributesOnly: boolean) => {
   console.log(
     styleText(
       'bold',
-      'Checking the attributes of the latest revisions of cases ' +
-        'with the current project schemas'
+      attributesOnly
+        ? 'Checking the attributes of the latest case revisions'
+        : 'Checking the attributes and domains of cases'
     )
   );
   const projects = new Map<
@@ -144,6 +143,12 @@ const checkCaseAttributes = async (models: Models) => {
           path: ['latestRevision', ...i.path]
         }))
       : [{ path: ['projectId'], message: 'No such project', code: 'custom' }];
+    if (!attributesOnly && aCase.domains.length > 1)
+      issues.push({
+        path: ['domains'],
+        code: 'custom',
+        message: `This case spans multiple domains (${aCase.domains.join(', ')}). Its series cannot be changed.`
+      });
     if (issues.length) {
       progress.clear();
       reporter.add('Warning', aCase.caseId, issues, 'clinicalCase');
@@ -220,7 +225,7 @@ export const command: CommandService<{ models: Models }, Options> = async (
       );
     }
     if (isTarget('clinicalCase') && !documentsOnly)
-      await checkCaseAttributes(models);
+      await checkCaseWarnings(models, !!attributesOnly);
     if (reporter.documents) {
       console.error(
         styleText('bold', 'Summary (the number of items with each issue):')

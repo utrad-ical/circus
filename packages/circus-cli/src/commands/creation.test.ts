@@ -12,12 +12,12 @@ const user = {
     {
       projectId: 'study-a',
       project: { projectName: 'Study A' },
-      roles: ['write']
+      roles: ['read', 'edit', 'moderate']
     },
     {
-      projectId: 'read-only',
+      projectId: 'edit-only',
       project: { projectName: 'Study A' },
-      roles: ['read']
+      roles: ['read', 'edit']
     }
   ],
   accessiblePlugins: [

@@ -57,7 +57,7 @@ export {
   seriesSearchResult,
   seriesImportSummary
 } from './series.ts';
-export { seriesEntry } from './seriesEntry.ts';
+export { sameSeriesConfiguration, seriesEntry } from './seriesEntry.ts';
 export { seriesEntryWithAutoPvd } from './seriesEntryWithAutoPvd.ts';
 export { serverParamDoc } from './serverParam.ts';
 export { tokenDoc } from './token.ts';

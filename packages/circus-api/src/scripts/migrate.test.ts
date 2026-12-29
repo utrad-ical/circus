@@ -37,6 +37,33 @@ test('migrates an empty database', async () => {
   );
 });
 
+test('migration 033 grants Edit for Write or Moderate only and preserves later edits', async t => {
+  const { db } = (await modelsPromise).database;
+  const groups = db.collection('groups');
+  const { up } = await import(
+    new URL('./migrations/033-project-permissions.js', import.meta.url).href
+  );
+  await groups.insertOne({
+    groupId: 33,
+    writeProjects: ['a'],
+    moderateProjects: ['b'],
+    addSeriesProjects: ['c']
+  });
+  t.after(async () => {
+    await groups.deleteOne({ groupId: 33 });
+  });
+  await up(db);
+  const group = await groups.findOne({ groupId: 33 });
+  assert.deepEqual(group!.editProjects.sort(), ['a', 'b']);
+  assert.deepEqual(group!.moderateProjects, ['b']);
+  assert.ok(!('addSeriesProjects' in group!) && !('writeProjects' in group!));
+  await groups.updateOne({ groupId: 33 }, { $set: { editProjects: ['b'] } });
+  await up(db);
+  assert.deepEqual((await groups.findOne({ groupId: 33 }))!.editProjects, [
+    'b'
+  ]);
+});
+
 test('migration 031 converts each group independently and preserves later edits', async t => {
   const { db } = (await modelsPromise).database;
   await deleteAllCollections(db);

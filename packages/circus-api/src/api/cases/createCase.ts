@@ -15,13 +15,13 @@ const createCase: RouteMiddleware<typeof postCase> = ({
     const { user, userPrivileges } = ctx.var;
     const caseId = await transactionManager.withTransaction(async models => {
       const project = await models.project.findByIdOrFail(body.projectId);
-      const canWrite = userPrivileges.accessibleProjects.some(
-        p => p.roles.includes('write') && p.projectId === project.projectId
+      const canModerate = userPrivileges.accessibleProjects.some(
+        p => p.roles.includes('moderate') && p.projectId === project.projectId
       );
-      if (!canWrite) {
+      if (!canModerate) {
         throw httpError(
           status.FORBIDDEN,
-          'You do not have write privilege for this project.'
+          'You need Moderate permission to create cases in this project.'
         );
       }
 
@@ -37,8 +37,6 @@ const createCase: RouteMiddleware<typeof postCase> = ({
         userPrivileges,
         series
       );
-      const domains: Record<string, boolean> = {};
-      seriesData.forEach(s => (domains[s.domain] = true));
       if (seriesData.slice(1).some(s => s.domain !== seriesData[0].domain)) {
         throw httpError(
           status.BAD_REQUEST,
@@ -64,7 +62,7 @@ const createCase: RouteMiddleware<typeof postCase> = ({
         tags: body.tags,
         latestRevision: revision,
         revisions: [revision],
-        domains: Object.keys(domains)
+        domains: [seriesData[0].domain]
       });
       return caseId;
     });

@@ -204,6 +204,8 @@ const Editor = (props: {
         <span>
           Clearing Read removes all other permissions in that row.
           {(by === 'group' || by === 'domain') && ' Delete requires Write.'}
+          {(by === 'group' || by === 'project') &&
+            ' Moderate requires Edit and allows creating and deleting cases and changing their series.'}
         </span>
         <span className={styles.legend}>
           <span data-change="Granted">Granted</span>

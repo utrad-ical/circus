@@ -1,8 +1,12 @@
 import type { LoginInfoFull } from '@utrad-ical/circus-api-schema';
 
-export const canWriteCases = (
-  project: LoginInfoFull['accessibleProjects'][number]
-) => project.roles.includes('read') && project.roles.includes('write');
+type AccessibleProject = LoginInfoFull['accessibleProjects'][number];
+
+export const canEditCases = (project: AccessibleProject) =>
+  project.roles.includes('read') && project.roles.includes('edit');
+
+export const canModerateCases = (project: AccessibleProject) =>
+  canEditCases(project) && project.roles.includes('moderate');
 
 export const canExecuteJobs = (
   plugin: LoginInfoFull['accessiblePlugins'][number]

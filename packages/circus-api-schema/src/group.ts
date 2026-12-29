@@ -6,10 +6,9 @@ const ids = (description: string) => z.array(z.string()).describe(description);
 /** The roles of a group in a project */
 export const dbRoleNames = [
   'read',
-  'write',
-  'viewPersonalInfo',
+  'edit',
   'moderate',
-  'addSeries'
+  'viewPersonalInfo'
 ] as const;
 
 /** The roles of a group for a plug-in */
@@ -62,12 +61,15 @@ export const groupDoc = z
     privileges: z.array(globalPrivilege),
     ...domainPermissions.shape,
     readProjects: ids('Project IDs that members can read.'),
-    writeProjects: ids('Project IDs that members can write.'),
-    addSeriesProjects: ids('Project IDs where members can add series.'),
+    editProjects: ids(
+      'Projects where members can edit annotations, attributes and tags.'
+    ),
     viewPersonalInfoProjects: ids(
       'Project IDs where members can view personal information.'
     ),
-    moderateProjects: ids('Project IDs that members can moderate.'),
+    moderateProjects: ids(
+      'Projects where members can create and delete cases and change their series.'
+    ),
     readPlugin: ids('Plug-in IDs that members can read.'),
     executePlugin: ids('Plug-in IDs that members can execute.'),
     manageJobs: ids('Plug-in IDs whose jobs members can manage.'),

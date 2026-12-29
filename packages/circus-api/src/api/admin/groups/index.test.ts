@@ -53,8 +53,7 @@ const basicGroupData = {
   downloadVolumeDomains: [],
   deleteDomains: [],
   readProjects: [],
-  writeProjects: [],
-  addSeriesProjects: [],
+  editProjects: [],
   viewPersonalInfoProjects: [],
   moderateProjects: [],
   readPlugin: [],
@@ -128,10 +127,9 @@ test('returns 400 for an invalid group update', async () => {
 });
 
 const permissionsDependencies = {
-  writeProjects: ['readProjects'],
+  editProjects: ['readProjects'],
   viewPersonalInfoProjects: ['readProjects'],
-  moderateProjects: ['readProjects'],
-  addSeriesProjects: ['readProjects'],
+  moderateProjects: ['readProjects', 'editProjects'],
   executePlugin: ['readPlugin'],
   manageJobs: ['readPlugin'],
   inputPersonalFeedback: ['readPlugin'],
@@ -203,7 +201,7 @@ test('checks Read on creation and on the merged state of a partial update', asyn
   const created = await client.request({
     method: 'post',
     url: 'api/admin/groups',
-    data: { ...basicGroupData, writeProjects: [projectId] }
+    data: { ...basicGroupData, editProjects: [projectId] }
   });
   assert.equal(created.status, 400);
   const patch = (data: object) =>
@@ -215,6 +213,7 @@ test('checks Read on creation and on the merged state of a partial update', asyn
   assert.equal((await patch({ manageJobs: [pluginId] })).status, 204);
   assert.equal((await patch({ readPlugin: [] })).status, 400);
   assert.equal((await patch({ readProjects: [] })).status, 400);
+  assert.equal((await patch({ editProjects: [] })).status, 400);
 });
 
 describe('batch permission updates', () => {
@@ -264,7 +263,7 @@ describe('batch permission updates', () => {
     const group = await get(2);
     assert.deepEqual(group.executePlugin, []);
     assert.deepEqual(group.readPlugin, [pluginId]);
-    assert.deepEqual(group.writeProjects, [projectId]);
+    assert.deepEqual(group.editProjects, [projectId]);
     assert.equal(group.groupName, 'powerUser');
     assert.deepEqual((await get(3)).executePlugin, [pluginId]);
   });

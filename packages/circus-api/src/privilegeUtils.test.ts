@@ -60,7 +60,7 @@ test('determineUserAccessInfo', async () => {
   sameMembers(privB.downloadVolumeDomains, privB.domains);
   sameMembers(privB.deleteDomains, []);
   assert.equal(privB.accessibleProjects.length, 1);
-  sameMembers(privB.accessibleProjects[0].roles, ['read', 'write', 'moderate']);
+  sameMembers(privB.accessibleProjects[0].roles, ['read', 'edit', 'moderate']);
   assert.equal(privB.accessiblePlugins.length, 1);
   sameMembers(privB.accessiblePlugins[0].roles, [
     'readPlugin',

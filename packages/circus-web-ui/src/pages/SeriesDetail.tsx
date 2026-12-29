@@ -11,7 +11,7 @@ import MyListStar from '#components/MyListStar.tsx';
 import PatientInfoBox from '#components/PatientInfoBox.tsx';
 import TimeDisplay from '#components/TimeDisplay.tsx';
 import useLoginUser from '#utils/useLoginUser.ts';
-import { canWriteCases, canExecuteJobs } from '#utils/permissions.ts';
+import { canModerateCases, canExecuteJobs } from '#utils/permissions.ts';
 import { seriesQuery } from '../queries.ts';
 import SeriesPreview from './SeriesPreview.tsx';
 import styles from './SeriesDetail.module.css';
@@ -46,7 +46,7 @@ const SeriesDetail: FC = () => {
           </Link>
           <Link
             to="/new-case/$seriesUid"
-            disabled={!user.accessibleProjects.some(canWriteCases)}
+            disabled={!user.accessibleProjects.some(canModerateCases)}
             params={{ seriesUid }}
             className={classnames(button.button, button.primary)}
           >

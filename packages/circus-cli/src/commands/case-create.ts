@@ -16,7 +16,7 @@ const action: CommandAction = deps => {
       submitLabel: 'Create case',
       getTargets: ({ accessibleProjects }) =>
         accessibleProjects
-          .filter(({ roles }) => roles.includes('write'))
+          .filter(({ roles }) => roles.includes('moderate'))
           .map(({ projectId, project }) => ({
             id: projectId,
             name: project.projectName,

@@ -19,8 +19,7 @@ const group = (groupId: number): Group => ({
   deleteDomains: [],
   privileges: [],
   readProjects: [],
-  writeProjects: [],
-  addSeriesProjects: [],
+  editProjects: [],
   moderateProjects: [],
   viewPersonalInfoProjects: [],
   readPlugin: [],
@@ -39,7 +38,7 @@ test('column grants include Read, and clearing Read removes only the chosen row'
   const granted = editMatrix(plugins, true, undefined, 'executePlugin');
   const partial = editMatrix(granted, false, granted.rows[0], 'readPlugin');
   const projects = makeMatrix('project', [userGroup], targets);
-  const edit = editMatrix(projects, true, projects.rows[0], 'writeProjects');
+  const edit = editMatrix(projects, true, projects.rows[0], 'editProjects');
   const { count, groups } = changesFor([partial, edit]);
   assert.equal(count, 4);
   assert.equal(groups.length, 1);
@@ -47,7 +46,7 @@ test('column grants include Read, and clearing Read removes only the chosen row'
     readPlugin: ['b'],
     executePlugin: ['b'],
     readProjects: ['a'],
-    writeProjects: ['a']
+    editProjects: ['a']
   });
   assert.equal(
     changesFor([editMatrix(granted, false, undefined, 'readPlugin')]).count,

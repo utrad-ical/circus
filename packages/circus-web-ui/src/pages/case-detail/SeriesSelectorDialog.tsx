@@ -50,6 +50,7 @@ const SeriesSelectorDialog: React.FC<{
         <SeriesSelector
           value={entries}
           onChange={setEntries}
+          sameDomain
           alwaysShowRelevantSeries
           onRemoving={handleRemovingOrEditing}
           onPvdEditing={handleRemovingOrEditing}

@@ -88,6 +88,18 @@ test('warns about attributes against the project schemas', async () => {
   );
 });
 
+test('warns about cases spanning multiple domains without failing the check', async () => {
+  await db
+    .collection('clinicalCases')
+    .updateOne(
+      { domains: ['sirius.org'] },
+      { $set: { domains: ['sirius.org', 'vega.org'] } }
+    );
+  const output = await run(['clinicalCase']);
+  assert.match(output, /domains: This case spans multiple domains/);
+  assert.equal(process.exitCode, undefined);
+});
+
 test('checks only documents or only attributes', async () => {
   const documents = await run(['clinicalCase'], { documentsOnly: true });
   assert.match(documents, /Validating: clinicalCase/);

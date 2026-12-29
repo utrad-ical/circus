@@ -1,11 +1,11 @@
-import React, { type FC, type ReactNode, useState } from 'react';
+import React, { type FC, useState } from 'react';
 import { Link, useParams } from '@tanstack/react-router';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import type { Series } from '@utrad-ical/circus-api-schema';
 import * as mr from 'multi-integer-range';
 import classnames from 'classnames';
 import button from '#components/Button.module.css';
-import CopyToClipboardButton from '#components/CopyToClipboardButton.tsx';
+import { CopyableValue, Field, FieldList } from '#components/FieldList.tsx';
 import Icon from '#components/Icon.tsx';
 import MyListStar from '#components/MyListStar.tsx';
 import PatientInfoBox from '#components/PatientInfoBox.tsx';
@@ -77,17 +77,6 @@ const SeriesDetail: FC = () => {
   );
 };
 
-const Field: FC<{ label: string; children: ReactNode }> = props => {
-  const { label, children } = props;
-  if (children == null || children === '') return null;
-  return (
-    <div>
-      <dt>{label}</dt>
-      <dd>{children}</dd>
-    </div>
-  );
-};
-
 const formatValue = (value: unknown): string => {
   if (value == null || value === '') return '—';
   if (Array.isArray(value)) return value.map(formatValue).join(', ');
@@ -114,7 +103,7 @@ const SeriesInfo: FC<{ series: Series; count: number }> = props => {
           <Icon icon="material-person" size="lg" />
           <PatientInfoBox value={series.patientInfo} />
         </div>
-        <dl className={styles.fields}>
+        <FieldList>
           <Field label="Series date">
             <TimeDisplay value={series.seriesDate} invalidLabel="—" />
           </Field>
@@ -133,22 +122,22 @@ const SeriesInfo: FC<{ series: Series; count: number }> = props => {
           <Field label="Slice thickness">{mm(SliceThickness)}</Field>
           <Field label="Slice spacing">{mm(SpacingBetweenSlices)}</Field>
           <Field label="Series UID">
-            <CopyableValue value={series.seriesUid} />
+            <CopyableValue mono value={series.seriesUid} />
           </Field>
           <Field label="Study UID">
-            <CopyableValue value={series.studyUid} />
+            <CopyableValue mono value={series.studyUid} />
           </Field>
-        </dl>
+        </FieldList>
       </section>
       <section>
         <h3>Acquisition</h3>
-        <dl className={styles.fields}>
+        <FieldList>
           <Field label="Manufacturer">{series.manufacturer || '—'}</Field>
           <Field label="Model">{series.modelName}</Field>
           <Field label="Station">{series.stationName}</Field>
-        </dl>
+        </FieldList>
         <h3>Series record</h3>
-        <dl className={styles.fields}>
+        <FieldList>
           <Field label="Domain">{series.domain}</Field>
           <Field label="Imported">
             <TimeDisplay value={series.createdAt} invalidLabel="—" />
@@ -156,18 +145,8 @@ const SeriesInfo: FC<{ series: Series; count: number }> = props => {
           <Field label="Updated">
             <TimeDisplay value={series.updatedAt} invalidLabel="—" />
           </Field>
-        </dl>
+        </FieldList>
       </section>
-    </div>
-  );
-};
-
-const CopyableValue: FC<{ value: string }> = props => {
-  const { value } = props;
-  return (
-    <div className={styles.copyable}>
-      <span>{value}</span>
-      <CopyToClipboardButton size="xsmall" string={value} />
     </div>
   );
 };
@@ -181,13 +160,13 @@ const Parameters: FC<{ parameters: Series['parameters'] }> = props => {
       <summary>
         Parameters <span className={styles.secondary}>({entries.length})</span>
       </summary>
-      <dl className={styles.fields}>
+      <FieldList>
         {entries.map(([key, value]) => (
           <Field key={key} label={key}>
             <CopyableValue value={formatValue(value)} />
           </Field>
         ))}
-      </dl>
+      </FieldList>
     </details>
   );
 };

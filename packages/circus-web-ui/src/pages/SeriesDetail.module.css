@@ -183,42 +183,12 @@
   }
 }
 
-.fields {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-  > div {
-    display: grid;
-    grid-template-columns: min(39%, 150px) minmax(0, 1fr);
-    gap: 12px;
-    align-items: baseline;
-    padding-block: 3px;
-  }
-  dt {
-    color: var(--secondary);
-    font-weight: normal;
-  }
-  dd {
-    margin: 0;
-  }
-}
-
 .secondary {
   color: var(--secondary);
 }
 
-.copyable {
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-  gap: 4px;
-}
-
-.info .copyable {
-  font-family: var(--font-mono);
-  font-size: 0.93em;
-}
-
 .parameters {
+  --field-label-width: min(44%, 330px);
   grid-column: 1 / -1;
   margin-top: 24px;
   border: 1px solid var(--border-subtle);
@@ -229,8 +199,7 @@
     padding: 10px 14px;
     font-weight: bold;
   }
-  .fields > div {
-    grid-template-columns: min(44%, 330px) minmax(0, 1fr);
+  dl > div {
     padding: 6px 14px;
     font-size: 14px;
     border-top: 1px solid var(--border-subtle);

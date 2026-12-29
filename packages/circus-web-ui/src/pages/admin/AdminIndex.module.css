@@ -24,7 +24,7 @@
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   padding-right: 4px;
   border: 1px solid var(--border);
   color: var(--text);
@@ -37,22 +37,27 @@
     align-self: stretch;
     width: 2.5em;
     min-height: 2.5em;
-    margin: -1px 0 -1px -1px;
+    margin: -1px 4px -1px -1px;
     background: var(--theme);
     color: var(--theme-text);
     font-size: 2em;
   }
   strong {
-    font-size: 0.9375em;
+    display: block;
+    color: var(--theme-fg);
+    line-height: 1.2;
+    letter-spacing: -0.015em;
   }
   .tile + span {
-    padding-block: 6px;
+    align-self: start;
+    padding-block: 9px;
   }
   small {
     display: block;
-    margin-top: 2px;
-    color: var(--muted);
+    margin-top: 6px;
+    color: color-mix(in oklch, var(--muted) 96%, var(--bg));
     font-size: 0.875em;
+    line-height: 1.25;
     text-wrap: balance;
   }
   .arrow {

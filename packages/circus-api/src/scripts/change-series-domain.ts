@@ -5,6 +5,7 @@ import { HTTPException } from 'hono/http-exception';
 import {
   compileSearchQuery,
   parseSearchQuery,
+  SearchConditionError,
   SearchQueryError,
   seriesSearchFields
 } from '@utrad-ical/circus-api-schema/searchQuery';
@@ -67,7 +68,11 @@ export const command: CommandService<
       );
       console.log('Series moved:', preview.moving.size);
     } catch (err) {
-      if (err instanceof HTTPException || err instanceof SearchQueryError)
+      if (
+        err instanceof HTTPException ||
+        err instanceof SearchQueryError ||
+        err instanceof SearchConditionError
+      )
         throw new InvalidArgumentError(err.message);
       throw err;
     }

@@ -1,4 +1,5 @@
 import type { UiField, UiFields } from '#components/searchCondition/model.ts';
+import { statusLabels } from '#components/RevisionStatusBadge.tsx';
 import { modalities } from '../modalities.ts';
 
 const options = (values: string[]) =>
@@ -77,6 +78,14 @@ export const caseUiFields = (
     kind: 'select',
     options: projects,
     selector: projectSelector
+  },
+  {
+    key: 'status',
+    label: 'Status',
+    category: 'Case',
+    kind: 'select',
+    options: statusLabels,
+    selectType: 'checkbox'
   },
   {
     key: 'tag',

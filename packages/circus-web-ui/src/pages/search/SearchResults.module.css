@@ -172,7 +172,7 @@ dl.seriesSummary {
   }
   .cases {
     --compact-columns: minmax(0, 1fr) minmax(0, 1.2fr) 135px;
-    --compact-areas: 'name patient times' 'tags patient times';
+    --compact-areas: 'name patient times' 'tags patient status';
   }
   .jobs {
     --compact-columns: minmax(0, 1fr) minmax(0, 1.2fr) 135px 102px;
@@ -246,8 +246,8 @@ dl.seriesSummary {
       'images images domain' 'times times times';
   }
   .cases {
-    --compact-columns: minmax(0, 1fr);
-    --compact-areas: 'name' 'patient' 'tags' 'times';
+    --compact-columns: minmax(0, 1fr) auto;
+    --compact-areas: 'name status' 'patient patient' 'tags tags' 'times times';
   }
   .jobs {
     --compact-columns: minmax(0, 1fr) auto;

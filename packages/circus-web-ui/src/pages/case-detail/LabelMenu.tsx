@@ -1,3 +1,4 @@
+import { editableLabelType, type Project } from '@utrad-ical/circus-api-schema';
 import Button, { type ButtonProps } from '#components/Button.tsx';
 import { ColorPalette } from '#components/ColorPicker.tsx';
 import Dialog from '#components/Dialog.tsx';
@@ -46,6 +47,7 @@ type ProcessorState = {
 };
 
 const LabelMenu: React.FC<{
+  allowedLabelTypes: Project['allowedLabelTypes'];
   editingData: EditingData;
   onReveal: () => void;
   updateEditingData: EditingDataUpdater;
@@ -56,6 +58,7 @@ const LabelMenu: React.FC<{
   metadata: (DicomVolumeMetadata | undefined)[];
 }> = props => {
   const {
+    allowedLabelTypes,
     editingData,
     onReveal,
     updateEditingData,
@@ -88,11 +91,16 @@ const LabelMenu: React.FC<{
 
   const [defaultNewLabelType, setDefaultLabelType] =
     useLocalPreference<LabelType>('defaultLabelType', 'voxel');
-  const newLabelType =
-    !labelTypes[defaultNewLabelType].allow2D &&
-    activeSeriesMetadata?.mode !== '3d'
+  const allowed = allowedLabelTypes ?? editableLabelType.options;
+  const is3D = activeSeriesMetadata?.mode === '3d';
+  const available = allowed.filter(type => is3D || labelTypes[type].allow2D);
+  const newLabelType = available.includes(defaultNewLabelType)
+    ? defaultNewLabelType
+    : !is3D && available.includes('ruler')
       ? 'ruler'
-      : defaultNewLabelType;
+      : available[0];
+  const conversion = activeLabel && labelTypes[activeLabel.type].canConvertTo;
+  const canConvert = conversion && allowed.includes(conversion);
 
   const updateCurrentLabels = createCurrentLabelsUpdator(
     editingData,
@@ -156,11 +164,9 @@ const LabelMenu: React.FC<{
         break;
       }
       case 'convertType': {
-        if (!activeLabel) return;
-        const newLabelType = labelTypes[activeLabel.type].canConvertTo;
-        if (!newLabelType) return;
+        if (!canConvert) return;
         updateCurrentLabels((labels: InternalLabel[]) => {
-          labels[activeLabelIndex].type = newLabelType;
+          labels[activeLabelIndex].type = conversion;
         });
         break;
       }
@@ -353,12 +359,12 @@ const LabelMenu: React.FC<{
       />
       {toggleAll}
       <div className={styles.spacer} />
-      {activeLabel && labelTypes[activeLabel.type].canConvertTo && (
+      {canConvert && (
         <Button
           size="xsmall"
-          title={'Convert to ' + labelTypes[activeLabel.type].canConvertTo}
-          icon={labelTypes[labelTypes[activeLabel.type].canConvertTo!].icon}
-          disabled={!activeLabel || activeLabel.type === 'voxel'}
+          title={'Convert to ' + conversion}
+          icon={labelTypes[conversion].icon}
+          disabled={disabled}
           onClick={() => handleCommand('convertType')}
         />
       )}
@@ -388,6 +394,7 @@ const LabelMenu: React.FC<{
       {reveal}
       <ProcessorDropdown
         activeLabelType={activeLabel?.type}
+        canCreateLabel={!!activeLabel && allowed.includes(activeLabel.type)}
         onSelect={handleProcessorSelect}
       />
       <Button
@@ -403,27 +410,22 @@ const LabelMenu: React.FC<{
         variant="primary"
         title={
           <span>
-            Add <Icon icon={labelTypes[newLabelType].icon} />
+            Add {newLabelType && <Icon icon={labelTypes[newLabelType].icon} />}
           </span>
         }
-        onClick={() => addLabel(newLabelType)}
+        onClick={() => newLabelType && addLabel(newLabelType)}
         align="end"
-        disabled={disabled}
+        disabled={disabled || !newLabelType}
       >
-        {Object.keys(labelTypes).map((type, i) => {
-          const { icon, allow2D } = labelTypes[type as LabelType];
-          const disabled = activeSeriesMetadata?.mode !== '3d' && !allow2D;
-          return (
-            <MenuItem
-              key={type}
-              eventKey={i}
-              onSelect={() => addLabel(type as LabelType)}
-              disabled={disabled}
-            >
-              <Icon icon={icon} /> Add {type}
-            </MenuItem>
-          );
-        })}
+        {allowed.map(type => (
+          <MenuItem
+            key={type}
+            onSelect={() => addLabel(type)}
+            disabled={!available.includes(type)}
+          >
+            <Icon icon={labelTypes[type].icon} /> Add {type}
+          </MenuItem>
+        ))}
       </SplitButton>
       <Dialog
         open={processorState.showModal}

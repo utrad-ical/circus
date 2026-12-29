@@ -1,3 +1,4 @@
+import RevisionStatusBadge from '#components/RevisionStatusBadge.tsx';
 import { MyListRowButton } from '#components/MyListStar.tsx';
 import type {
   CaseSearchItem,
@@ -56,6 +57,13 @@ const ProjectName: DataGridRenderer<CaseSearchItem> = props => {
   );
 };
 
+const CaseStatus: DataGridRenderer<CaseSearchItem> = props => {
+  const { value } = props;
+  const project = useAccessibleProject(value.projectId);
+  if (!project?.revisionStatus.enabled) return null;
+  return <RevisionStatusBadge status={value.latestRevision.status} />;
+};
+
 const CaseLink = (props: RowLinkProps<CaseSearchItem>) => {
   const { value, className, children } = props;
   const remember = useRememberResults();
@@ -102,19 +110,25 @@ const columns: DataGridColumnDefinition<CaseSearchItem>[] = [
     caption: 'Project',
     className: styles.project,
     renderer: ProjectName,
-    width: '25%'
+    width: 'minmax(0, 1.15fr)'
   },
   {
     caption: 'Patient',
     className: styles.patient,
     renderer: PatientInfo,
-    width: '37%'
+    width: 'minmax(0, 1.7fr)'
   },
   {
     caption: 'Create/Update',
     className: styles.times,
     renderer: Times(),
     width: '10em'
+  },
+  {
+    caption: 'Status',
+    renderer: CaseStatus,
+    className: styles.status,
+    width: '6.25em'
   },
   {
     caption: 'Tags',

@@ -24,6 +24,11 @@
   margin: 1em;
 }
 
+.labelWarning {
+  color: var(--danger);
+  margin-right: 8px;
+}
+
 .menuBar {
   border-bottom: 1px solid var(--border);
   border-top: 1px solid var(--border);

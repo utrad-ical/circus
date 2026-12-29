@@ -49,7 +49,7 @@ const createCase: RouteMiddleware<typeof postCase> = ({
         date: new Date(),
         description: 'Created new case.',
         attributes: {},
-        status: 'draft',
+        status: project.revisionStatus.enabled ? 'draft' : null,
         series: seriesData.map(s => ({
           seriesUid: s.seriesUid,
           partialVolumeDescriptor: s.partialVolumeDescriptor,

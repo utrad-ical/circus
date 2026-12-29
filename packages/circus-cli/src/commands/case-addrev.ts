@@ -1,6 +1,8 @@
 import type {
   CaseDetail,
-  CaseRevisionCreate
+  CaseRevision,
+  CaseRevisionCreate,
+  RevisionStatus
 } from '@utrad-ical/circus-api-schema';
 import JSON5 from 'json5';
 import { isDeepStrictEqual, styleText } from 'node:util';
@@ -16,12 +18,13 @@ interface Options {
   exec: string;
   desc?: string;
   editDesc?: boolean;
+  status?: RevisionStatus;
   force?: boolean;
   file: boolean;
   allRevs: boolean;
 }
 
-const withoutMetadata = (obj: CaseRevisionCreate): CaseRevisionCreate => {
+const withoutMetadata = (obj: CaseRevision | CaseRevisionCreate) => {
   const { series, attributes, status, description } = obj;
   return { series, attributes, status, description };
 };
@@ -30,11 +33,11 @@ const action: CommandAction = ({ getFetch, prompts }) => {
   return async (args: string[], options: Options) => {
     const { exec: command, desc, editDesc, force, file, allRevs } = options;
 
-    if (force && !desc && !editDesc)
+    if (force && desc === undefined && !editDesc)
       throw new Error(
         "You must set either '-d (--desc)' or '-D (--edit-desc)' to enable '--force'"
       );
-    if (desc && editDesc) {
+    if (desc !== undefined && editDesc) {
       throw new Error(
         "You cannot use both '-d (--desc)' and '-D (--edit-desc)'"
       );
@@ -52,7 +55,7 @@ const action: CommandAction = ({ getFetch, prompts }) => {
     for (const caseId of caseIds) {
       const res = await fetchWithSpinner(
         fetch,
-        `Retreiving case ${caseId}`,
+        `Retrieving case ${caseId}`,
         `cases/${caseId}`
       );
       const { revisions } = (await res.json()) as CaseDetail;
@@ -65,11 +68,15 @@ const action: CommandAction = ({ getFetch, prompts }) => {
             CIRCUS_CASE_ID: caseId
           })
         : await launchEditor(
-            `// The following is the content of the latest revision.\n` +
+            `// Start from the latest revision with a fresh message and status.\n` +
               `// Edit the JSON below and close the editor.\n` +
               `// The 'creator' and 'date' fields will be ignored.\n` +
               `// Case ID: ${caseId}\n\n` +
-              JSON.stringify(inputRev, null, 2),
+              JSON.stringify(
+                { ...latestRevision, status: undefined, description: '' },
+                null,
+                2
+              ),
             'json'
           );
 
@@ -85,12 +92,22 @@ const action: CommandAction = ({ getFetch, prompts }) => {
         }
       })();
 
-      if (typeof desc === 'string' && desc.length > 0) {
+      // A filter can restore any input revision, including an old approval.
+      if (options.status !== undefined) newRev.status = options.status;
+      else if (
+        command &&
+        (allRevs ? revisions : [latestRevision]).some(
+          r => r.status === newRev.status
+        )
+      )
+        newRev.status = undefined;
+
+      if (desc !== undefined) {
         newRev.description = desc;
       } else if (!editDesc) {
         newRev.description = await prompts.input({
-          message: 'Revision description:',
-          validate: defaultValidateString
+          message: 'Revision description (optional):',
+          validate: value => !value || defaultValidateString(value)
         });
       }
 

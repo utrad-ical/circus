@@ -1,4 +1,5 @@
-import type { Command } from 'commander';
+import { type Command, Option } from 'commander';
+import { revisionStatus } from '@utrad-ical/circus-api-schema';
 import formatHelp from '../utils/formatHelp.ts';
 
 export default (program: Command) => {
@@ -8,6 +9,12 @@ export default (program: Command) => {
     .option(
       '-e, --exec <cmd>',
       'filter command to produce the revision to save'
+    )
+    .addOption(
+      new Option(
+        '--status <status>',
+        'set the status of the new revision'
+      ).choices(revisionStatus.options)
     )
     .option('-d, --desc <desc>', 'set revision description (message)')
     .option(
@@ -35,11 +42,13 @@ export default (program: Command) => {
           - series (also contains label data)
           - attributes
           - status
-          - description (ignored for new revision unless -d is set)
+          - description (used from the editor or filter only with -D)
           - date (ignored for new revision)
           - creator (ignored for new revision)
 
         You can specify the new values for the first four fields. The "date" and "creator" fields output from the filter will always be ignored.
+
+        The default status is draft when the project uses revision statuses, or null otherwise. If a filter returns a status from any input revision, the default applies. Use --status to set the status explicitly.
 
         Within the filter command, the environment variable "CIRCUS_CASE_ID" is available.
 

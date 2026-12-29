@@ -7,6 +7,10 @@
   description: Collection of various lung nodules
   windowPriority: 'dicom,auto'
   windowPresets: []
+  allowedLabelTypes: null
+  revisionStatus:
+    enabled: true
+    options: [draft, review, approved]
   tags:
     - caption: happy
       color: '#ff0000'

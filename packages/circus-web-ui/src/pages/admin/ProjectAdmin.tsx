@@ -1,11 +1,19 @@
 import { ProjectPermissions } from './PermissionLinks.tsx';
-import type { Project, ProjectCreate } from '@utrad-ical/circus-api-schema';
+import {
+  defaultRevisionStatus,
+  type Project,
+  type ProjectCreate
+} from '@utrad-ical/circus-api-schema';
 import { selectEditor } from '#components/Select.tsx';
 import EditorPage from './EditorPage.tsx';
 import React from 'react';
 import * as et from '#components/editorTypes.tsx';
 import WindowPresetEditor from './WindowPresetEditor.tsx';
 import TagEditor, { newTagItem } from './TagEditor.tsx';
+import {
+  RevisionStatusEditor,
+  AllowedLabelTypesEditor
+} from './ProjectOptions.tsx';
 import AttributeSchemaEditor from './AttributeSchemaEditor.tsx';
 import BodyPartIcon from '#components/BodyPartIcon.tsx';
 import IconEditor from './IconEditor.tsx';
@@ -43,6 +51,8 @@ const makeEmptyItem = (): ProjectCreate => {
     windowPresets: [],
     windowPriority: 'dicom,preset,auto',
     tags: [],
+    revisionStatus: defaultRevisionStatus,
+    allowedLabelTypes: null,
     caseAttributesSchema: { type: 'object', properties: {}, required: [] },
     labelAttributesSchema: { type: 'object', properties: {}, required: [] }
   };
@@ -70,6 +80,16 @@ const editorProperties = [
     key: 'tags',
     caption: 'Tags',
     editor: et.arrayOf(TagEditor, newTagItem)
+  },
+  {
+    key: 'revisionStatus',
+    caption: 'Revision Status',
+    editor: RevisionStatusEditor
+  },
+  {
+    key: 'allowedLabelTypes',
+    caption: 'Allowed Label Types',
+    editor: AllowedLabelTypesEditor
   },
   {
     key: 'caseAttributesSchema',

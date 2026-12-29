@@ -1,0 +1,22 @@
+.warning {
+  margin-top: 6px;
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  &:not(:first-child) {
+    margin-top: 8px;
+  }
+  label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0;
+    font-weight: normal;
+    &:has(:enabled) {
+      cursor: pointer;
+    }
+  }
+}

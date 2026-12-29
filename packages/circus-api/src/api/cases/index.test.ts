@@ -352,6 +352,99 @@ describe('get one case', () => {
 });
 
 describe('add revision', () => {
+  test('validates project statuses and searches only the latest revision', async t => {
+    const { db } = apiTest.database;
+    const projectId = '8883fdef6f5144f50eb2a83cd34baa44';
+    const cases = db.collection('clinicalCases');
+    const projects = db.collection('projects');
+    const original = await cases.findOne({ caseId: cid });
+    t.after(async () => {
+      await cases.replaceOne({ caseId: cid }, original!);
+      await projects.updateOne(
+        { projectId },
+        { $set: { 'revisionStatus.enabled': true } }
+      );
+    });
+    const save = (status?: string | null) =>
+      ax.dave.post(`api/cases/${cid}/revision`, {
+        series: original!.latestRevision.series,
+        attributes: {},
+        status
+      });
+    const search = async () => {
+      const filter = compileSearchQuery(
+        parseSearchQuery('status:approved'),
+        caseSearchFields
+      );
+      return (
+        await ax.dave.get('api/cases', {
+          params: { filter: JSON.stringify(filter) }
+        })
+      ).data.items;
+    };
+    assert.equal((await save('verified')).status, 400);
+    assert.equal((await save(null)).status, 400);
+    assert.equal((await save('approved')).status, 201);
+    assert.equal((await search())[0].caseId, cid);
+    assert.equal((await save()).status, 201);
+    assert.deepEqual(await search(), []);
+    const saved = await cases.findOne({ caseId: cid });
+    assert.equal(saved!.latestRevision.status, 'draft');
+    assert.equal(saved!.latestRevision.description, '');
+    assert.deepEqual(saved!.tags, original!.tags);
+    await projects.updateOne(
+      { projectId },
+      { $set: { 'revisionStatus.enabled': false } }
+    );
+    assert.equal((await save('approved')).status, 400);
+    assert.equal((await save(null)).status, 201);
+    assert.equal((await save()).status, 201);
+    assert.equal(
+      (await cases.findOne({ caseId: cid }))!.latestRevision.status,
+      null
+    );
+  });
+
+  test('applies label restrictions to new revisions only', async t => {
+    const { db } = apiTest.database;
+    const projectId = '8883fdef6f5144f50eb2a83cd34baa44';
+    const projects = db.collection('projects');
+    const cases = db.collection('clinicalCases');
+    const original = await cases.findOne({ caseId: cid });
+    t.after(async () => {
+      await cases.replaceOne({ caseId: cid }, original!);
+      await projects.updateOne(
+        { projectId },
+        { $set: { allowedLabelTypes: null } }
+      );
+    });
+    const label = {
+      type: 'point',
+      data: { location: [1, 2, 3], color: '#00ff00', alpha: 1 }
+    };
+    const save = (labels: unknown[]) =>
+      ax.dave.post(`api/cases/${cid}/revision`, {
+        series: [{ ...original!.latestRevision.series[0], labels }],
+        attributes: {}
+      });
+    assert.equal((await save([label])).status, 201);
+    await projects.updateOne(
+      { projectId },
+      { $set: { allowedLabelTypes: ['voxel'] } }
+    );
+    assert.equal((await save([label])).status, 400);
+    assert.equal(
+      (
+        await save([
+          { type: 'voxel', data: { voxels: null, color: '#00ff00', alpha: 1 } }
+        ])
+      ).status,
+      201
+    );
+    const { data } = await ax.dave.get(`api/cases/${cid}`);
+    assert.equal(data.revisions.at(-2).series[0].labels[0].type, 'point');
+  });
+
   test('rejects a newly referenced series in an inaccessible domain', async () => {
     const caseId =
       'gfdrjivu4w8p57nv95p7n485n3p891ygy6543wedfuyt67oiulkjhtrw312wergr';
@@ -383,7 +476,7 @@ describe('add revision', () => {
     const revision = (...series: (typeof original)[]) => ({
       description: 'Update case',
       attributes: {},
-      status: 'for-review',
+      status: 'review',
       series
     });
     assert.equal((await ax.frank.post(url, revision(original))).status, 201);
@@ -475,7 +568,7 @@ describe('add revision', () => {
       data: {
         description: 'Add labels',
         attributes: {},
-        status: 'for-review',
+        status: 'review',
         series: [
           {
             seriesUid: '111.222.333.444.666',
@@ -573,7 +666,7 @@ describe('add revision', () => {
       data: {
         description: 'Add labels',
         attributes: {},
-        status: 'for-review',
+        status: 'review',
         series: [
           {
             seriesUid: '111.222.333.444.666',
@@ -712,7 +805,7 @@ describe('add revision', () => {
       data: {
         description: 'Add labels',
         attributes: {},
-        status: 'for-review',
+        status: 'review',
         series: [
           {
             seriesUid: '111.222.333.444.777',

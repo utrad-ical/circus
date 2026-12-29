@@ -1,3 +1,7 @@
+dl.overview {
+  margin-bottom: var(--block-spacing);
+}
+
 .seriesEntries {
   margin-bottom: 0;
 

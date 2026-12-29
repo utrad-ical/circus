@@ -20,6 +20,7 @@ export const MenuContext = createContext<{
 export type MenuItemProps = {
   eventKey?: string | number;
   disabled?: boolean;
+  danger?: boolean;
   onSelect?: (eventKey: string | number, event: MouseEvent) => void;
   keepOpen?: boolean;
   divider?: boolean;
@@ -36,6 +37,7 @@ const MenuItem: FC<MenuItemProps> = props => {
   const {
     eventKey,
     disabled,
+    danger,
     onSelect,
     keepOpen,
     divider,
@@ -74,6 +76,7 @@ const MenuItem: FC<MenuItemProps> = props => {
     tabIndex: -1,
     className: styles.item,
     'aria-disabled': disabled,
+    'data-danger': danger || undefined,
     onClick: handleClick
   };
 

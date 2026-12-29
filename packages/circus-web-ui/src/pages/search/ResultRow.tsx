@@ -78,8 +78,9 @@ const CopyIdentifier = (props: { label: string; id: string }) => {
 export const ResultActions = (props: {
   ids: Record<string, string>;
   children?: ReactNode;
+  afterIds?: ReactNode;
 }) => {
-  const { ids, children } = props;
+  const { ids, children, afterIds } = props;
   return (
     <DropdownButton
       size="small"
@@ -93,6 +94,8 @@ export const ResultActions = (props: {
       {Object.entries(ids).map(([label, id]) => (
         <CopyIdentifier key={label} label={label} id={id} />
       ))}
+      {afterIds && <MenuItem divider />}
+      {afterIds}
     </DropdownButton>
   );
 };

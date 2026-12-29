@@ -31,6 +31,14 @@
 .images {
   font-variant-numeric: tabular-nums;
 }
+dl.seriesSummary {
+  --field-label-width: max-content;
+  margin: 12px 0;
+}
+.domainWarning {
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
 .imageCount {
   display: inline-grid;
   grid-template-columns: auto 1.25em;
@@ -160,7 +168,7 @@
   .series {
     --compact-columns: 56px minmax(0, 1fr) minmax(0, 1fr) 135px;
     --compact-areas: 'name patient description times'
-      'name patient images times';
+      'name patient images domain';
   }
   .cases {
     --compact-columns: minmax(0, 1fr) minmax(0, 1.2fr) 135px;
@@ -199,6 +207,14 @@
   .times {
     grid-area: times;
   }
+  .domain {
+    grid-area: domain;
+    font-size: 90%;
+    .clamp::before {
+      content: 'Domain: ';
+      color: var(--muted);
+    }
+  }
   .tags {
     grid-area: tags;
   }
@@ -225,9 +241,9 @@
 
 @media (width < 720px) {
   .series {
-    --compact-columns: 54px minmax(0, 1fr);
-    --compact-areas: 'name description' 'patient patient' 'images images'
-      'times times';
+    --compact-columns: 54px minmax(0, 1fr) minmax(0, 2fr);
+    --compact-areas: 'name description description' 'patient patient patient'
+      'images images domain' 'times times times';
   }
   .cases {
     --compact-columns: minmax(0, 1fr);

@@ -12,6 +12,7 @@ import { ValidationError } from '../../createValidator.ts';
 import {
   caseExportMhdQuery,
   clinicalCaseDoc,
+  sameSeriesConfiguration,
   seriesDoc
 } from '@utrad-ical/circus-api-schema';
 import { dateField } from '@utrad-ical/circus-api-schema/formats';
@@ -53,9 +54,8 @@ export const handleGet: RouteMiddleware<typeof routes.getCase> = () => {
 
 export const handlePostRevision: RouteMiddleware<
   typeof routes.postRevision
-> = ({ models, blobStorage }) => {
+> = ({ transactionManager, blobStorage }) => {
   return async ctx => {
-    const aCase = ctx.var.clinicalCase;
     const issues = checkRevisionAttributes(
       ctx.var.project,
       ctx.req.valid('json')
@@ -93,15 +93,41 @@ export const handlePostRevision: RouteMiddleware<
       creator: ctx.var.user.userEmail
     };
 
-    const domains = await getAccessibleSeriesDomains(
-      models,
-      ctx.var.userPrivileges,
-      rev.series
-    );
-    await models.clinicalCase.modifyOne(aCase.caseId, {
-      domains: [...new Set([...aCase.domains, ...domains])],
-      latestRevision: rev,
-      revisions: [...aCase.revisions, rev]
+    // A concurrent save can change which series an editor is allowed to keep.
+    await transactionManager.withTransaction(async models => {
+      const aCase = await models.clinicalCase.findByIdOrFail(
+        ctx.var.clinicalCase.caseId
+      );
+      const domains = await getAccessibleSeriesDomains(
+        models,
+        ctx.var.userPrivileges,
+        rev.series
+      );
+      if (domains.some(domain => !aCase.domains.includes(domain)))
+        throw httpError(
+          status.BAD_REQUEST,
+          'All series must belong to the original domain of the case.'
+        );
+
+      if (!sameSeriesConfiguration(aCase.latestRevision.series, rev.series)) {
+        if (aCase.domains.length > 1)
+          throw httpError(
+            status.BAD_REQUEST,
+            'Cannot change the series of a case that spans multiple domains.'
+          );
+        const project = ctx.var.userPrivileges.accessibleProjects.find(
+          p => p.projectId === aCase.projectId
+        );
+        if (!project?.roles.includes('moderate'))
+          throw httpError(
+            status.FORBIDDEN,
+            'You need Moderate permission to change the series of a case.'
+          );
+      }
+      await models.clinicalCase.modifyOne(aCase.caseId, {
+        latestRevision: rev,
+        revisions: [...aCase.revisions, rev]
+      });
     });
     return ctx.body(null, 201);
   };
@@ -337,9 +363,9 @@ export const handlePatchTags: RouteMiddleware<typeof routes.patchTags> = ({
   return async ctx => {
     const { operation, tags, caseIds } = ctx.req.valid('json');
 
-    // first, ensure we have write access to all cases
-    const writableProjectIds = ctx.var.userPrivileges.accessibleProjects
-      .filter(p => p.roles.indexOf('write') >= 0)
+    // first, ensure we have edit access to all cases
+    const editableProjectIds = ctx.var.userPrivileges.accessibleProjects
+      .filter(p => p.roles.includes('edit'))
       .map(p => p.projectId);
     const cases = await models.clinicalCase.aggregate([
       { $match: { caseId: { $in: caseIds } } },
@@ -347,10 +373,10 @@ export const handlePatchTags: RouteMiddleware<typeof routes.patchTags> = ({
     ]);
     if (cases.length !== new Set(caseIds).size)
       throw httpError(status.NOT_FOUND, 'Some case does not exist');
-    if (cases.some(c => !writableProjectIds.includes(c.projectId)))
+    if (cases.some(c => !editableProjectIds.includes(c.projectId)))
       throw httpError(
         status.FORBIDDEN,
-        'You do not have write access to some of the specified cases.'
+        'You do not have edit access to some of the specified cases.'
       );
     for (const c of cases)
       assertCaseDomainAccess(ctx.var.userPrivileges, c.domains);

@@ -11,17 +11,17 @@ import SeriesSelector from '#components/SeriesSelector.tsx';
 import React, { useMemo, useState } from 'react';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { api } from '#utils/api.ts';
-import { canWriteCases } from '#utils/permissions.ts';
+import { canModerateCases } from '#utils/permissions.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
 
 const CreateNewCase: React.FC<{}> = props => {
   const user = useLoginUser()!;
-  const writableProjects = useMemo(
-    () => user.accessibleProjects.filter(canWriteCases),
+  const availableProjects = useMemo(
+    () => user.accessibleProjects.filter(canModerateCases),
     [user]
   );
   const [selectedProject, setSelectedProject] = useState(
-    writableProjects[0] && writableProjects[0].projectId
+    availableProjects[0] && availableProjects[0].projectId
   );
   const { seriesUid } = useParams({ from: '/app/new-case/$seriesUid' });
   const [selectedSeries, setSelectedSeries] = useState<SeriesEntry[]>(() => [
@@ -55,13 +55,15 @@ const CreateNewCase: React.FC<{}> = props => {
 
   const canCreate = selectedSeries.length;
 
-  if (!writableProjects.length) {
+  if (!availableProjects.length) {
     return (
-      <Alert variant="danger">You do not belong to any writable project.</Alert>
+      <Alert variant="danger">
+        You do not have permission to create cases in any project.
+      </Alert>
     );
   }
 
-  const prj = writableProjects.find(p => p.projectId === selectedProject);
+  const prj = availableProjects.find(p => p.projectId === selectedProject);
   if (!prj)
     return (
       <Alert variant="danger">
@@ -76,11 +78,15 @@ const CreateNewCase: React.FC<{}> = props => {
         <Icon icon="circus-case" />
         New Case
       </h1>
-      <SeriesSelector value={selectedSeries} onChange={setSelectedSeries} />
+      <SeriesSelector
+        sameDomain
+        value={selectedSeries}
+        onChange={setSelectedSeries}
+      />
       <div>
         Project:&ensp;
         <ProjectSelector
-          projects={writableProjects}
+          projects={availableProjects}
           value={selectedProject}
           onChange={handleProjectSelect}
         />

@@ -38,23 +38,24 @@ export const handleGet: RouteMiddleware<typeof routes.getGroup> = ({
 
 const checkPermissions = (group: Pick<Group, keyof PermissionPatch>) => {
   const check = (
-    read: 'readProjects' | 'readPlugin' | 'domains' | 'writeDomains',
+    prerequisite: keyof PermissionPatch,
     keys: readonly (keyof PermissionPatch)[]
   ) => {
-    const allowed = new Set(group[read]);
+    const allowed = new Set(group[prerequisite]);
     for (const key of keys) {
-      if (key === read) continue;
+      if (key === prerequisite) continue;
       const missing = group[key].filter(id => !allowed.has(id));
       if (missing.length)
         throw httpError(
           400,
-          `All items with ${key} must have ${read}. Inconsistent IDs: ${missing.join(', ')}`
+          `All items with ${key} must have ${prerequisite}. Inconsistent IDs: ${missing.join(', ')}`
         );
     }
   };
   check('domains', ['writeDomains', 'downloadVolumeDomains']);
   check('writeDomains', ['deleteDomains']);
   check('readPlugin', csRoleNames);
+  check('editProjects', ['moderateProjects']);
   check(
     'readProjects',
     dbRoleNames.map(role => `${role}Projects` as const)

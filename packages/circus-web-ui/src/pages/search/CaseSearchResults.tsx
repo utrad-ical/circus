@@ -40,7 +40,7 @@ import {
 } from '#utils/searchList.ts';
 import { api } from '#utils/api.ts';
 import { useAccessibleProject } from '#utils/accessible.ts';
-import { canWriteCases } from '#utils/permissions.ts';
+import { canEditCases } from '#utils/permissions.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
 import { PatientInfo, Tags, Times } from './SearchResultRenderer.tsx';
 
@@ -149,7 +149,7 @@ const CaseSearchResultsView: FC<{
 
   const canEditTags = selectedItems.every(item =>
     accessibleProjects.some(
-      p => p.projectId === item.projectId && canWriteCases(p)
+      p => p.projectId === item.projectId && canEditCases(p)
     )
   );
   const availableTags = useMemo(() => {

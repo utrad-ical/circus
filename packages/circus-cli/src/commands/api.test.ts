@@ -58,7 +58,7 @@ test('sends requests from the real CLI and preserves piped input, output, and ex
                   {
                     projectId: 'project-1',
                     project: { projectName: 'Training' },
-                    roles: ['read', 'write']
+                    roles: ['read', 'edit']
                   }
                 ],
                 accessiblePlugins: [
@@ -170,7 +170,7 @@ test('sends requests from the real CLI and preserves piped input, output, and ex
           'Domains:',
           '  - research — read, downloadVolume',
           'Projects:',
-          '  - Training (project-1) — read, write',
+          '  - Training (project-1) — read, edit',
           'Plug-ins:',
           '  - CAD v1.2.3 (plugin-1) — execute',
           ''
@@ -184,7 +184,7 @@ test('sends requests from the real CLI and preserves piped input, output, and ex
       );
       assert.ok(
         colored.stdout.includes(
-          styleText('green', 'read, write', { validateStream: false })
+          styleText('green', 'read, edit', { validateStream: false })
         )
       );
       const expectedRequest = {

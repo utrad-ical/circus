@@ -25,8 +25,7 @@ export const labels = {
   manageFeedback: 'Manage Feedback',
   viewPersonalInfo: 'View Personal Info',
   readProjects: 'Read',
-  writeProjects: 'Write',
-  addSeriesProjects: 'Add Series',
+  editProjects: 'Edit',
   moderateProjects: 'Moderate',
   viewPersonalInfoProjects: 'View Personal Info'
 } satisfies Record<Permission, string>;
@@ -45,8 +44,7 @@ export type Matrix = {
 
 const projectColumns = [
   'readProjects',
-  'writeProjects',
-  'addSeriesProjects',
+  'editProjects',
   'moderateProjects',
   'viewPersonalInfoProjects'
 ] as const;
@@ -108,9 +106,11 @@ export const editMatrix = (
       if (checked) {
         granted.add(read).add(key);
         if (key === 'deleteDomains') granted.add('writeDomains');
+        if (key === 'moderateProjects') granted.add('editProjects');
       } else {
         granted.delete(key);
         if (key === 'writeDomains') granted.delete('deleteDomains');
+        if (key === 'editProjects') granted.delete('moderateProjects');
       }
       return { ...item, granted };
     })

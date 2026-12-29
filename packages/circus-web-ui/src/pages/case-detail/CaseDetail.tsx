@@ -1,6 +1,9 @@
 import MyListStar from '#components/MyListStar.tsx';
-import type { CaseSearchItem } from '@utrad-ical/circus-api-schema';
-import type { CaseTags } from '@utrad-ical/circus-api-schema';
+import {
+  sameSeriesConfiguration,
+  type CaseSearchItem,
+  type CaseTags
+} from '@utrad-ical/circus-api-schema';
 import Badge from '#components/Badge.tsx';
 import Button from '#components/Button.tsx';
 import LoadingIndicator from '#components/LoadingIndicator.tsx';
@@ -31,7 +34,7 @@ import { showMessage } from '#utils/messages.ts';
 import { useLocalList } from '#utils/searchList.ts';
 import { api } from '#utils/api.ts';
 import useKeyboardShortcut from '#utils/useKeyboardShortcut.ts';
-import { canWriteCases } from '#utils/permissions.ts';
+import { canEditCases, canModerateCases } from '#utils/permissions.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
 import { Project, Tags, Times } from '../search/SearchResultRenderer.tsx';
 import { caseQuery, seriesQuery } from '../../queries.ts';
@@ -65,7 +68,11 @@ const CaseDetail: React.FC<{}> = () => {
   const project = user.accessibleProjects.find(
     p => p.projectId === initialCaseData.projectId
   );
-  const readOnly = !project || !canWriteCases(project);
+  const canEdit = !!project && canEditCases(project);
+  const canChangeSeries =
+    !!project &&
+    canModerateCases(project) &&
+    initialCaseData.domains.length === 1;
   const latestRevision =
     initialCaseData.revisions[initialCaseData.revisions.length - 1];
   const initialSeries = useSuspenseQueries({
@@ -104,6 +111,16 @@ const CaseDetail: React.FC<{}> = () => {
 
   const { busy, caseData, seriesData, projectData, refreshCounter } = caseStore;
   const editingData = c.current(caseStore);
+  // Saving an older revision can also restore its series configuration.
+  const revisions = caseData?.revisions;
+  const readOnly =
+    !canEdit ||
+    (!canChangeSeries &&
+      !!revisions &&
+      !sameSeriesConfiguration(
+        revisions[caseStore.editingRevisionIndex].series,
+        revisions.at(-1)!.series
+      ));
 
   const [tags, setTags] = useState<string[]>(initialCaseData.tags ?? []);
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
@@ -158,7 +175,7 @@ const CaseDetail: React.FC<{}> = () => {
   };
 
   const handleTagChange = async (value: string[]) => {
-    if (readOnly) return;
+    if (!canEdit) return;
     try {
       await api<unknown, CaseTags>(`cases/${caseData!.caseId}/tags`, {
         method: 'put',
@@ -265,7 +282,7 @@ const CaseDetail: React.FC<{}> = () => {
               />
             ))}
             {tags.length === 0 && <span>(none)</span>}
-            {!readOnly && (
+            {canEdit && (
               <TagEditor
                 projectData={projectData}
                 value={tags}
@@ -290,6 +307,7 @@ const CaseDetail: React.FC<{}> = () => {
       />
       <RevisionEditor
         readOnly={readOnly}
+        canChangeSeries={canChangeSeries}
         busy={busy}
         caseDispatch={caseDispatch}
         editingData={editingData}

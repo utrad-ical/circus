@@ -45,7 +45,7 @@ export const postCase = defineRoute({
   path: '/cases',
   responseStatus: 201,
   description:
-    'Creates a case with an initial revision. Requires write access to the project and input series from a single accessible domain.',
+    'Creates a case with an initial revision. Requires Moderate permission on the project and input series from a single accessible domain.',
   request: clinicalCaseCreate,
   response: caseCreated
 });
@@ -71,8 +71,9 @@ export const postRevision = defineRoute({
   verb: 'post',
   path: '/cases/:caseId/revision',
   responseStatus: 201,
-  description: 'Appends a revision without changing earlier revisions.',
-  requiredProjectPrivilege: 'write',
+  description:
+    'Requires Edit to save a revision. Changing the series, their order or image ranges also requires Moderate and is limited to the original domain.',
+  requiredProjectPrivilege: 'edit',
   request: revisionCreate
 });
 
@@ -80,8 +81,9 @@ export const putTags = defineRoute({
   verb: 'put',
   path: '/cases/:caseId/tags',
   responseStatus: 204,
-  description: 'Replaces the tags on this case without creating a revision.',
-  requiredProjectPrivilege: 'write',
+  description:
+    'Replaces the tags on this case without creating a revision. Requires Edit.',
+  requiredProjectPrivilege: 'edit',
   request: caseTags
 });
 
@@ -90,7 +92,7 @@ export const patchTags = defineRoute({
   path: '/cases/tags',
   responseStatus: 204,
   description:
-    'Changes tags on multiple cases. Requires write access to each project.',
+    'Changes tags on multiple cases. Requires Edit permission on each project.',
   request: caseTagsPatch
 });
 
@@ -105,7 +107,7 @@ export const deleteCase = defineRoute({
   }),
   responseStatus: 204,
   description:
-    'Deletes the case and all its revisions. By default, deletion fails if the case is in a list.',
+    'Deletes the case and all its revisions. Requires Moderate. By default, deletion fails if the case is in a list.',
   requiredProjectPrivilege: 'moderate'
 });
 

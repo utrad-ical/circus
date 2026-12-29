@@ -178,6 +178,7 @@ const useCompositions = (
 
 const RevisionEditor: React.FC<{
   readOnly: boolean;
+  canChangeSeries: boolean;
   editingData: EditingData;
   initEditingDataLayout: EditingDataLayoutInitializer;
   updateEditingData: EditingDataUpdater;
@@ -189,6 +190,7 @@ const RevisionEditor: React.FC<{
 }> = props => {
   const {
     readOnly,
+    canChangeSeries,
     editingData,
     initEditingDataLayout,
     updateEditingData,
@@ -646,7 +648,7 @@ const RevisionEditor: React.FC<{
   const handleSeriesDialogResolve = async (
     result: SeriesEntryWithLabels[] | null
   ) => {
-    if (busy || readOnly) return;
+    if (busy || !canChangeSeries) return;
     const activeSeriesIndex = 0;
     const activeSeriesMetadata = metadata[activeSeriesIndex];
     if (!activeSeriesMetadata) return;
@@ -1035,7 +1037,7 @@ const RevisionEditor: React.FC<{
             multipleSeriesShown={multipleSeriesShown}
             metadata={metadata}
           />
-          {!readOnly && (
+          {canChangeSeries && (
             <div className={styles.addSeriesPane}>
               <Button
                 size="xsmall"
@@ -1141,7 +1143,7 @@ const RevisionEditor: React.FC<{
         )}
       </div>
       <Dialog
-        open={!readOnly && seriesDialogOpen}
+        open={canChangeSeries && seriesDialogOpen}
         dismissable={false}
         size="large"
       >

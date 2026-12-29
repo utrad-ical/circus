@@ -1,15 +1,15 @@
 import { produce } from 'immer';
-import type {
-  PartialVolumeDescriptor,
-  OrientationString,
-  Section
-} from '@utrad-ical/circus-rs';
+import type { OrientationString, Section } from '@utrad-ical/circus-rs';
 import type { LayoutInfo } from '#components/gridLayout.ts';
 import { layoutReducer } from '#components/gridLayout.ts';
 import type { Project } from '@utrad-ical/circus-api-schema';
 import type { Series } from '@utrad-ical/circus-api-schema';
 import type { PatientInfo } from '@utrad-ical/circus-api-schema';
-import type { CaseDetail, CaseRevision } from '@utrad-ical/circus-api-schema';
+import {
+  sameSeriesConfiguration,
+  type CaseDetail,
+  type CaseRevision
+} from '@utrad-ical/circus-api-schema';
 import type { EditingData, Revision } from './revisionData.ts';
 import type { ViewerDef, ViewerMode } from './ViewerGrid.tsx';
 export interface CaseDetailState {
@@ -119,9 +119,6 @@ export const newViewerCellItem = (
   };
 };
 
-const pvdEquals = (a: PartialVolumeDescriptor, b: PartialVolumeDescriptor) =>
-  a && b && a.start === b.start && a.end === b.end && a.delta === b.delta;
-
 export const initialState: CaseDetailState = {
   busy: false,
   caseData: null,
@@ -217,15 +214,7 @@ const reducer = produce((s: CaseDetailState, action: CaseDetailAction) => {
       const { revision } = action.payload;
       const prev = s.history[s.currentHistoryIndex];
       const sameSeriesSet =
-        prev &&
-        prev.revision.series.every(
-          (s, i) =>
-            s.seriesUid === revision.series[i]?.seriesUid &&
-            pvdEquals(
-              s.partialVolumeDescriptor,
-              revision.series[i]?.partialVolumeDescriptor
-            )
-        );
+        prev && sameSeriesConfiguration(prev.revision.series, revision.series);
 
       const [layoutItems, layout] = sameSeriesSet
         ? [prev.layoutItems, prev.layout]

@@ -244,8 +244,8 @@ describe('create', () => {
     assert.match(res.data.error, /specified range is invalid/i);
   });
 
-  test('rejects creation without write privilege for the project', async () => {
-    const res = await ax.alice.post('api/cases', {
+  test('rejects case creation with Edit alone', async () => {
+    const res = await ax.frank.post('api/cases', {
       projectId: '8883fdef6f5144f50eb2a83cd34baa44',
       series: [
         {
@@ -258,7 +258,7 @@ describe('create', () => {
     assert.equal(res.status, 403);
     assert.equal(
       res.data.error,
-      'You do not have write privilege for this project.'
+      'You need Moderate permission to create cases in this project.'
     );
   });
 
@@ -370,39 +370,102 @@ describe('add revision', () => {
     assert.equal(res.status, 403);
   });
 
-  test('adds a revision', async () => {
-    const res = await ax.dave.request({
-      url: `api/cases/${cid}/revision`,
-      method: 'post',
-      data: {
-        description: 'Add something',
-        attributes: {},
-        status: 'for-review',
-        series: [
-          {
-            seriesUid: '111.222.333.444.777',
-            partialVolumeDescriptor: { start: 1, end: 1, delta: 1 },
-            labels: []
-          }
-        ]
-      }
+  test('only Moderate can change series, and only within the original domain', async () => {
+    const url = `api/cases/${cid}/revision`;
+    const entry = (seriesUid: string, end = 100) => ({
+      seriesUid,
+      partialVolumeDescriptor: { start: 1, end, delta: 1 },
+      labels: []
     });
-    assert.equal(res.status, 201);
-    const res2 = await ax.dave.get(`api/cases/${cid}`);
-    assert.equal(res2.data.revisions[1].creator, 'dave@example.com');
-    const saved = await apiTest.database.db
-      .collection('clinicalCases')
-      .findOne({ caseId: cid });
-    assert.deepEqual(
-      new Set(saved!.domains),
-      new Set(['sirius.org', 'vega.org'])
+    const original = entry('111.222.333.444.666');
+    const other = entry('111.222.333.444.555', 1);
+    const external = entry('111.222.333.444.777', 1);
+    const revision = (...series: (typeof original)[]) => ({
+      description: 'Update case',
+      attributes: {},
+      status: 'for-review',
+      series
+    });
+    assert.equal((await ax.frank.post(url, revision(original))).status, 201);
+    assert.equal(
+      (await ax.frank.post(url, revision(entry(original.seriesUid, 1)))).status,
+      403
     );
-    // Bob can access the latest series but not the one in the first revision.
-    assert.equal((await ax.bob.get(`api/cases/${cid}`)).status, 403);
+    assert.equal(
+      (await ax.frank.post(url, revision(original, other))).status,
+      403
+    );
+    assert.equal(
+      (await ax.dave.post(url, revision(original, external))).status,
+      400
+    );
+    assert.equal((await ax.dave.post(url, revision(external))).status, 400);
+    assert.equal(
+      (await ax.dave.post(url, revision(original, other))).status,
+      201
+    );
+    assert.equal(
+      (await ax.frank.post(url, revision(other, original))).status,
+      403
+    );
+    assert.equal((await ax.frank.post(url, revision(original))).status, 403);
+    const { data } = await ax.dave.get(`api/cases/${cid}`);
+    assert.deepEqual(data.domains, ['sirius.org']);
+    assert.equal(data.revisions.length, 3);
+    assert.equal(data.revisions[2].creator, 'dave@example.com');
+  });
+
+  test('legacy mixed-domain cases allow edits but keep their latest series configuration', async t => {
+    const cases = apiTest.database.db.collection('clinicalCases');
+    const mixed = 'legacy-mixed';
+    const source = await cases.findOne(
+      { caseId: cid },
+      { projection: { _id: 0 } }
+    );
+    const series = [
+      {
+        seriesUid: '111.222.333.444.777',
+        partialVolumeDescriptor: { start: 1, end: 1, delta: 1 },
+        labels: []
+      }
+    ];
+    const latestRevision = { ...source!.latestRevision, series };
+    await cases.insertOne({
+      ...source,
+      caseId: mixed,
+      domains: ['sirius.org', 'vega.org'],
+      revisions: [source!.revisions[0], latestRevision],
+      latestRevision
+    });
+    t.after(async () => {
+      await cases.deleteOne({ caseId: mixed });
+    });
+    const url = `api/cases/${mixed}`;
+    // Bob can read the latest series, but not the original one.
+    assert.equal((await ax.bob.get(url)).status, 403);
     const search = await ax.bob.get('api/cases', {
-      params: { filter: JSON.stringify({ caseId: cid }) }
+      params: { filter: JSON.stringify({ caseId: mixed }) }
     });
     assert.equal(search.data.totalItems, 0);
+    const revision = {
+      description: 'Edit',
+      attributes: {},
+      status: 'draft',
+      series
+    };
+    assert.equal(
+      (await ax.frank.post(url + '/revision', revision)).status,
+      201
+    );
+    assert.equal(
+      (
+        await ax.dave.post(url + '/revision', {
+          ...revision,
+          series: source!.revisions[0].series
+        })
+      ).status,
+      400
+    );
   });
 
   test('adds a revision with labels', async () => {
@@ -415,7 +478,7 @@ describe('add revision', () => {
         status: 'for-review',
         series: [
           {
-            seriesUid: '111.222.333.444.777',
+            seriesUid: '111.222.333.444.666',
             partialVolumeDescriptor: { start: 1, end: 1, delta: 1 },
             labels: [
               {
@@ -513,7 +576,7 @@ describe('add revision', () => {
         status: 'for-review',
         series: [
           {
-            seriesUid: '111.222.333.444.777',
+            seriesUid: '111.222.333.444.666',
             partialVolumeDescriptor: { start: 1, end: 1, delta: 1 },
             labels: [
               {
@@ -561,7 +624,7 @@ describe('add revision', () => {
           status: 'draft',
           series: [
             {
-              seriesUid: '111.222.333.444.777',
+              seriesUid: '111.222.333.444.666',
               partialVolumeDescriptor: { start: 1, end: 1, delta: 1 },
               labels: [
                 {
@@ -682,13 +745,13 @@ describe('add revision', () => {
       data: { anything: 'can be used' }
     });
     assert.equal(res.status, 403);
-    assert.match(res.data.error, /write/);
+    assert.match(res.data.error, /edit/);
   });
 });
 
 describe('put tags', () => {
   test('changes tags', async () => {
-    const res = await ax.dave.put(`api/cases/${cid}/tags`, [
+    const res = await ax.frank.put(`api/cases/${cid}/tags`, [
       'XXX',
       'YYY',
       'ZZZ'
@@ -699,7 +762,7 @@ describe('put tags', () => {
   });
 
   test('rejects invalid tags', async () => {
-    const res = await ax.dave.put(`api/cases/${cid}/tags`, [123, 444]);
+    const res = await ax.frank.put(`api/cases/${cid}/tags`, [123, 444]);
     assert.equal(res.status, 400);
     const res2 = await ax.dave.put(`api/cases/${cid}/tags`, { some: 'data' });
     assert.equal(res2.status, 400);
@@ -708,7 +771,7 @@ describe('put tags', () => {
   test('rejects tag writes from an unauthorized user', async () => {
     const res = await ax.guest.put(`api/cases/${cid}/tags`, []);
     assert.equal(res.status, 403);
-    assert.match(res.data.error, /write/);
+    assert.match(res.data.error, /edit/);
   });
 });
 

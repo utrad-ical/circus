@@ -23,7 +23,7 @@ test('shows group, subcommand, and leaf help', async () => {
   const groups = {
     api: ['get', 'post', 'put', 'patch'],
     auth: ['login', 'logout', 'status'],
-    case: ['search', 'show', 'create', 'addrev', 'export', 'delete'],
+    case: ['search', 'show', 'create', 'addrev', 'export', 'delete', 'tag'],
     job: [
       'search',
       'create',
@@ -45,7 +45,7 @@ test('shows group, subcommand, and leaf help', async () => {
       'delete'
     ],
     blob: ['get', 'post'],
-    mylist: ['list', 'show', 'create', 'add', 'remove']
+    mylist: ['list', 'show', 'create', 'rename', 'delete', 'add', 'remove']
   };
   const root = await run('--help');
   assert.equal(root.code, 0);

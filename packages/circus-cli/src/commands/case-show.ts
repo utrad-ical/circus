@@ -2,7 +2,7 @@ import type { CaseDetail } from '@utrad-ical/circus-api-schema';
 import { stripVTControlCharacters as plain, styleText } from 'node:util';
 import { date, field, imageRange, showSummary } from '../utils/show.ts';
 
-export default showSummary<CaseDetail>('cases', item => {
+export const printCaseSummary = (item: CaseDetail) => {
   const { caseId, projectId, domains, tags, revisions } = item;
   const latest = revisions.at(-1)!;
   console.log(styleText('bold', '\nCase ' + plain(caseId)) + '\n');
@@ -29,4 +29,6 @@ export default showSummary<CaseDetail>('cases', item => {
     );
     console.log(styleText('gray', '      ' + plain(input.seriesUid)));
   }
-});
+};
+
+export default showSummary('cases', printCaseSummary);

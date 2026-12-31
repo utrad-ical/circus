@@ -25,6 +25,8 @@ import caseAddrev from './commands/case-addrev.ts';
 import caseAddrevArgs from './commands/case-addrev.args.ts';
 import caseCreate from './commands/case-create.ts';
 import caseCreateArgs from './commands/case-create.args.ts';
+import caseDelete from './commands/case-delete.ts';
+import caseDeleteArgs from './commands/case-delete.args.ts';
 import caseExport from './commands/case-export.ts';
 import caseExportArgs from './commands/case-export.args.ts';
 import caseSearch from './commands/case-search.ts';
@@ -104,13 +106,14 @@ const commandGroups: {
   },
   {
     name: 'case',
-    description: 'Search, create, revise, and export cases',
+    description: 'Search, create, revise, export and delete cases',
     commands: [
       [caseSearchArgs, caseSearch],
       [caseShowArgs, caseShow],
       [caseCreateArgs, caseCreate],
       [caseAddrevArgs, caseAddrev],
-      [caseExportArgs, caseExport]
+      [caseExportArgs, caseExport],
+      [caseDeleteArgs, caseDelete]
     ]
   },
   {

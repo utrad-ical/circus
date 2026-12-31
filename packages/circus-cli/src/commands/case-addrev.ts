@@ -19,7 +19,7 @@ interface Options {
   desc?: string;
   editDesc?: boolean;
   status?: RevisionStatus;
-  force?: boolean;
+  yes?: boolean;
   idsFrom?: string[];
   allRevs: boolean;
 }
@@ -31,11 +31,11 @@ const withoutMetadata = (obj: CaseRevision | CaseRevisionCreate) => {
 
 const action: CommandAction = ({ getFetch, prompts }) => {
   return async (args: string[], options: Options) => {
-    const { exec: command, desc, editDesc, force, idsFrom, allRevs } = options;
+    const { exec: command, desc, editDesc, yes, idsFrom, allRevs } = options;
 
-    if (force && desc === undefined && !editDesc)
+    if (yes && desc === undefined && !editDesc)
       throw new Error(
-        "You must set either '-d (--desc)' or '-D (--edit-desc)' to enable '--force'"
+        "You must set either '-d (--desc)' or '-D (--edit-desc)' to enable '-y (--yes)'"
       );
     if (desc !== undefined && editDesc) {
       throw new Error(
@@ -111,7 +111,7 @@ const action: CommandAction = ({ getFetch, prompts }) => {
         });
       }
 
-      if (!force) {
+      if (!yes) {
         if (allRevs) {
           console.log(styleText('cyan', 'Processed JSON:'));
           console.log(JSON.stringify(newRev, null, 2));

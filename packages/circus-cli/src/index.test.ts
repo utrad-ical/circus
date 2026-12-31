@@ -23,7 +23,7 @@ test('shows group, subcommand, and leaf help', async () => {
   const groups = {
     api: ['get', 'post', 'put', 'patch'],
     auth: ['login', 'logout', 'status'],
-    case: ['search', 'show', 'create', 'addrev', 'export'],
+    case: ['search', 'show', 'create', 'addrev', 'export', 'delete'],
     job: [
       'search',
       'create',

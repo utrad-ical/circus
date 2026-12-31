@@ -12,7 +12,7 @@ import {
 } from './ResultRow.tsx';
 import styles from './SearchResults.module.css';
 import { BulkEditMenu, BulkEditRow } from '#components/BulkEditMenu.tsx';
-import Alert from '#components/Alert.tsx';
+import DeleteResourceDialog from './DeleteResourceDialog.tsx';
 import Button from '#components/Button.tsx';
 import { confirm } from '#components/dialogs.tsx';
 import CaseExportModal from '#components/CaseExportModal.tsx';
@@ -21,11 +21,7 @@ import type {
   DataGridRenderer,
   RowLinkProps
 } from '#components/DataGrid.tsx';
-import Dialog, {
-  DialogBody,
-  DialogFooter,
-  DialogHeader
-} from '#components/Dialog.tsx';
+import Dialog from '#components/Dialog.tsx';
 import DropdownButton from '#components/DropdownButton.tsx';
 import { CopyableValue, Field, FieldList } from '#components/FieldList.tsx';
 import Icon from '#components/Icon.tsx';
@@ -38,7 +34,7 @@ import SearchResultsView, {
 import { searchPages } from '#utils/searchPresets.ts';
 import { namedProjectTags } from '#utils/projectTags.ts';
 import { PhysicalTag } from '#components/Tag.tsx';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import React, { type FC, useMemo, useState } from 'react';
 import {
@@ -47,8 +43,6 @@ import {
   useSelection
 } from '#utils/searchList.ts';
 import { api } from '#utils/api.ts';
-import { apiErrorMessage } from '#utils/apiErrorMessage.ts';
-import { showMessage } from '#utils/messages.ts';
 import { useAccessibleProject } from '#utils/accessible.ts';
 import { canEditCases, canModerateCases } from '#utils/permissions.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
@@ -88,88 +82,25 @@ const CaseLink = (props: RowLinkProps<CaseSearchItem>) => {
   );
 };
 
-const DeleteCaseDialog = (props: {
-  item: CaseSearchItem;
-  onClose: () => void;
-}) => {
-  const { item, onClose } = props;
-  const { caseId } = item;
+const CaseSummary = (props: { item: CaseSearchItem }) => {
+  const { item } = props;
   const project = useAccessibleProject(item.projectId);
-  const [force, setForce] = useState(false);
-  const queryClient = useQueryClient();
-  const search = useSelection('case');
-  const myList = useSelection('myCaseList');
-  const { mutate, isPending, error, reset } = useMutation({
-    mutationFn: () =>
-      api(`cases/${encodeURIComponent(caseId)}`, {
-        method: 'DELETE',
-        params: force ? { force: 1 } : undefined,
-        handleErrors: true
-      }),
-    onSuccess: () => {
-      search.deselect([caseId]);
-      myList.deselect([caseId]);
-      invalidateLists(queryClient, 'cases');
-      if (force) invalidateLists(queryClient, 'mylists');
-      showMessage('Case deleted.', 'warning', { short: true });
-      onClose();
-    }
-  });
-  const message = error && apiErrorMessage(error);
   return (
-    <Dialog open onClose={onClose} dismissable={!isPending}>
-      <DialogHeader>
-        <Icon icon="material-delete" /> Delete Case
-      </DialogHeader>
-      <DialogBody>
-        This permanently deletes the case and all its revisions. The original
-        DICOM images will be kept.
-        <FieldList className={styles.summary}>
-          <Field label="Project">
-            {project?.projectName ?? item.projectId}
-          </Field>
-          <Field label="Patient">
-            <PatientInfo value={item} />
-          </Field>
-          <Field label="Case ID">
-            <CopyableValue mono value={caseId} />
-          </Field>
-          <Field label="Created">
-            <TimeDisplay value={item.createdAt} />
-          </Field>
-          <Field label="Updated">
-            <TimeDisplay value={item.updatedAt} />
-          </Field>
-        </FieldList>
-        <label>
-          <input
-            type="checkbox"
-            checked={force}
-            disabled={isPending}
-            onChange={event => {
-              setForce(event.target.checked);
-              reset();
-            }}
-          />{' '}
-          Force deletion and remove this case from all users&apos; My Lists
-        </label>
-        {message && (
-          <Alert variant="danger" className={styles.notice}>
-            {message === "This case is in someone's my list."
-              ? 'This case is in a My List. To delete it, check the box above and try again.'
-              : message}
-          </Alert>
-        )}
-      </DialogBody>
-      <DialogFooter>
-        <Button variant="link" disabled={isPending} onClick={onClose}>
-          Cancel
-        </Button>
-        <Button variant="danger" disabled={isPending} onClick={() => mutate()}>
-          Delete
-        </Button>
-      </DialogFooter>
-    </Dialog>
+    <FieldList className={styles.summary}>
+      <Field label="Project">{project?.projectName ?? item.projectId}</Field>
+      <Field label="Patient">
+        <PatientInfo value={item} />
+      </Field>
+      <Field label="Case ID">
+        <CopyableValue mono value={item.caseId} />
+      </Field>
+      <Field label="Created">
+        <TimeDisplay value={item.createdAt} />
+      </Field>
+      <Field label="Updated">
+        <TimeDisplay value={item.updatedAt} />
+      </Field>
+    </FieldList>
   );
 };
 
@@ -210,7 +141,15 @@ const CaseActions: DataGridRenderer<CaseSearchItem> = props => {
         }
       />
       {deleting && (
-        <DeleteCaseDialog item={value} onClose={() => setDeleting(false)} />
+        <DeleteResourceDialog
+          resource="case"
+          id={value.caseId}
+          onClose={() => setDeleting(false)}
+        >
+          This permanently deletes the case and all its revisions. The original
+          DICOM images will be kept.
+          <CaseSummary item={value} />
+        </DeleteResourceDialog>
       )}
     </>
   );

@@ -8,7 +8,7 @@ import Button from '#components/Button.tsx';
 import { CopyableValue, Field, FieldList } from '#components/FieldList.tsx';
 import { DialogBody, DialogFooter, DialogHeader } from '#components/Dialog.tsx';
 import Select from '#components/Select.tsx';
-import { confirm, modal } from '#components/dialogs.tsx';
+import { modal } from '#components/dialogs.tsx';
 import type {
   DataGridColumnDefinition,
   DataGridRenderer,
@@ -36,14 +36,14 @@ import { api } from '#utils/api.ts';
 import { ApiHttpError } from '#utils/apiHttpError.ts';
 import { apiErrorMessage } from '#utils/apiErrorMessage.ts';
 import { domainsQuery } from '../../queries.ts';
-import { useLoginManager } from '#utils/loginManager.ts';
+import DeleteResourceDialog from './DeleteResourceDialog.tsx';
 import { canModerateCases, canExecuteJobs } from '#utils/permissions.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
 import { Modality, PatientInfo, Times } from './SearchResultRenderer.tsx';
 
 const Operation: DataGridRenderer<SeriesSearchItem> = props => {
   const { value: series } = props;
-  const loginmanager = useLoginManager();
+  const [deleting, setDeleting] = useState(false);
   const queryClient = useQueryClient();
   const user = useLoginUser()!;
   const canCreateCase = user.accessibleProjects.some(canModerateCases);
@@ -101,27 +101,6 @@ const Operation: DataGridRenderer<SeriesSearchItem> = props => {
     }
   };
 
-  const handleDelete = async () => {
-    const ans = await confirm(
-      <>
-        Are you sure you want to delete this series? This cannot be undone.
-        <SeriesSummary series={series} />
-      </>
-    );
-    if (!ans) return;
-    try {
-      await api(`/series/${series.seriesUid}`, {
-        method: 'delete',
-        handleErrors: [400]
-      });
-      showMessage('Series deleted.', 'warning', { short: true });
-    } catch (err: any) {
-      showMessage(<>Failed to delete: {err.response.data.error}</>, 'danger');
-    }
-    loginmanager.refreshUserInfo(true);
-    invalidateLists(queryClient, 'series');
-  };
-
   return (
     <>
       <MyListRowButton
@@ -140,8 +119,8 @@ const Operation: DataGridRenderer<SeriesSearchItem> = props => {
                 </MenuItem>
               )}
               {canDelete && (
-                <MenuItem danger onClick={handleDelete}>
-                  <Icon icon="material-delete" size="sm" /> Delete
+                <MenuItem danger onClick={() => setDeleting(true)}>
+                  <Icon icon="material-delete" size="sm" /> Delete Series
                 </MenuItem>
               )}
             </>
@@ -169,6 +148,16 @@ const Operation: DataGridRenderer<SeriesSearchItem> = props => {
           <Icon icon="material-download_2" size="sm" /> Download
         </MenuItem>
       </ResultActions>
+      {deleting && (
+        <DeleteResourceDialog
+          resource="series"
+          id={series.seriesUid}
+          onClose={() => setDeleting(false)}
+        >
+          This permanently deletes the series and all its DICOM images.
+          <SeriesSummary series={series} />
+        </DeleteResourceDialog>
+      )}
     </>
   );
 };

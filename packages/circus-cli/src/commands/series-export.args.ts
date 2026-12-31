@@ -1,30 +1,32 @@
 import type { Command } from 'commander';
+import { addExportOptions } from '../utils/exportVolume.ts';
 import formatHelp from '../utils/formatHelp.ts';
 
 export default (program: Command) => {
-  return program
-    .command('export')
-    .description('Download series as the input volumes of CIRCUS CS plug-ins')
-    .option('-o, --out <file>', 'output file (default: <series UID>.tar.gz)')
-    .option('-z, --zip', 'use zip compression instead of tgz')
-    .argument('[series...]', 'series UID, optionally with :start:end:delta')
+  return addExportOptions(
+    program
+      .command('export')
+      .description('Download each series as a separate MHD volume')
+  )
+    .option(
+      '-f, --ids-from <file...>',
+      'read series UIDs from files, one UID per line'
+    )
+    .option('--skip-on-error', 'continue with the next series after a failure')
+    .argument('[series...]', 'series UIDs, optionally with :start:end:delta')
     .addHelpText(
       'after',
       formatHelp`
-        This command downloads series in the format given to CIRCUS CS plug-ins
-        (0.mhd, 0.raw, 0.json, 1.mhd, ...) as a tar.gz or zip archive.
+        Each series is saved in its own directory named after the series UID
+        (0.mhd, 0.raw, 0.json). Use --tgz or --zip to save one archive per series.
+        Existing files and directories are never overwritten.
 
-        Each series can have the range of images to use, as "uid:start:end:delta".
-        Without it, the first range of the series is used. Up to 10 series.
-
-        Without series, you can choose them interactively.
+        By default, only the first continuous range of image numbers is exported.
+        Use "series pack-for-job" to package multiple inputs for one CAD job.
 
         Examples:
-          # Download one series
-          circus-cli series export 1.2.840.113619.2.55
-
-          # Download two series, using every other image of the first one
-          circus-cli series export 1.2.840.113619.2.55:1:31:2 1.2.840.113619.2.56
+          circus-cli series export 1.2.3 1.2.4 -o ./volumes
+          circus-cli series export --ids-from series.txt --skip-on-error
       `
     );
 };

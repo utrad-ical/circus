@@ -1,46 +1,32 @@
 import type { Command } from 'commander';
-import { int } from '../utils/commander-utils.ts';
+import { addExportOptions } from '../utils/exportVolume.ts';
 import formatHelp from '../utils/formatHelp.ts';
 
 export default (program: Command) => {
-  return program
-    .command('export')
-    .description('Download CIRCUS DB cases in MHD format')
-    .option('-o, --outdir <dir>', 'output directory (default: CWD)')
-    .option('-f, --file', 'read list of case IDs from file')
+  return addExportOptions(
+    program
+      .command('export')
+      .description('Download CIRCUS DB cases in MHD format')
+  )
+    .option(
+      '-f, --ids-from <file...>',
+      'read case IDs from files, one ID per line'
+    )
     .option(
       '--full-original-volume',
       'export all the images of the original series as they are'
     )
     .option('-c, --combined', 'export combined label files')
     .option('-l, --crlf', 'use CRLF instead of LF for line endings')
-    .option('-z, --zip', 'use zip compression instead of tgz')
-    .option(
-      '-b, --batch-size <num>',
-      'number of cases downloaded as a batch',
-      int({ min: 1, max: 100 }),
-      10
-    )
-    .option(
-      '--skip-on-error',
-      'download one case at a time and continue after a failure'
-    )
-    .argument(
-      '<case-id...>',
-      'case ID, or file containing IDs when --file is used'
-    )
+    .option('--skip-on-error', 'continue with the next case after a failure')
+    .argument('[case-id...]', 'case IDs to use unless --ids-from is specified')
     .addHelpText(
       'after',
       formatHelp`
-        This command lets you download CIRCUS DB cases in MHD format.
-        The downloaded cases are stored in the output directory with names like "batch-001.tgz".
-        Choose an output directory without existing batch archives. The command
-        stops if an output archive already exists.
-
-        One archive file may contain the data of more than one case.
-        Use the "-b (--batch-size)" option to control the number of cases downloaded as a batch.
-        With "--skip-on-error", the batch size is always 1. The command exits with
-        status 1 if any case failed. Failed cases leave gaps in the archive numbering.
+        Each case is saved in its own directory named after the case ID.
+        Use --tgz or --zip to save one archive per case. Existing files and
+        directories are never overwritten. With --skip-on-error the command
+        continues after a failure and exits with status 1 if any case failed.
 
         By default, each volume is the one used in the case, which the labels fit.
         With "--full-original-volume", each volume has all the images of the original series,
@@ -51,8 +37,8 @@ export default (program: Command) => {
           # Download one case
           circus-cli case export -o ~/data a2b4c6e8f
 
-          # Download cases whose IDs are in a file
-          circus-cli case export --file case-ids.txt
+          # Download one archive per case listed in a file
+          circus-cli case export --ids-from case-ids.txt --tgz
       `
     );
 };

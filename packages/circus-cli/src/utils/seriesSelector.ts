@@ -118,6 +118,21 @@ export const fetchSeries = async <Default extends Range>(
   return { seriesUid, studyUid, range, images, modality, seriesDescription };
 };
 
+export const selectExportSeries = async (
+  fetch: AuthorizedFetch,
+  spec: string
+) => {
+  const { seriesUid, range } = parseSeriesSpec(spec);
+  const series = await fetchSeries(fetch, seriesUid, defaultRange, range);
+  if (range === undefined && mr.parse(series.images).length > 1) {
+    const { start, end } = series.range;
+    console.warn(
+      `Warning: Series ${seriesUid} has nonconsecutive image numbers. Exporting only the first continuous range (${start}–${end}).`
+    );
+  }
+  return series;
+};
+
 const describe = (s: SelectedSeries<Range>) =>
   [s.modality, s.seriesDescription].filter(Boolean).join(' ') || '-';
 

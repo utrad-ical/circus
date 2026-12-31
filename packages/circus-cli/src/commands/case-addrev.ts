@@ -20,7 +20,7 @@ interface Options {
   editDesc?: boolean;
   status?: RevisionStatus;
   force?: boolean;
-  file: boolean;
+  idsFrom?: string[];
   allRevs: boolean;
 }
 
@@ -31,7 +31,7 @@ const withoutMetadata = (obj: CaseRevision | CaseRevisionCreate) => {
 
 const action: CommandAction = ({ getFetch, prompts }) => {
   return async (args: string[], options: Options) => {
-    const { exec: command, desc, editDesc, force, file, allRevs } = options;
+    const { exec: command, desc, editDesc, force, idsFrom, allRevs } = options;
 
     if (force && desc === undefined && !editDesc)
       throw new Error(
@@ -47,7 +47,7 @@ const action: CommandAction = ({ getFetch, prompts }) => {
         "You must set '-e (--exec)' option to enable '-a (--all-revs)'"
       );
 
-    const caseIds = await readIds(args, !!file);
+    const caseIds = await readIds(args, idsFrom);
     if (!caseIds.length)
       throw new Error('No case IDs found in the input files.');
 

@@ -11,7 +11,7 @@ test('rejects input files without case IDs before creating the API client', asyn
   await writeFile(list, '\n  # No case IDs\n\n');
 
   await assert.rejects(
-    runCommand('case', addrevArgs, addrev, ['--file', list], commandDeps()),
+    runCommand('case', addrevArgs, addrev, ['--ids-from', list], commandDeps()),
     /No case IDs found in the input files/
   );
 });

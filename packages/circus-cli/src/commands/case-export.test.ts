@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { promises as fs } from 'node:fs';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
+import { gzipSync } from 'node:zlib';
+import { packTar } from 'modern-tar';
 import {
   captureExitCode,
   commandDeps,
@@ -42,6 +44,16 @@ const setup = async (
   return { outDir, log, errors, requests, run };
 };
 
+const archive = async (id: string, name = 'vol00.raw') =>
+  new Response(
+    gzipSync(
+      await packTar([
+        { header: { name: id + '/data.json', size: 2 }, body: '{}' },
+        { header: { name: id + '/' + name, size: 1 }, body: id }
+      ])
+    )
+  );
+
 async function* interruptedDownload() {
   yield new TextEncoder().encode('partial response');
   throw new Error('Connection lost');
@@ -50,18 +62,15 @@ async function* interruptedDownload() {
 test('skips a failed case and continues with one case per request', async t => {
   const { outDir, log, errors, requests, run } = await setup(t, ids => {
     if (ids === 'B') throw new Error('Case is unavailable');
-    return new Response(ids);
+    return archive(ids);
   });
 
-  await run('--skip-on-error', '--batch-size', '10', 'A', 'B', 'C');
+  await run('--skip-on-error', 'A', 'B', 'C');
 
   assert.deepEqual(requests, ['A', 'B', 'C']);
-  assert.deepEqual((await fs.readdir(outDir)).sort(), [
-    'batch-001.tgz',
-    'batch-003.tgz'
-  ]);
-  assert.equal(await fs.readFile(join(outDir, 'batch-001.tgz'), 'utf8'), 'A');
-  assert.equal(await fs.readFile(join(outDir, 'batch-003.tgz'), 'utf8'), 'C');
+  assert.deepEqual((await fs.readdir(outDir)).sort(), ['A', 'C']);
+  assert.equal(await fs.readFile(join(outDir, 'A', 'vol00.raw'), 'utf8'), 'A');
+  assert.equal(await fs.readFile(join(outDir, 'C', 'vol00.raw'), 'utf8'), 'C');
   assert.equal(
     errors.mock.calls[0].arguments[0],
     'Failed to export case B: Case is unavailable'
@@ -82,8 +91,8 @@ test('continues after cleaning up an interrupted download', async t => {
   await run('--skip-on-error', '--zip', 'A', 'B');
 
   assert.deepEqual(requests, ['A', 'B']);
-  assert.deepEqual(await fs.readdir(outDir), ['batch-002.zip']);
-  assert.equal(await fs.readFile(join(outDir, 'batch-002.zip'), 'utf8'), 'B');
+  assert.deepEqual(await fs.readdir(outDir), ['B.zip']);
+  assert.equal(await fs.readFile(join(outDir, 'B.zip'), 'utf8'), 'B');
   assert.equal(
     errors.mock.calls[0].arguments[0],
     'Failed to export case A: Connection lost'
@@ -91,24 +100,28 @@ test('continues after cleaning up an interrupted download', async t => {
   assert.equal(process.exitCode, 1);
 });
 
-test('reads IDs from a file and stops at the first failed batch by default', async t => {
+test('reads IDs from files and stops at the first failed case by default', async t => {
   const { outDir, requests, run } = await setup(t, ids =>
-    ids === 'C,D'
+    ids === 'C'
       ? new Response(ReadableStream.from(interruptedDownload()))
       : new Response(ids)
   );
   const list = join(outDir, 'cases.txt');
-  await fs.writeFile(list, 'A\nB\nB\nC\nD\nE\n');
+  const more = join(outDir, 'more.txt');
+  await fs.writeFile(list, 'A\nB\n');
+  await fs.writeFile(more, 'B\nC\nD\nE\n');
 
   await assert.rejects(
-    run('--batch-size', '2', '--file', list),
+    run('--tgz', '--ids-from', list, more),
     /Connection lost/
   );
 
-  assert.deepEqual(requests, ['A,B', 'C,D']);
+  assert.deepEqual(requests, ['A', 'B', 'C']);
   assert.deepEqual((await fs.readdir(outDir)).sort(), [
-    'batch-001.tgz',
-    'cases.txt'
+    'A.tar.gz',
+    'B.tar.gz',
+    'cases.txt',
+    'more.txt'
   ]);
 });
 
@@ -123,7 +136,7 @@ test('rejects input files without case IDs before creating the output directory'
       'case',
       caseExportArgs,
       caseExport,
-      ['--file', list, '--outdir', outDir],
+      ['-f', list, '--outdir', outDir],
       commandDeps()
     ),
     /No case IDs found in the input files/
@@ -131,44 +144,32 @@ test('rejects input files without case IDs before creating the output directory'
   assert.deepEqual(await fs.readdir(dir), ['cases.txt']);
 });
 
-test('rejects an output directory with a previous batch before making requests', async t => {
-  const { outDir, requests, run } = await setup(t, ids => new Response(ids));
-  const existing = join(outDir, 'batch-099.zip');
-  await fs.writeFile(existing, 'existing archive');
-
-  await assert.rejects(
-    run('A'),
-    /Output archive already exists: .*batch-099\.zip/
-  );
-
+test('rejects an existing case directory before downloading', async t => {
+  const { outDir, requests, run } = await setup(t, archive);
+  await fs.mkdir(join(outDir, 'A'));
+  await assert.rejects(run('A'), /Output already exists/);
   assert.deepEqual(requests, []);
-  assert.deepEqual(await fs.readdir(outDir), ['batch-099.zip']);
-  assert.equal(await fs.readFile(existing, 'utf8'), 'existing archive');
+  assert.deepEqual(await fs.readdir(join(outDir, 'A')), []);
 });
 
-test('stops without overwriting an archive created after the preflight check', async t => {
-  const { outDir, requests, run } = await setup(t, async ids => {
-    if (ids === 'B') {
-      await fs.writeFile(join(outDir, 'batch-002.tgz'), 'existing archive');
-    }
-    return new Response(ids);
+test('does not overwrite an archive created during the download', async t => {
+  const { outDir, run } = await setup(t, async id => {
+    await fs.writeFile(join(outDir, 'A.tar.gz'), 'existing archive');
+    return new Response(id);
   });
 
-  await assert.rejects(
-    run('--skip-on-error', 'A', 'B', 'C'),
-    /Output archive already exists: .*batch-002\.tgz/
-  );
-
-  assert.deepEqual(requests, ['A', 'B']);
-  assert.deepEqual((await fs.readdir(outDir)).sort(), [
-    'batch-001.tgz',
-    'batch-002.tgz'
-  ]);
-  assert.equal(await fs.readFile(join(outDir, 'batch-001.tgz'), 'utf8'), 'A');
+  await assert.rejects(run('--tgz', 'A'), /Output already exists/);
+  assert.deepEqual(await fs.readdir(outDir), ['A.tar.gz']);
   assert.equal(
-    await fs.readFile(join(outDir, 'batch-002.tgz'), 'utf8'),
+    await fs.readFile(join(outDir, 'A.tar.gz'), 'utf8'),
     'existing archive'
   );
+});
+
+test('rejects unsafe entries and removes the partial export', async t => {
+  const { outDir, run } = await setup(t, id => archive(id, '../escape'));
+  await assert.rejects(run('A'), /Invalid export name/);
+  assert.deepEqual(await fs.readdir(outDir), []);
 });
 
 test('warns about a cleanup failure and continues exporting', async t => {
@@ -183,7 +184,7 @@ test('warns about a cleanup failure and continues exporting', async t => {
     const [target] = args;
     if (
       typeof target === 'string' &&
-      target.startsWith(join(outDir, '.case-export-')) &&
+      target.startsWith(join(outDir, '.export-')) &&
       !remainingDirectory
     ) {
       remainingDirectory = target;
@@ -192,7 +193,7 @@ test('warns about a cleanup failure and continues exporting', async t => {
     await remove(...args);
   });
 
-  await run('--skip-on-error', 'A', 'B');
+  await run('--skip-on-error', '--tgz', 'A', 'B');
 
   assert.deepEqual(requests, ['A', 'B']);
   assert.ok(remainingDirectory);
@@ -200,8 +201,8 @@ test('warns about a cleanup failure and continues exporting', async t => {
     warnings.mock.calls[0].arguments[0],
     `Warning: could not remove temporary directory ${remainingDirectory}: Resource busy`
   );
-  assert.equal(await fs.readFile(join(outDir, 'batch-001.tgz'), 'utf8'), 'A');
-  assert.equal(await fs.readFile(join(outDir, 'batch-002.tgz'), 'utf8'), 'B');
+  assert.equal(await fs.readFile(join(outDir, 'A.tar.gz'), 'utf8'), 'A');
+  assert.equal(await fs.readFile(join(outDir, 'B.tar.gz'), 'utf8'), 'B');
   assert.equal(
     log.mock.calls.at(-1)?.arguments[0],
     'Exported 2 case(s), 0 failed.'

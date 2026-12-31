@@ -470,7 +470,10 @@ describe('job cancellation', () => {
     const { data } = await bob.get(url);
     assert.equal(data.priority, 10);
     assert.equal(data.waitingReason, 'missing');
-    assert.equal((await dave.patch(url, { abandon: true })).status, 400);
+    assert.equal(
+      (await dave.patch(url, { status: 'invalidated', kill: true })).status,
+      400
+    );
     assert.equal(
       (
         await dave.patch('api/plugin-jobs/01dxgwv3k0medrvhdag4mpw9wa', {

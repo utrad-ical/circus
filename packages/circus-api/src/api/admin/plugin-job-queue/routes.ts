@@ -17,8 +17,7 @@ export const getQueue = defineRoute({
 export const patchQueuedJob = defineRoute({
   verb: 'patch',
   path: '/admin/plugin-job-queue/:jobId',
-  description:
-    'Cancels a job, changes its priority or stops tracking an unreachable execution.',
+  description: 'Cancels a job or changes its priority.',
   requiredGlobalPrivilege: 'manageServer',
   request: adminJobQueuePatch
 });

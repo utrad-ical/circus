@@ -1,5 +1,5 @@
 import { attachMyListIds } from '../../mylist/attachMyListIds.ts';
-import { withWaitingReason } from '../plugin-job-queue/index.ts';
+import { cancelJob, withWaitingReason } from '../plugin-job-queue/index.ts';
 import { httpError } from '../../middleware/errorHandler.ts';
 import fs from 'fs';
 import { Readable } from 'node:stream';
@@ -76,11 +76,7 @@ export const handlePatch: RouteMiddleware<typeof routes.patchPluginJob> = ({
         )
       )
         throw httpError(403, 'You do not have permission to cancel this job.');
-      if (!(await jobManager.cancel(jobId)))
-        throw httpError(
-          status.UNPROCESSABLE_ENTITY,
-          'This job cannot be cancelled.'
-        );
+      await cancelJob(jobManager, jobId, patch.kill);
     } else {
       if (!roles.includes('manageJobs'))
         throw httpError(

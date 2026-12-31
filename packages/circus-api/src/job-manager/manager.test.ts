@@ -359,7 +359,7 @@ test('chooses runnable jobs by priority, registration order and runner order', a
   assert.equal(m.waitingReason(c), 'missing');
   assert.equal(m.canRegister(c), false);
   assert.equal(m.waitingReason(b), 'full');
-  assert.equal(await m.cancel('low'), true);
+  assert.equal(await m.cancel('low'), 'accepted');
   await f.waitFor('low', 'cancelled');
   await f.waitFor('first', 'finished');
   await f.waitFor('second', 'finished');
@@ -454,7 +454,9 @@ test('restarts during execution, repairs a partial log line and cancels via HTTP
   const second = f.manager();
   await second.tick();
   await until(() => cursor === '1', 'resubscribe with saved cursor');
-  assert.equal(await second.cancel('stop'), true);
+  assert.equal(await second.cancel('stop'), 'requiresKill');
+  assert.ok(!(await f.get('stop')).execution?.cancelRequested);
+  assert.equal(await second.cancel('stop', true), 'accepted');
   await until(async () => {
     await second.tick();
     return (await f.get('stop')).status === 'cancelled';
@@ -542,7 +544,7 @@ test('limits uploads separately and releases the CAD slot before result transfer
   for (const id of ['one', 'two', 'three']) await f.waitFor(id, 'finished');
 });
 
-test('keeps an offline execution pinned and allows explicit or timed abandonment', async t => {
+test('keeps an offline execution pinned until the communication timeout', async t => {
   const f = await setup(t);
   const { network } = await f.host('offline', [a], 2);
   network.intercept = async () => new Response(null, { status: 503 });
@@ -560,7 +562,6 @@ test('keeps an offline execution pinned and allows explicit or timed abandonment
     }
   });
   await f.jobs.insertMany([offline('recent', 3000), offline('old', 601000)]);
-  assert.equal(await m.abandon('recent'), false);
   await m.tick();
   assert.equal(
     (await f.waitFor('old', 'failed')).autoRun?.retryable,
@@ -570,11 +571,7 @@ test('keeps an offline execution pinned and allows explicit or timed abandonment
     async () => !!(await f.get('recent')).execution?.unreachableSince,
     'offline'
   );
-  assert.equal(await m.abandon('recent'), true);
-  assert.match(
-    (await f.waitFor('recent', 'failed')).errorMessage!,
-    /may still be running/
-  );
+  assert.equal((await f.get('recent')).status, 'processing');
   assert.equal(f.started.length, 0);
 });
 

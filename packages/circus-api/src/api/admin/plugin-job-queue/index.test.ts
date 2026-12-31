@@ -49,7 +49,8 @@ test('only server administrators can operate on the global queue', async () => {
     403
   );
   assert.equal(
-    (await apiTest.clients.bob.patch(url, { abandon: true })).status,
+    (await apiTest.clients.bob.patch(url, { status: 'cancelled', kill: true }))
+      .status,
     403
   );
   assert.equal(
@@ -63,18 +64,21 @@ test('only server administrators can operate on the global queue', async () => {
   );
   assert.equal(job.priority, 10);
   assert.equal(job.waitingReason, 'missing');
-  assert.equal((await client.patch(url, { abandon: true })).status, 422);
   assert.equal((await client.patch(url, { status: 'cancelled' })).status, 204);
   assert.equal((await client.patch(url, { priority: 0 })).status, 422);
 });
 
-test('forwards a server administrator’s stop-tracking request', async t => {
-  const url = 'api/admin/plugin-job-queue/urgent';
-  const abandon = t.mock.method(
-    apiTest.jobManager,
-    'abandon',
-    async () => true
+test('stopping an active job requires explicit confirmation', async () => {
+  const url = 'api/admin/plugin-job-queue/started';
+  const jobs = apiTest.database.db.collection('pluginJobs');
+  await jobs.insertOne({
+    jobId: 'started',
+    status: 'processing',
+    execution: { phase: 'running' }
+  });
+  assert.equal((await client.patch(url, { status: 'cancelled' })).status, 409);
+  assert.equal(
+    (await client.patch(url, { status: 'cancelled', kill: true })).status,
+    204
   );
-  assert.equal((await client.patch(url, { abandon: true })).status, 204);
-  assert.deepEqual(abandon.mock.calls[0].arguments, ['urgent']);
 });

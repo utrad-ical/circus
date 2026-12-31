@@ -136,7 +136,12 @@ export const exportArchive = async (
   try {
     params.set('compressionFormat', options.zip ? 'zip' : 'tgz');
     if (watcher?.progressId) params.set('progressId', watcher.progressId);
-    const res = await fetch(`${endpoint}?${params}`);
+    const res = await fetch(`${endpoint}?${params}`, {
+      expect: {
+        status: 200,
+        type: options.zip ? 'application/zip' : 'application/gzip'
+      }
+    });
     if (!res.body) throw new Error('Empty download response.');
     let received = 0;
     let lastUpdate = 0;

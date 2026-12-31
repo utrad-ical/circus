@@ -1,3 +1,4 @@
+export * from './apiConflict.ts';
 export * from './autoRun.ts';
 export {
   caseDetail,

@@ -16,6 +16,7 @@ const action: CommandAction = ({ getFetch }) => {
         `blob/${hash}`,
         {
           method: 'PUT',
+          expect: { status: 201, type: null },
           headers: { 'Content-Type': 'application/octet-stream' },
           body: data
         }

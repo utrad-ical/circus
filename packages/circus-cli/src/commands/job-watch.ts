@@ -63,6 +63,7 @@ export const followJobLog = async (
     try {
       const res = await fetch(path + '/log', {
         signal,
+        expect: { status: 200, type: 'text/event-stream' },
         headers: cursor ? { 'Last-Event-ID': cursor } : {}
       });
       for await (const { type, data, id } of readSse(res, resetRetries)) {

@@ -1,3 +1,4 @@
+import { getJson } from '../utils/api.ts';
 import type { MyListWithItems } from '@utrad-ical/circus-api-schema';
 import { stripVTControlCharacters, styleText } from 'node:util';
 import { typeLabel } from '../utils/myLists.ts';
@@ -14,8 +15,10 @@ export const printListSummary = (list: MyListWithItems) => {
 const action: CommandAction =
   ({ getFetch }) =>
   async (id: string, { ids, json }) => {
-    const response = await getFetch()('mylists/' + encodeURIComponent(id));
-    const list = (await response.json()) as MyListWithItems;
+    const list = await getJson<MyListWithItems>(
+      getFetch(),
+      'mylists/' + encodeURIComponent(id)
+    );
     if (json) {
       console.log(JSON.stringify(list, null, 2));
       return;

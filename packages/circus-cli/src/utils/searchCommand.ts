@@ -1,3 +1,4 @@
+import { getJson } from './api.ts';
 import {
   docsSiteUrl,
   type SearchResponse
@@ -140,8 +141,10 @@ export const createSearch = <T>(
   return async (fetch: AuthorizedFetch, page?: number) => {
     const query = new URLSearchParams(params);
     if (page) query.set('page', String(page));
-    const res = await fetch(path + (query.size ? '?' + query : ''));
-    return (await res.json()) as SearchResponse<T>;
+    return getJson<SearchResponse<T>>(
+      fetch,
+      path + (query.size ? '?' + query : '')
+    );
   };
 };
 

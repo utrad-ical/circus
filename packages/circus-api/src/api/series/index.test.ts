@@ -602,20 +602,22 @@ describe('Delete', () => {
     assert.equal(res.status, 404);
   });
 
-  test('returns 400 when a plug-in job references the series', async () => {
+  test('returns 409 when a plug-in job references the series', async () => {
     const res = await ax.dave.request({
       url: 'api/series/111.222.333.444.555?force=1',
       method: 'delete'
     });
-    assert.equal(res.status, 400);
+    assert.equal(res.status, 409);
+    assert.equal(res.data.code, 'SERIES_IN_JOB');
   });
 
-  test('returns 400 when a clinical case references the series', async () => {
+  test('returns 409 when a clinical case references the series', async () => {
     const res = await ax.carol.request({
       url: 'api/series/111.222.333.444.888?force=1',
       method: 'delete'
     });
-    assert.equal(res.status, 400);
+    assert.equal(res.status, 409);
+    assert.equal(res.data.code, 'SERIES_IN_CASE');
   });
 });
 
@@ -638,7 +640,8 @@ describe('Delete file', () => {
     const input = new Uint8Array('abcde'.split('').map(c => c.charCodeAt(0)));
     await series.save(1, input.buffer as ArrayBuffer);
     const blocked = await ax.dave.delete(url);
-    assert.equal(blocked.status, 403);
+    assert.equal(blocked.status, 409);
+    assert.equal(blocked.data.code, 'IN_MY_LIST');
     assert.equal(blocked.data.error, "This series is in someone's my list.");
     assert.equal(await lists.countDocuments({ 'items.resourceId': uid }), 2);
     assert.equal((await dicomFileRepository.getSeries(uid)).images, '1');

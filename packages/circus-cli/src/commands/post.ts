@@ -44,11 +44,12 @@ const action: CommandAction = ({ getFetch }) => {
       resource,
       {
         method,
+        expect: 'any',
         headers: { 'Content-Type': contentType },
         body,
         // Required when the body is a stream
         duplex: 'half'
-      } as RequestInit
+      }
     );
 
     if (res.ok) {

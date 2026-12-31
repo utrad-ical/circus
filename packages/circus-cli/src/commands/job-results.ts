@@ -1,3 +1,4 @@
+import { getJson } from '../utils/api.ts';
 import type { PluginJob } from '@utrad-ical/circus-api-schema';
 import { styleText } from 'node:util';
 import type { AuthorizedFetch } from '../utils/createAuthorizedFetch.ts';
@@ -7,9 +8,7 @@ export const getJob = async (
   fetch: AuthorizedFetch,
   id: string
 ): Promise<PluginJob> =>
-  (
-    await fetch('plugin-jobs/' + encodeURIComponent(id))
-  ).json() as Promise<PluginJob>;
+  getJson<PluginJob>(fetch, 'plugin-jobs/' + encodeURIComponent(id));
 
 export const printJson = (value: unknown) => {
   if (!process.stdout.isTTY) return console.log(JSON.stringify(value));

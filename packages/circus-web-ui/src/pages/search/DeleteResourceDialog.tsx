@@ -50,7 +50,7 @@ const DeleteResourceDialog = (props: {
     }
   });
   const detail =
-    error instanceof ApiHttpError && error.response.status === 400
+    error instanceof ApiHttpError && [400, 409].includes(error.response.status)
       ? (error.response.data as { error?: string })?.error
       : undefined;
   const message = detail || (error && apiErrorMessage(error));
@@ -76,7 +76,7 @@ const DeleteResourceDialog = (props: {
         </label>
         {message && (
           <Alert variant="danger" className={styles.notice}>
-            {message === `This ${resource} is in someone's my list.`
+            {error instanceof ApiHttpError && error.code === 'IN_MY_LIST'
               ? `This ${resource} is in a My List. To delete it, check the box above and try again.`
               : message}
           </Alert>

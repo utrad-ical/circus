@@ -1,3 +1,4 @@
+import { getJson } from './api.ts';
 import type {
   PartialVolumeDescriptor,
   Series
@@ -100,8 +101,10 @@ export const fetchSeries = async <Default extends Range>(
   validateSeriesUid(seriesUid);
   let data: SeriesMetadata;
   try {
-    const res = await fetch(`series/${encodeURIComponent(seriesUid)}`);
-    data = (await res.json()) as SeriesMetadata;
+    data = await getJson<SeriesMetadata>(
+      fetch,
+      `series/${encodeURIComponent(seriesUid)}`
+    );
   } catch (err: any) {
     if (err.status === 404) throw new Error(`Series ${seriesUid} not found.`);
     if (err.status === 403 || err.status === 401)

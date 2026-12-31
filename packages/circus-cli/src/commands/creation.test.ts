@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { commandDeps, runCommand } from '../test/command.ts';
-import type { AuthorizedFetch } from '../utils/createAuthorizedFetch.ts';
+import {
+  ApiError,
+  type AuthorizedFetch
+} from '../utils/createAuthorizedFetch.ts';
 import caseCreateArgs from './case-create.args.ts';
 import caseCreate from './case-create.ts';
 import jobCreateArgs from './job-create.args.ts';
@@ -149,12 +152,14 @@ test('registers a job with priority zero and automatic and explicit series range
   );
 });
 
-const duplicateJob = Object.assign(new Error('HTTP error: 400 Bad Request'), {
-  status: 400,
-  body: JSON.stringify({
-    error: 'There is a duplicate job that is already registered.'
-  })
-});
+const duplicateJob = new ApiError(
+  409,
+  {
+    error: 'This job already exists.',
+    code: 'DUPLICATE_JOB'
+  },
+  'plugin-jobs'
+);
 
 test('reports a duplicate job without retrying when all arguments are supplied', async t => {
   const { posts, run } = setup(t, duplicateJob);

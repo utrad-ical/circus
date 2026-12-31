@@ -1,3 +1,4 @@
+import { getJson } from '../utils/api.ts';
 import {
   jobQueueState,
   jobStage,
@@ -44,11 +45,11 @@ const action: CommandAction = ({ getFetch, isInputTTY }) => {
       const jobs: PluginJob[] = [];
       let total: number;
       for (let page = 1; ; page++) {
-        const res = await fetch(
+        const result = await getJson<SearchResponse<PluginJob>>(
+          fetch,
           `plugin-job-queue?limit=${limit}&page=${page}`,
-          { signal }
+          signal
         );
-        const result = (await res.json()) as SearchResponse<PluginJob>;
         jobs.push(...result.items);
         total = result.totalItems;
         if (watch || result.items.length < limit || jobs.length >= total) break;
@@ -58,8 +59,7 @@ const action: CommandAction = ({ getFetch, isInputTTY }) => {
         return;
       }
       if (jobs.some(job => !plugins.has(job.pluginId))) {
-        const res = await fetch('plugins', { signal });
-        for (const p of (await res.json()) as Plugin[])
+        for (const p of await getJson<Plugin[]>(fetch, 'plugins', signal))
           plugins.set(
             p.pluginId,
             stripVTControlCharacters(`${p.pluginName} v${p.version}`)

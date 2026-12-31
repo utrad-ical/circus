@@ -87,9 +87,9 @@ export const useJobControls = (job: JobSummary, admin = false) => {
     onError: error => {
       if (!(error instanceof ApiHttpError) || isSessionUserChangedError(error))
         return;
-      if (error.response.status === 409)
+      if (error.code === 'JOB_ALREADY_STARTED')
         notify('This job has already started.', 'warning');
-      if (error.response.status === 422)
+      else if (error.response.status === 409 || error.response.status === 422)
         notify('This action is no longer available for the job.', 'warning');
     },
     onSuccess: (_, change) => {

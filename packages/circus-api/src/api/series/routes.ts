@@ -115,7 +115,7 @@ export const deleteSeries = defineRoute({
   query: deleteQuery,
   responseStatus: 204,
   description:
-    'Deletes a series and its images. Requires Delete in its domain. Case and job references always prevent deletion.'
+    'Deletes a series and its images. Requires Delete in its domain. Returns 409 for case or job references (SERIES_IN_CASE, SERIES_IN_JOB) or list membership (IN_MY_LIST). Only list membership can be overridden with force=1.'
 });
 
 export default defineRouteGroup({

@@ -1,3 +1,4 @@
+import { getJson, remove } from '../utils/api.ts';
 import type { MyListWithItems } from '@utrad-ical/circus-api-schema';
 import type { CommandAction } from './CommandAction.ts';
 import { printListSummary } from './mylist-show.ts';
@@ -11,8 +12,7 @@ const action: CommandAction =
     const fetch = getFetch();
     const path = 'mylists/' + encodeURIComponent(id);
     if (!yes) {
-      const res = await fetch(path);
-      printListSummary((await res.json()) as MyListWithItems);
+      printListSummary(await getJson<MyListWithItems>(fetch, path));
       const confirmed = await prompts.confirm({
         message: 'Delete this list? The items in it will remain in CIRCUS.',
         default: false
@@ -20,7 +20,7 @@ const action: CommandAction =
       if (!confirmed) return;
     }
 
-    await fetch(path, { method: 'DELETE' });
+    await remove(fetch, path);
     console.log('List deleted.');
   };
 

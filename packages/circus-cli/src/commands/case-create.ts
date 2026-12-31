@@ -1,4 +1,5 @@
-import type { CaseCreate, CaseCreated } from '@utrad-ical/circus-api-schema';
+import { create } from '../utils/api.ts';
+import { type CaseCreate, caseCreated } from '@utrad-ical/circus-api-schema';
 import getCreationInputs from '../utils/getCreationInputs.ts';
 import type { CommandAction } from './CommandAction.ts';
 
@@ -34,12 +35,7 @@ const action: CommandAction = deps => {
         .map(tag => tag.trim())
         .filter(Boolean)
     };
-    const res = await fetch('cases', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(request)
-    });
-    const { caseId } = (await res.json()) as CaseCreated;
+    const { caseId } = await create(fetch, 'cases', request, caseCreated);
     console.log(caseId);
   };
 };

@@ -1,6 +1,8 @@
-import type {
-  PluginJobCreate,
-  PluginJobCreated
+import { create } from '../utils/api.ts';
+import { ApiError } from '../utils/createAuthorizedFetch.ts';
+import {
+  type PluginJobCreate,
+  pluginJobCreated
 } from '@utrad-ical/circus-api-schema';
 import getCreationInputs from '../utils/getCreationInputs.ts';
 import { watchJob } from './job-watch.ts';
@@ -11,26 +13,6 @@ interface Options {
   priority?: number;
   watch?: boolean;
 }
-
-const isDuplicateJobError = (error: unknown) => {
-  if (
-    !(error instanceof Error) ||
-    !('status' in error) ||
-    error.status !== 400 ||
-    !('body' in error) ||
-    typeof error.body !== 'string'
-  ) {
-    return false;
-  }
-  try {
-    return (
-      JSON.parse(error.body)?.error ===
-      'There is a duplicate job that is already registered.'
-    );
-  } catch {
-    return false;
-  }
-};
 
 // Keep stdout usable for job=$(circus-cli job create --watch ...).
 const watchPrompts = (prompts: Prompts): Prompts => {
@@ -66,17 +48,18 @@ const action: CommandAction = deps => {
     const { fetch, targetId, series, interactive } = input;
     const request: PluginJobCreate = { pluginId: targetId, series, priority };
     const register = (body: PluginJobCreate) =>
-      fetch('plugin-jobs', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      });
+      create(fetch, 'plugin-jobs', body, pluginJobCreated);
 
-    let res: Response;
+    let jobId: string;
     try {
-      res = await register(request);
+      ({ jobId } = await register(request));
     } catch (error) {
-      if (!interactive || !isDuplicateJobError(error)) throw error;
+      if (
+        !interactive ||
+        !(error instanceof ApiError) ||
+        error.code !== 'DUPLICATE_JOB'
+      )
+        throw error;
       const confirmed = await prompts.confirm({
         message: 'A duplicate job already exists. Register this job anyway?',
         default: false
@@ -85,9 +68,8 @@ const action: CommandAction = deps => {
         (prompts.log ?? console.log)('Canceled.');
         return;
       }
-      res = await register({ ...request, force: true });
+      ({ jobId } = await register({ ...request, force: true }));
     }
-    const { jobId } = (await res.json()) as PluginJobCreated;
     console.log(jobId);
     if (watch) await watchJob(fetch, jobId, process.stderr);
   };

@@ -2,6 +2,7 @@ import { STATUS_CODES } from 'node:http';
 import { HTTPException } from 'hono/http-exception';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { Logger } from '@utrad-ical/circus-lib';
+import type { ApiConflictCode } from '@utrad-ical/circus-api-schema';
 import { ValidationError } from '../createValidator.ts';
 
 interface Options {
@@ -23,6 +24,9 @@ export const httpError = (
     }),
     { expose: status < 500 }
   );
+
+export const conflict = (code: ApiConflictCode, message: string) =>
+  Object.assign(httpError(409, message), { conflictCode: code });
 
 export const formatError = (
   error: unknown,
@@ -64,7 +68,10 @@ export const formatError = (
     }
     return {
       status,
-      body: { error: message },
+      body:
+        error instanceof HTTPException && 'conflictCode' in error
+          ? { error: message, code: error.conflictCode }
+          : { error: message },
       headers: error instanceof HTTPException ? error.res?.headers : undefined
     };
   }

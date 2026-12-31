@@ -34,7 +34,7 @@ export const postPluginJob = defineRoute({
   path: '/plugin-jobs',
   responseStatus: 201,
   description:
-    'Queues a CAD job. Requires executePlugin and input series from one accessible domain. Returns 422 if the inputs do not match or no runner supports the plug-in.',
+    'Queues a CAD job. Requires executePlugin and input series from one accessible domain. Returns 409 (DUPLICATE_JOB) for a duplicate unless force is true, or 422 if the inputs do not match or no runner supports the plug-in.',
   request: pluginJobCreate,
   response: pluginJobCreated
 });
@@ -44,7 +44,7 @@ export const patchPluginJob = defineRoute({
   path: '/plugin-jobs/:jobId',
   responseStatus: 204,
   description:
-    'Use executePlugin to cancel your own job. Use manageJobs to cancel any job, change the priority of a queued job or invalidate a finished job. Cancellation returns 409 if stopping the job requires kill: true.',
+    'Use executePlugin to cancel your own job. Use manageJobs to cancel any job, change the priority of a queued job or invalidate a finished job. Cancellation returns 409 (JOB_ALREADY_STARTED) if stopping the job requires kill: true.',
   requiredPluginPrivilege: 'readPlugin',
   requiredSeriesDomainCheck: true,
   request: pluginJobPatch

@@ -1,5 +1,5 @@
 import type { Models } from '../interface.ts';
-import { httpError } from '../middleware/errorHandler.ts';
+import { conflict } from '../middleware/errorHandler.ts';
 
 /** Run in the transaction that deletes the resource. */
 export const prepareForDeletion = async (
@@ -12,7 +12,7 @@ export const prepareForDeletion = async (
   if (!force) {
     if (await models.myList.findAsCursor(filter).hasNext()) {
       const name = resourceType === 'series' ? 'series' : 'case';
-      throw httpError(403, `This ${name} is in someone's my list.`);
+      throw conflict('IN_MY_LIST', `This ${name} is in someone's my list.`);
     }
     return;
   }

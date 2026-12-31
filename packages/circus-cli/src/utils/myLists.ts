@@ -1,3 +1,4 @@
+import { getJson } from './api.ts';
 import type {
   LoginInfoFull,
   MyListResourceType
@@ -17,7 +18,7 @@ export type ListInfo = Pick<LoginInfoFull, 'myLists' | 'sharedMyLists'>;
 
 export const getLists = async (fetch: AuthorizedFetch, info?: ListInfo) => {
   const { myLists, sharedMyLists } =
-    info ?? ((await (await fetch('login-info/full')).json()) as ListInfo);
+    info ?? (await getJson<ListInfo>(fetch, 'login-info/full'));
   return [
     ...myLists.map(list => ({ ...list, owner: null })),
     ...sharedMyLists.map(({ owner, sharedMyList }) => ({

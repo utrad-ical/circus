@@ -241,27 +241,29 @@ export const createJobManager = (options: unknown, deps: Dependencies) => {
       kill = false
     ): Promise<'accepted' | 'requiresKill' | 'unavailable'> {
       const now = new Date();
-      const queued = await jobs.updateOne(
-        { jobId, status: 'in_queue' },
-        {
-          $set: { status: 'cancelled', finishedAt: now, updatedAt: now }
-        }
-      );
-      if (queued.matchedCount) return 'accepted';
+      const cancelQueued = async (): Promise<'accepted' | 'unavailable'> => {
+        const queued = await jobs.updateOne(
+          { jobId, status: 'in_queue' },
+          { $set: { status: 'cancelled', finishedAt: now, updatedAt: now } }
+        );
+        return queued.matchedCount ? 'accepted' : 'unavailable';
+      };
+      if ((await cancelQueued()) === 'accepted') return 'accepted';
       const running = {
         jobId,
         status: 'processing' as const,
         'execution.phase': { $in: ['preparing', 'submitting', 'running'] },
         'execution.cancelRequested': { $ne: true }
       };
+      // A busy runner may have returned the job to the queue between checks.
       if (!kill) {
         const job = await jobs.findOne(running, { projection: { _id: 1 } });
-        return job ? 'requiresKill' : 'unavailable';
+        return job ? 'requiresKill' : cancelQueued();
       }
       const requested = await jobs.updateOne(running, {
         $set: { 'execution.cancelRequested': true, updatedAt: now }
       });
-      if (!requested.matchedCount) return 'unavailable';
+      if (!requested.matchedCount) return cancelQueued();
       const task = active.get(jobId);
       if (task) {
         // A checkpoint response already in flight can predate this request.

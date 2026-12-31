@@ -20,7 +20,9 @@ const action: CommandAction = ({ getFetch }) => {
         ? createSpinner(`Downloading blob ${hash} to ${out}`)
         : null;
       try {
-        const res = await fetch(`blob/${hash}`);
+        const res = await fetch(`blob/${hash}`, {
+          expect: { status: 200, type: 'application/octet-stream' }
+        });
         const dest = openDest();
         await pipeline(Readable.fromWeb(res.body!), dest, {
           end: dest !== process.stdout

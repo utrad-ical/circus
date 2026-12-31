@@ -1,3 +1,5 @@
+import { getJson, remove } from '../utils/api.ts';
+import { ApiError } from '../utils/createAuthorizedFetch.ts';
 import type { CaseDetail, Series } from '@utrad-ical/circus-api-schema';
 import { validateSeriesUid } from '../utils/seriesSelector.ts';
 import type { CommandAction } from './CommandAction.ts';
@@ -16,9 +18,8 @@ const action =
     const fetch = getFetch();
     const path = (isSeries ? 'series/' : 'cases/') + encodeURIComponent(id);
     if (!yes) {
-      const res = await fetch(path);
-      if (isSeries) printSeriesSummary((await res.json()) as Series);
-      else printCaseSummary((await res.json()) as CaseDetail);
+      if (isSeries) printSeriesSummary(await getJson<Series>(fetch, path));
+      else printCaseSummary(await getJson<CaseDetail>(fetch, path));
       const target = isSeries
         ? 'this series and all its DICOM images'
         : 'this case and all its revisions';
@@ -32,17 +33,9 @@ const action =
     }
 
     try {
-      await fetch(path + (force ? '?force=1' : ''), { method: 'DELETE' });
+      await remove(fetch, path + (force ? '?force=1' : ''));
     } catch (error) {
-      if (
-        !force &&
-        error instanceof Error &&
-        'status' in error &&
-        error.status === 403 &&
-        'body' in error &&
-        typeof error.body === 'string' &&
-        error.body.includes(`This ${resource} is in someone's my list.`)
-      )
+      if (!force && error instanceof ApiError && error.code === 'IN_MY_LIST')
         throw new Error(
           `This ${resource} is in a My List. Use --force to delete it and remove it from all users' My Lists.`
         );

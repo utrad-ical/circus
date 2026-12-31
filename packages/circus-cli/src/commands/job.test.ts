@@ -1,3 +1,4 @@
+import { ApiError } from '../utils/createAuthorizedFetch.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { captureExitCode, commandDeps, runCommand } from '../test/command.ts';
@@ -15,9 +16,13 @@ test('cancel never escalates to kill and continues with the other jobs', async t
     getFetch: () => async (url, init) => {
       requests.push([url, JSON.parse(String(init?.body))]);
       if (url.endsWith('/queued')) return new Response(null, { status: 204 });
-      throw Object.assign(new Error(), {
-        status: url.endsWith('/running') ? 409 : 422
-      });
+      if (url.endsWith('/running'))
+        throw new ApiError(
+          409,
+          { error: 'Already running.', code: 'JOB_ALREADY_STARTED' },
+          url
+        );
+      throw new ApiError(422, {}, url);
     }
   });
   const ids = ['running', 'finished', 'queued'];

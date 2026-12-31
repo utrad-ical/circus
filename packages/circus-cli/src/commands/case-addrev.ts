@@ -1,3 +1,4 @@
+import { jsonBody } from '../utils/api.ts';
 import type {
   CaseDetail,
   CaseRevision,
@@ -146,8 +147,8 @@ const action: CommandAction = ({ getFetch, prompts }) => {
         `cases/${caseId}/revision`,
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(newRev)
+          ...jsonBody(newRev),
+          expect: { status: 201, type: null }
         }
       );
     }

@@ -1,3 +1,4 @@
+import { getJson } from './api.ts';
 import type { LoginInfoFull } from '@utrad-ical/circus-api-schema';
 import type { CommandDeps, Prompts } from '../commands/CommandAction.ts';
 import {
@@ -68,8 +69,7 @@ const getCreationInputs = async (
   }
 
   const fetch = getFetch();
-  const response = await fetch('login-info/full');
-  const user = (await response.json()) as LoginInfoFull;
+  const user = await getJson<LoginInfoFull>(fetch, 'login-info/full');
   const targetId = await resolveTarget(
     options.getTargets(user),
     options,

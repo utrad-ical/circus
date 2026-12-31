@@ -4,11 +4,7 @@ export const readSse = async function* (
   response: Response,
   onHeartbeat?: () => void
 ) {
-  if (
-    !response.body ||
-    !response.headers.get('content-type')?.startsWith('text/event-stream')
-  )
-    throw new Error('Expected an event stream.');
+  if (!response.body) throw new Error('Expected an event stream.');
   const decoder = new TextDecoder();
   let buffer = '';
   let type = 'message';

@@ -1,6 +1,7 @@
-import type {
-  MyListItemsPatch,
-  MyListItemsPatched
+import { jsonBody, readReceipt } from '../utils/api.ts';
+import {
+  type MyListItemsPatch,
+  myListItemsPatched
 } from '@utrad-ical/circus-api-schema';
 import readIds from '../utils/readIds.ts';
 import type { CommandAction } from './CommandAction.ts';
@@ -18,14 +19,10 @@ const action =
       `mylists/${encodeURIComponent(listId)}/items`,
       {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          operation,
-          resourceIds
-        } satisfies MyListItemsPatch)
+        ...jsonBody({ operation, resourceIds } satisfies MyListItemsPatch)
       }
     );
-    const { changedCount } = (await response.json()) as MyListItemsPatched;
+    const { changedCount } = await readReceipt(response, myListItemsPatched);
     console.log(
       `${operation === 'add' ? 'Added' : 'Removed'} ${changedCount} of ${resourceIds.length} items.`
     );

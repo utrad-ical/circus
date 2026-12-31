@@ -1,13 +1,18 @@
-import type {
-  LoginInfoFull,
-  SeriesImportSummary
+import { getJson, readReceipt } from '../utils/api.ts';
+import {
+  type LoginInfoFull,
+  type SeriesImportSummary,
+  seriesImportSummary
 } from '@utrad-ical/circus-api-schema';
 import { promises as fs, createReadStream } from 'node:fs';
 import * as path from 'node:path';
 import { Readable } from 'node:stream';
 import { styleText } from 'node:util';
 import { createTarPacker } from 'modern-tar';
-import type { AuthorizedFetch } from '../utils/createAuthorizedFetch.ts';
+import {
+  ApiError,
+  type AuthorizedFetch
+} from '../utils/createAuthorizedFetch.ts';
 import createSpinner from '../utils/createSpinner.ts';
 import multipartBody, { type MultipartFile } from '../utils/multipartBody.ts';
 import watchProgress from '../utils/watchProgress.ts';
@@ -114,8 +119,7 @@ const chooseDomain = async (
   fetch: AuthorizedFetch,
   { prompts, isInputTTY }: Pick<CommandDeps, 'prompts' | 'isInputTTY'>
 ) => {
-  const res = await fetch('login-info/full');
-  const info = (await res.json()) as LoginInfoFull;
+  const info = await getJson<LoginInfoFull>(fetch, 'login-info/full');
   // Earlier servers allowed uploads to every readable domain.
   const { writeDomains: domains = info.domains, defaultDomain } = info;
   if (!domains.length)
@@ -194,25 +198,20 @@ const action: CommandAction = deps => {
           `series/domain/${encodeURIComponent(domain)}${params}`,
           {
             method: 'POST',
+            expect: { status: 201, type: 'application/json' },
             headers: { 'Content-Type': contentType },
             body,
             duplex: 'half'
-          } as RequestInit
+          }
         );
-        summary = (await res.json()) as SeriesImportSummary;
-      } catch (err: any) {
-        // 400 (no DICOM files) and 422 (some failed) have the summary
+        summary = await readReceipt(res, seriesImportSummary);
+      } catch (err) {
+        // The server also returns an import summary for skipped or failed files.
         const parsed =
-          err.status === 400 || err.status === 422
-            ? (() => {
-                try {
-                  return JSON.parse(err.body) as SeriesImportSummary;
-                } catch {
-                  return undefined;
-                }
-              })()
+          err instanceof ApiError && (err.status === 400 || err.status === 422)
+            ? seriesImportSummary.safeParse(err.data).data
             : undefined;
-        if (typeof parsed?.imported !== 'number') {
+        if (!parsed) {
           spinner.stop('Upload failed.', true);
           throw err;
         }

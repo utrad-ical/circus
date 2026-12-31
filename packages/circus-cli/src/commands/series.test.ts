@@ -1,3 +1,4 @@
+import { ApiError } from '../utils/createAuthorizedFetch.ts';
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -64,14 +65,15 @@ test('uploads loose files and archives in batches and reports partial failure', 
           new Uint8Array(await file.arrayBuffer()),
           archiveBytes
         );
-        throw Object.assign(new Error('HTTP 422'), {
-          status: 422,
-          body: JSON.stringify({
+        throw new ApiError(
+          422,
+          {
             imported: 1,
             skipped: [],
             errors: [{ file: 'broken.dcm', reason: 'Invalid DICOM' }]
-          })
-        });
+          },
+          resource
+        );
       }
       assert.equal(file.name, 'circus-cli-upload.tar.gz');
       const [entry] = await unpackTar(gunzipSync(await file.arrayBuffer()));

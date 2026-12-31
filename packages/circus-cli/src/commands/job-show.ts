@@ -1,3 +1,4 @@
+import { getJson } from '../utils/api.ts';
 import {
   jobStage,
   type Plugin,
@@ -16,8 +17,10 @@ import { followJobLog } from './job-watch.ts';
 
 const overview = async (fetch: AuthorizedFetch, job: PluginJob) => {
   const { jobId, pluginId, series, status, execution, autoRun } = job;
-  const pluginResponse = await fetch('plugins/' + encodeURIComponent(pluginId));
-  const plugin = (await pluginResponse.json()) as Plugin;
+  const plugin = await getJson<Plugin>(
+    fetch,
+    'plugins/' + encodeURIComponent(pluginId)
+  );
   const color = {
     finished: 'green',
     failed: 'red',
@@ -54,8 +57,10 @@ const overview = async (fetch: AuthorizedFetch, job: PluginJob) => {
   console.log(styleText('bold', '\nInput series'));
   for (const [i, input] of series.entries()) {
     const { seriesUid, partialVolumeDescriptor: range } = input;
-    const response = await fetch('series/' + encodeURIComponent(seriesUid));
-    const info = (await response.json()) as Series;
+    const info = await getJson<Series>(
+      fetch,
+      'series/' + encodeURIComponent(seriesUid)
+    );
     const description = [
       info.modality,
       info.seriesDescription,

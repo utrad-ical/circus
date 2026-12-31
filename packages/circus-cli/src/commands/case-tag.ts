@@ -1,3 +1,4 @@
+import { patch } from '../utils/api.ts';
 import type { CaseTagsPatch } from '@utrad-ical/circus-api-schema';
 import readIds from '../utils/readIds.ts';
 import type { CommandAction } from './CommandAction.ts';
@@ -36,15 +37,11 @@ const action =
         if (!confirmed) return;
       }
 
-      await getFetch()('cases/tags', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          operation: operation === 'clear' ? 'set' : operation,
-          tags,
-          caseIds
-        } satisfies CaseTagsPatch)
-      });
+      await patch(getFetch(), 'cases/tags', {
+        operation: operation === 'clear' ? 'set' : operation,
+        tags,
+        caseIds
+      } satisfies CaseTagsPatch);
       console.log(`Updated tags for ${count}.`);
     };
 

@@ -1,3 +1,4 @@
+import { getJson } from './api.ts';
 import type { PartialVolumeDescriptor } from '@utrad-ical/circus-api-schema';
 import { stripVTControlCharacters as plain, styleText } from 'node:util';
 import type { CommandAction } from '../commands/CommandAction.ts';
@@ -23,10 +24,13 @@ export const showSummary =
   ): CommandAction =>
   ({ getFetch, isInputTTY }) =>
   async (id: string, { json }: { json?: boolean }) => {
-    const response = await getFetch()(resource + '/' + encodeURIComponent(id));
+    const item = await getJson<T>(
+      getFetch(),
+      resource + '/' + encodeURIComponent(id)
+    );
     if (json || !isInputTTY || !process.stdout.isTTY) {
-      console.log(await response.text());
+      console.log(JSON.stringify(item));
       return;
     }
-    summary((await response.json()) as T);
+    summary(item);
   };

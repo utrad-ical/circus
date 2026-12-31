@@ -1,7 +1,8 @@
-import type {
-  ProgressCreated,
-  ProgressEvent
+import {
+  progressCreated,
+  type ProgressEvent
 } from '@utrad-ical/circus-api-schema';
+import { create } from './api.ts';
 import { readSse } from './readSse.ts';
 import type { AuthorizedFetch } from './createAuthorizedFetch.ts';
 
@@ -26,17 +27,13 @@ const watchProgress = async (
   const noWait = async () => {};
   let progressId: string;
   try {
-    const res = await fetch('progress', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: '{}'
-    });
-    ({ progressId } = (await res.json()) as ProgressCreated);
+    ({ progressId } = await create(fetch, 'progress', {}, progressCreated));
   } catch {
     return { stop, wait: noWait };
   }
   const ended = (async () => {
     const res = await fetch(`progress/${progressId}`, {
+      expect: { status: 200, type: 'text/event-stream' },
       signal: abortController.signal
     });
     for await (const { type, data } of readSse(res)) {

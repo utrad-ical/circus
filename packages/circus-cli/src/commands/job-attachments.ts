@@ -1,3 +1,4 @@
+import { getJson } from '../utils/api.ts';
 import { promises as fs } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { stripVTControlCharacters } from 'node:util';
@@ -10,7 +11,7 @@ const base = (id: string) =>
 export const listAttachments = async (
   fetch: AuthorizedFetch,
   id: string
-): Promise<string[]> => (await fetch(base(id))).json() as Promise<string[]>;
+): Promise<string[]> => getJson<string[]>(fetch, base(id));
 
 export const downloadAttachment = async (
   fetch: AuthorizedFetch,
@@ -23,13 +24,13 @@ export const downloadAttachment = async (
     throw new Error('Specify a relative attachment path.');
   const url = base(id) + '/' + parts.map(encodeURIComponent).join('/');
   if (!out) {
-    const res = await fetch(url);
+    const res = await fetch(url, { expect: { status: 200 } });
     if (res.body) await pipeline(res.body, process.stdout, { end: false });
     return;
   }
   const file = await fs.open(out, 'wx');
   try {
-    const res = await fetch(url);
+    const res = await fetch(url, { expect: { status: 200 } });
     if (!res.body) throw new Error('Empty download response.');
     await pipeline(res.body, file.createWriteStream());
   } catch (err) {

@@ -28,8 +28,10 @@ const action: CommandAction = ({ getFetch }) => {
     const fetch = getFetch();
 
     const res = pretty
-      ? await fetchWithSpinner(fetch, `Fetching ${resource}`, resource)
-      : await fetch(resource);
+      ? await fetchWithSpinner(fetch, `Fetching ${resource}`, resource, {
+          expect: 'any'
+        })
+      : await fetch(resource, { expect: 'any' });
     if (res.body === null) return;
 
     if (

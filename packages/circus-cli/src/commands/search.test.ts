@@ -105,3 +105,40 @@ test('rejects unknown options and extra arguments', async () => {
     /too many arguments/
   );
 });
+
+test('all pages keep the list, filter and stable sort across tied timestamps', async t => {
+  const log = t.mock.method(console, 'log', () => {});
+  const pages: number[] = [];
+  const deps = commandDeps({
+    getFetch: () => async path => {
+      const url = new URL(path, 'http://localhost/');
+      assert.equal(url.pathname, '/series/list/l1');
+      assert.equal(
+        url.searchParams.get('sort'),
+        '{"addedToListAt":-1,"seriesUid":1}'
+      );
+      assert.equal(url.searchParams.get('filter'), '{"modality":"CT"}');
+      const page = Number(url.searchParams.get('page'));
+      pages.push(page);
+      return Response.json({
+        page,
+        totalItems: 3,
+        items: (page === 1 ? ['1', '2'] : ['3']).map(seriesUid => ({
+          seriesUid
+        }))
+      });
+    }
+  });
+  await runCommand(
+    'series',
+    seriesSearchArgs,
+    seriesSearch,
+    ['modality:CT', '--mylist', 'l1', '--all', '--ids', '--limit', '2'],
+    deps
+  );
+  assert.deepEqual(pages, [1, 2]);
+  assert.deepEqual(
+    log.mock.calls.map(c => c.arguments[0]),
+    ['1', '2', '3']
+  );
+});

@@ -3,6 +3,8 @@ import type {
   Series
 } from '@utrad-ical/circus-api-schema';
 import { Separator } from '@inquirer/prompts';
+import { browseSeries, chooseSeriesList } from './browseSeries.ts';
+import type { ListInfo } from './myLists.ts';
 import type { Prompts } from '../commands/CommandAction.ts';
 import * as mr from 'multi-integer-range';
 import type { AuthorizedFetch } from './createAuthorizedFetch.ts';
@@ -166,22 +168,16 @@ const askRange = async <Default extends Range>(
   return parseRange(text, series.images) as ImageRange;
 };
 
-/** Asks a new series; returns undefined if the UID is left empty */
-const askSeries = async <Default extends Range>(
+const enterUid = async <Default extends Range>(
   fetch: AuthorizedFetch,
-  selected: SelectedSeries<Default>[],
   getDefaultRange: GetDefaultRange<Default>,
-  { input, confirm, log = console.log }: Prompts
+  input: Prompts['input']
 ) => {
   let series: SelectedSeries<Default> | undefined;
-  const emptyLabel = selected.length ? 'go back' : 'cancel';
   await input({
-    message: `Series UID (empty to ${emptyLabel}):`,
+    message: 'Series UID (empty to go back):',
     validate: async value => {
-      if (!value.trim()) {
-        series = undefined;
-        return true;
-      }
+      if (!value.trim()) return true;
       try {
         series = await fetchSeries(fetch, value.trim(), getDefaultRange);
         return true;
@@ -190,9 +186,55 @@ const askSeries = async <Default extends Range>(
       }
     }
   });
-  if (!series) return undefined;
-  const { seriesUid, studyUid } = series;
+  return series;
+};
+
+const askSeries = async <Default extends Range>(
+  fetch: AuthorizedFetch,
+  selected: SelectedSeries<Default>[],
+  { getDefaultRange, prompts, listInfo }: EditSeriesOptions<Default>
+) => {
+  const { input, confirm, log = console.log } = prompts;
   const primary = selected[0];
+  let series: SelectedSeries<Default> | undefined;
+  while (!series) {
+    const source = await prompts.select({
+      message: primary ? 'Add a series:' : 'Select a series:',
+      choices: [
+        ...(primary ? [{ name: 'From the same study', value: 'study' }] : []),
+        { name: 'Search', value: 'search' },
+        { name: 'Choose from My Lists', value: 'list' },
+        { name: 'Enter a Series UID', value: 'uid' },
+        { name: primary ? 'Back' : 'Cancel', value: 'back' }
+      ]
+    });
+    if (source === 'back') return;
+    if (source === 'uid') {
+      series = await enterUid(fetch, getDefaultRange, input);
+      continue;
+    }
+    const mylist =
+      source === 'list'
+        ? await chooseSeriesList(fetch, prompts, listInfo)
+        : undefined;
+    if (source === 'list' && !mylist) continue;
+    const item = await browseSeries(fetch, prompts, {
+      mylist,
+      studyUid: source === 'study' ? primary.studyUid : undefined
+    });
+    if (item) {
+      const { seriesUid, studyUid, images, modality, seriesDescription } = item;
+      series = {
+        seriesUid,
+        studyUid,
+        images,
+        modality,
+        seriesDescription,
+        range: getDefaultRange(images)
+      };
+    }
+  }
+  const { seriesUid, studyUid } = series;
   if (primary && primary.studyUid !== studyUid) {
     const accepted = await confirm({
       message: 'Add the series with a different Study UID?',
@@ -217,6 +259,7 @@ interface EditSeriesOptions<Default extends Range> {
   /** The maximum number of series */
   max?: number;
   prompts: Prompts;
+  listInfo?: ListInfo;
   getDefaultRange: GetDefaultRange<Default>;
 }
 
@@ -234,7 +277,7 @@ export const editSeriesList = async <Default extends Range>(
   const list = [...initial];
   while (true) {
     if (!list.length) {
-      const series = await askSeries(fetch, list, getDefaultRange, prompts);
+      const series = await askSeries(fetch, list, options);
       if (!series) return undefined;
       list.push(series);
       continue;
@@ -259,7 +302,7 @@ export const editSeriesList = async <Default extends Range>(
     if (action === 'submit') return list;
     if (action === 'cancel') return undefined;
     if (action === 'add') {
-      const series = await askSeries(fetch, list, getDefaultRange, prompts);
+      const series = await askSeries(fetch, list, options);
       if (series) list.push(series);
       continue;
     }

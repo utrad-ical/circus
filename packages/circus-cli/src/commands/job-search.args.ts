@@ -6,6 +6,9 @@ export default searchArgs(
   pluginJobSearchFields,
   `
         Examples:
+          # Finished jobs in a My List
+          circus-cli job search 'status:finished' --mylist abc123 --all --ids
+
           # Failed jobs in the last 2 weeks
           circus-cli job search 'status:failed createdAt:>=-2w'
 

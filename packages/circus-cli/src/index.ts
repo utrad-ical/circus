@@ -49,6 +49,12 @@ import jobWatch from './commands/job-watch.ts';
 import jobWatchArgs from './commands/job-watch.args.ts';
 import jobSearch from './commands/job-search.ts';
 import jobSearchArgs from './commands/job-search.args.ts';
+import mylistCreate from './commands/mylist-create.ts';
+import mylistCreateArgs from './commands/mylist-create.args.ts';
+import mylistItems from './commands/mylist-items.ts';
+import mylistItemsArgs from './commands/mylist-items.args.ts';
+import mylistList from './commands/mylist-list.ts';
+import mylistListArgs from './commands/mylist-list.args.ts';
 import mylistShow from './commands/mylist-show.ts';
 import mylistShowArgs from './commands/mylist-show.args.ts';
 import patch from './commands/patch.ts';
@@ -138,8 +144,14 @@ const commandGroups: {
   },
   {
     name: 'mylist',
-    description: 'Work with mylists',
-    commands: [[mylistShowArgs, mylistShow]]
+    description: 'Manage My Lists and their items',
+    commands: [
+      [mylistListArgs, mylistList],
+      [mylistShowArgs, mylistShow],
+      [mylistCreateArgs, mylistCreate],
+      [mylistItemsArgs('add'), mylistItems('add')],
+      [mylistItemsArgs('remove'), mylistItems('remove')]
+    ]
   }
 ];
 

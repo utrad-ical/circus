@@ -1,19 +1,13 @@
-import type { Command } from 'commander';
-import formatHelp from '../utils/formatHelp.ts';
+import { type Command, Option } from 'commander';
 
-export default (program: Command) => {
-  return program
+export default (program: Command) =>
+  program
     .command('show')
-    .description('Show all mylists')
+    .description('Show a My List and its item IDs')
+    .argument('<list-id>', 'My List ID')
+    .option('--ids', 'print only the IDs, one per line')
+    .addOption(new Option('--json', 'print the list as JSON').conflicts('ids'))
     .addHelpText(
       'after',
-      formatHelp`
-        This command lists the user's mylists.
-
-        Hint:
-          After retreiving the myListId with this command, you can get the list of resource IDs like so:
-
-          circus-cli api get mylists/<myListId> | jq -r .resourceIds[]
-      `
+      '\nThis includes all item IDs. Use search --mylist <list-id> to find readable items.'
     );
-};

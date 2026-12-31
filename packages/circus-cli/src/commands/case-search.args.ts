@@ -13,7 +13,7 @@ export default searchArgs(
           circus-cli case search 'updatedAt:today -tag:excluded'
 
           # Export the found cases
-          circus-cli case search 'tag:done' --ids --limit 200 > ids.txt
+          circus-cli case search 'tag:done' --all --ids > ids.txt
           circus-cli case export --ids-from ids.txt
   `
 );

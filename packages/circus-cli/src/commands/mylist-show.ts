@@ -1,35 +1,24 @@
-import type { MyList } from '@utrad-ical/circus-api-schema';
-import easyTable from 'easy-table';
-import { fetchWithSpinner } from '../utils/createAuthorizedFetch.ts';
+import type { MyListWithItems } from '@utrad-ical/circus-api-schema';
+import { stripVTControlCharacters, styleText } from 'node:util';
+import { typeLabel } from '../utils/myLists.ts';
 import type { CommandAction } from './CommandAction.ts';
 
-const action: CommandAction = ({ getFetch }) => {
-  return async () => {
-    const fetch = getFetch();
-
-    const res = await fetchWithSpinner(
-      fetch,
-      "Fetching user's my lists",
-      'mylists'
-    );
-
-    const myLists = (await res.json()) as MyList[];
-    const dispList = myLists
-      .sort((a, b) => a.resourceType.localeCompare(b.resourceType))
-      .map(l => ({
-        'resource type': l.resourceType,
-        'list ID': l.myListId,
-        name: l.name,
-        created: l.createdAt
-      }));
-
-    if (dispList.length === 0) {
-      console.log('This user has no my list yet.');
-    } else {
-      console.log(easyTable.print(dispList));
+const action: CommandAction =
+  ({ getFetch }) =>
+  async (id: string, { ids, json }) => {
+    const response = await getFetch()('mylists/' + encodeURIComponent(id));
+    const list = (await response.json()) as MyListWithItems;
+    if (json) {
+      console.log(JSON.stringify(list, null, 2));
+      return;
     }
-    return;
+    if (!ids) {
+      const name = styleText('bold', stripVTControlCharacters(list.name));
+      console.log(
+        `${name} · ${typeLabel(list.resourceType)} · ${list.resourceIds.length} items`
+      );
+    }
+    for (const item of list.resourceIds) console.log(item);
   };
-};
 
 export default action;

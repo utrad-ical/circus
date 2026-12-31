@@ -84,6 +84,7 @@ const getCreationInputs = async (
   const selected = interactive
     ? await editSeriesList(fetch, initial, {
         submitLabel: options.submitLabel,
+        listInfo: user,
         prompts,
         getDefaultRange
       })

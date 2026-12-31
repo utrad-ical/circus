@@ -13,7 +13,8 @@ import { Executer, JobId, PluginRenderer } from './SearchResultRenderer.tsx';
 import { useUrlList } from '#utils/searchList.ts';
 import { listPages } from '#utils/searchPresets.ts';
 import SearchResultsView from '#components/SearchResultsView.tsx';
-import { JobActions, JobPriority, jobStage } from '../JobControls.tsx';
+import { jobStage } from '@utrad-ical/circus-api-schema';
+import { JobActions, JobPriority } from '../JobControls.tsx';
 
 const useAnyPlugin = (pluginId: string) =>
   useSuspenseQuery(allPluginsQuery()).data.find(p => p.pluginId === pluginId);

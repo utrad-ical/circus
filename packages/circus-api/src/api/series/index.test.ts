@@ -1,4 +1,5 @@
 import type { TestQueryParams } from '../../test/util-http.ts';
+import type { ModelEntries } from '../../interface.ts';
 import assert from 'node:assert/strict';
 import {
   describe,
@@ -577,7 +578,7 @@ describe('Delete', () => {
 
   test('requires Delete in the series domain even for a server administrator', async () => {
     const url = 'api/series/222.222.333.444.777';
-    assert.equal((await ax.dave.delete(url)).status, 403);
+    assert.equal((await ax.dave.delete(url + '?force=1')).status, 403);
     assert.equal((await ax.frank.delete(url)).status, 403);
   });
 
@@ -603,7 +604,7 @@ describe('Delete', () => {
 
   test('returns 400 when a plug-in job references the series', async () => {
     const res = await ax.dave.request({
-      url: 'api/series/111.222.333.444.555',
+      url: 'api/series/111.222.333.444.555?force=1',
       method: 'delete'
     });
     assert.equal(res.status, 400);
@@ -611,7 +612,7 @@ describe('Delete', () => {
 
   test('returns 400 when a clinical case references the series', async () => {
     const res = await ax.carol.request({
-      url: 'api/series/111.222.333.444.888',
+      url: 'api/series/111.222.333.444.888?force=1',
       method: 'delete'
     });
     assert.equal(res.status, 400);
@@ -623,18 +624,28 @@ describe('Delete file', () => {
     await setUpMongoFixture(apiTest.database.db, ['series']);
   });
 
-  test('deletes a single DICOM file', async () => {
+  test('requires force to delete a listed series and removes it from all My Lists', async () => {
     const dicomFileRepository = apiTest.dicomFileRepository;
-    const series = await dicomFileRepository.getSeries('222.333.444.555.666');
+    const uid = '222.333.444.555.666';
+    const url = 'api/series/' + uid;
+    const lists =
+      apiTest.database.db.collection<ModelEntries['myList']>('myLists');
+    await lists.updateMany(
+      { resourceType: 'series' },
+      { $push: { items: { resourceId: uid, createdAt: new Date() } } }
+    );
+    const series = await dicomFileRepository.getSeries(uid);
     const input = new Uint8Array('abcde'.split('').map(c => c.charCodeAt(0)));
     await series.save(1, input.buffer as ArrayBuffer);
-    const res = await ax.dave.request({
-      url: 'api/series/222.333.444.555.666',
-      method: 'delete'
-    });
-    assert.equal(res.status, 204);
-    const series2 = await dicomFileRepository.getSeries('222.333.444.555.666');
-    assert.equal(series2.images, '');
+    const blocked = await ax.dave.delete(url);
+    assert.equal(blocked.status, 403);
+    assert.equal(blocked.data.error, "This series is in someone's my list.");
+    assert.equal(await lists.countDocuments({ 'items.resourceId': uid }), 2);
+    assert.equal((await dicomFileRepository.getSeries(uid)).images, '1');
+
+    assert.equal((await ax.dave.delete(url + '?force=1')).status, 204);
+    assert.equal(await lists.countDocuments({ 'items.resourceId': uid }), 0);
+    assert.equal((await dicomFileRepository.getSeries(uid)).images, '');
   });
 
   test('returns 404 when deleting a nonexistent series', async () => {

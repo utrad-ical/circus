@@ -1,3 +1,4 @@
+import { prepareForDeletion } from '../../mylist/prepareForDeletion.ts';
 import { attachMyListIds } from '../../mylist/attachMyListIds.ts';
 import { changeSeriesDomain } from '../../changeSeriesDomain.ts';
 import { assertVolumeDownload } from '../../privilegeUtils.ts';
@@ -314,6 +315,12 @@ export const handleDelete: RouteMiddleware<typeof routes.deleteSeries> = ({
           'There is a case associated with this series.'
         );
 
+      await prepareForDeletion(
+        models,
+        'series',
+        uid,
+        ctx.var.query.force === '1'
+      );
       const result = await models.series.deleteOne({ seriesUid: uid });
       if (result.deletedCount !== 1) throw httpError(status.NOT_FOUND);
     });

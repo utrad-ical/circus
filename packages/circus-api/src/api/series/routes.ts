@@ -1,3 +1,4 @@
+import { deleteQuery } from '../../schemas/deleteQuery.ts';
 import { z } from 'zod';
 import { searchQuery, listSearchQuery } from '../../schemas/searchQuery.ts';
 import { defineRoute, defineRouteGroup, route } from '../../defineRoute.ts';
@@ -111,8 +112,10 @@ export const deleteSeries = defineRoute({
   verb: 'delete',
   path: '/series/:seriesUid',
   internal: true,
+  query: deleteQuery,
+  responseStatus: 204,
   description:
-    'Deletes the specified series. Requires Delete permission in its domain.'
+    'Deletes a series and its images. Requires Delete in its domain. Case and job references always prevent deletion.'
 });
 
 export default defineRouteGroup({

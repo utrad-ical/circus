@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { deleteQuery } from '../../schemas/deleteQuery.ts';
 import { searchQuery, listSearchQuery } from '../../schemas/searchQuery.ts';
 import { defineRoute, defineRouteGroup, route } from '../../defineRoute.ts';
 import { searchResultOf } from '../../schemas/derive.ts';
@@ -99,12 +99,7 @@ export const patchTags = defineRoute({
 export const deleteCase = defineRoute({
   verb: 'delete',
   path: '/cases/:caseId',
-  query: z.strictObject({
-    force: z
-      .literal('1')
-      .optional()
-      .describe('Also remove the case from every list that contains it.')
-  }),
+  query: deleteQuery,
   responseStatus: 204,
   description:
     'Deletes the case and all its revisions. Requires Moderate. By default, deletion fails if the case is in a list.',

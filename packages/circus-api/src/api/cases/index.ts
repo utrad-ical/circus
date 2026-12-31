@@ -1,3 +1,4 @@
+import { prepareForDeletion } from '../../mylist/prepareForDeletion.ts';
 import { attachMyListIds } from '../../mylist/attachMyListIds.ts';
 import { httpError } from '../../middleware/errorHandler.ts';
 import status from 'http-status';
@@ -432,29 +433,15 @@ export const handleDelete: RouteMiddleware<typeof routes.deleteCase> = ({
 }) => {
   return async ctx => {
     const caseId = ctx.req.param().caseId;
-    const urlQuery = ctx.var.query;
-    if (urlQuery.force === '1') {
-      await transactionManager.withTransaction(async models => {
-        const targetMyLists = await models.myList.findAll({
-          'items.resourceId': caseId
-        });
-        for (const targetMyList of targetMyLists) {
-          const items = targetMyList.items.filter(i => i.resourceId !== caseId);
-          await models.myList.modifyOne(targetMyList.myListId, { items });
-        }
-        await models.clinicalCase.deleteOne({ caseId });
-      });
-    } else {
-      await transactionManager.withTransaction(async models => {
-        const isInMyList = await models.myList
-          .findAsCursor({ 'items.resourceId': caseId })
-          .hasNext();
-        if (isInMyList) {
-          throw httpError(403, `This case is in someone's my list.`);
-        }
-        await models.clinicalCase.deleteOne({ caseId });
-      });
-    }
+    await transactionManager.withTransaction(async models => {
+      await prepareForDeletion(
+        models,
+        'clinicalCases',
+        caseId,
+        ctx.var.query.force === '1'
+      );
+      await models.clinicalCase.deleteOne({ caseId });
+    });
     return ctx.body(null, 204);
   };
 };

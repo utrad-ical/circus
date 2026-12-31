@@ -3,11 +3,13 @@ import type {
   PluginJobCreated
 } from '@utrad-ical/circus-api-schema';
 import getCreationInputs from '../utils/getCreationInputs.ts';
-import type { CommandAction } from './CommandAction.ts';
+import { watchJob } from './job-watch.ts';
+import type { CommandAction, Prompts } from './CommandAction.ts';
 
 interface Options {
   plugin?: string;
   priority?: number;
+  watch?: boolean;
 }
 
 const isDuplicateJobError = (error: unknown) => {
@@ -30,9 +32,22 @@ const isDuplicateJobError = (error: unknown) => {
   }
 };
 
+// Keep stdout usable for job=$(circus-cli job create --watch ...).
+const watchPrompts = (prompts: Prompts): Prompts => {
+  const context = { output: process.stderr };
+  return {
+    ...prompts,
+    input: options => prompts.input(options, context),
+    select: options => prompts.select(options, context),
+    confirm: options => prompts.confirm(options, context),
+    log: console.error
+  };
+};
+
 const action: CommandAction = deps => {
-  return async (args: string[], { plugin, priority }: Options) => {
-    const input = await getCreationInputs(deps, args, {
+  return async (args: string[], { plugin, priority, watch }: Options) => {
+    const prompts = watch ? watchPrompts(deps.prompts) : deps.prompts;
+    const input = await getCreationInputs({ ...deps, prompts }, args, {
       target: plugin,
       option: '--plugin',
       label: 'Plug-in',
@@ -62,18 +77,19 @@ const action: CommandAction = deps => {
       res = await register(request);
     } catch (error) {
       if (!interactive || !isDuplicateJobError(error)) throw error;
-      const confirmed = await deps.prompts.confirm({
+      const confirmed = await prompts.confirm({
         message: 'A duplicate job already exists. Register this job anyway?',
         default: false
       });
       if (!confirmed) {
-        console.log('Canceled.');
+        (prompts.log ?? console.log)('Canceled.');
         return;
       }
       res = await register({ ...request, force: true });
     }
     const { jobId } = (await res.json()) as PluginJobCreated;
     console.log(jobId);
+    if (watch) await watchJob(fetch, jobId, process.stderr);
   };
 };
 

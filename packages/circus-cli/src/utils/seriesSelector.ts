@@ -156,7 +156,7 @@ const askSeries = async <Default extends Range>(
   fetch: AuthorizedFetch,
   selected: SelectedSeries<Default>[],
   getDefaultRange: GetDefaultRange<Default>,
-  { input, confirm }: Prompts
+  { input, confirm, log = console.log }: Prompts
 ) => {
   let series: SelectedSeries<Default> | undefined;
   const emptyLabel = selected.length ? 'go back' : 'cancel';
@@ -192,7 +192,7 @@ const askSeries = async <Default extends Range>(
     });
     if (!accepted) return undefined;
   }
-  console.log(`  ${describe(series)}, images ${series.images}`);
+  log(`  ${describe(series)}, images ${series.images}`);
   return { ...series, range: await askRange(series, getDefaultRange, input) };
 };
 

@@ -2,8 +2,7 @@ import type {
   ProgressCreated,
   ProgressEvent
 } from '@utrad-ical/circus-api-schema';
-import * as rl from 'node:readline';
-import { Readable } from 'node:stream';
+import { readSse } from './readSse.ts';
 import type { AuthorizedFetch } from './createAuthorizedFetch.ts';
 
 interface ProgressWatcher {
@@ -40,17 +39,8 @@ const watchProgress = async (
     const res = await fetch(`progress/${progressId}`, {
       signal: abortController.signal
     });
-    const lines = rl.createInterface({ input: Readable.fromWeb(res.body!) });
-    let type: string | null = null;
-    let data: Record<string, unknown> | null = null;
-    for await (const line of lines) {
-      if (line.startsWith('event:')) type = line.slice(6).trim();
-      if (line.startsWith('data:')) data = JSON.parse(line.slice(5));
-      if (line.trim() === '') {
-        if (type && data) onEvent({ type, ...data } as ProgressEvent);
-        type = null;
-        data = null;
-      }
+    for await (const { type, data } of readSse(res)) {
+      onEvent({ type, ...JSON.parse(data) });
     }
   })().catch(() => {});
   const wait = (timeoutMs: number) =>

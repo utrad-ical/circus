@@ -16,7 +16,7 @@ export interface Spinner {
 const logColors = { info: 'gray', warn: 'yellow', error: 'red' } as const;
 
 /** Cuts a string to fit the width, counting wide characters as 2 */
-const fit = (str: string, width: number) => {
+export const fit = (str: string, width: number) => {
   const chars = Array.from(str);
   const widthOf = (ch: string) => (ch.codePointAt(0)! >= 0x1100 ? 2 : 1);
   if (chars.reduce((w, ch) => w + widthOf(ch), 0) <= width) return str;

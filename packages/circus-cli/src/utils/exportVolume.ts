@@ -27,8 +27,14 @@ interface ExportOptions {
   zip?: boolean;
 }
 
-const checkName = (name: string) => {
-  if (!name || name === '.' || name === '..' || /[/\\:\0]/.test(name))
+const checkName = (name: string, allowColon = false) => {
+  if (
+    !name ||
+    name === '.' ||
+    name === '..' ||
+    /[/\\\0]/.test(name) ||
+    (!allowColon && name.includes(':'))
+  )
     throw new Error(`Invalid export name: ${name}`);
 };
 
@@ -70,7 +76,8 @@ const extract = async (
     const parts = name.split('/');
     if (!nested && parts.length !== 1)
       throw new Error(`Invalid export name: ${name}`);
-    for (const part of parts) checkName(part);
+    for (const part of parts)
+      checkName(part, nested && process.platform !== 'win32');
     const dest = join(directory, ...parts);
     if (parts.length > 1) await fs.mkdir(dirname(dest), { recursive: true });
     await pipeline(body, createWriteStream(dest, { flags: 'wx' }));

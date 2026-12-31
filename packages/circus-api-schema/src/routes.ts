@@ -214,6 +214,22 @@ export const pluginJobPatch = z.union([
 
 export const adminJobQueuePatch = z.union([cancelJob, changePriority]);
 
+const attachmentPattern = z.string().min(1);
+export const pluginJobExportQuery = z
+  .strictObject({
+    compressionFormat,
+    noAttachments: z.literal('1').optional().describe('Include only job.json.'),
+    include: z
+      .union([attachmentPattern, z.array(attachmentPattern)])
+      .optional()
+      .describe(
+        'Glob relative to the output directory. Repeat to match any pattern.'
+      )
+  })
+  .refine(q => !(q.noAttachments && q.include), {
+    message: 'Cannot combine noAttachments and include.'
+  });
+
 export const pluginJobFeedbacks = z.array(pluginJobFeedback);
 
 export const plugins = z.array(pluginDoc);

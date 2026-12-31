@@ -2,13 +2,13 @@ import { searchQuery, listSearchQuery } from '../../schemas/searchQuery.ts';
 import { defineRoute, defineRouteGroup, route } from '../../defineRoute.ts';
 import { z } from 'zod';
 import { searchResultOf } from '../../schemas/derive.ts';
+import { handleExport, handleGetAttachmentList } from './export.ts';
 import { handleLog } from './log.ts';
 import createPluginJob from './createPluginJob.ts';
 import {
   handleDeleteFeedback,
   handleGet,
   handleGetAttachment,
-  handleGetAttachmentList,
   handleGetFeedback,
   handlePatch,
   handlePostFeedback,
@@ -17,6 +17,7 @@ import {
 import {
   pluginJobCreate,
   pluginJobCreated,
+  pluginJobExportQuery,
   pluginJobView,
   pluginJobFeedbackCreate,
   pluginJobFeedbacks,
@@ -73,6 +74,17 @@ export const getPluginJob = defineRoute({
   requiredPluginPrivilege: 'readPlugin',
   requiredSeriesDomainCheck: true,
   response: pluginJobView
+});
+
+export const exportPluginJob = defineRoute({
+  verb: 'get',
+  path: '/plugin-jobs/:jobId/export',
+  description:
+    'Downloads a finished job as job.json with results and feedback, plus selected files under output/. Returns 422 for other job states.',
+  requiredPluginPrivilege: 'readPlugin',
+  requiredSeriesDomainCheck: true,
+  query: pluginJobExportQuery,
+  responseContentTypes: ['application/gzip', 'application/zip']
 });
 
 export const getJobLog = defineRoute({
@@ -154,6 +166,7 @@ export default defineRouteGroup({
     route(searchPluginJobs, handleSearch),
     route(searchPluginJobsInMyList, handleSearch),
     route(getPluginJob, handleGet),
+    route(exportPluginJob, handleExport),
     route(getJobLog, handleLog),
     route(getAttachmentList, handleGetAttachmentList),
     route(getAttachment, handleGetAttachment),

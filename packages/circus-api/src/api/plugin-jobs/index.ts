@@ -3,7 +3,6 @@ import { cancelJob, withWaitingReason } from '../plugin-job-queue/index.ts';
 import { httpError } from '../../middleware/errorHandler.ts';
 import fs from 'fs';
 import { Readable } from 'node:stream';
-import glob from '../../utils/glob.ts';
 import status from 'http-status';
 import loadMyList from '../../mylist/loadMyList.ts';
 import mime from 'mime';
@@ -369,19 +368,6 @@ export const handleGet: RouteMiddleware<typeof routes.getPluginJob> =
   ({ jobManager }) =>
   async (ctx, json) =>
     json(withWaitingReason(ctx.var.job, jobManager));
-
-export const handleGetAttachmentList: RouteMiddleware<
-  typeof routes.getAttachmentList
-> = ({ models, pluginResultsPath }) => {
-  return async (ctx, json) => {
-    const jobId = ctx.req.param().jobId;
-    const baseDir = path.resolve(pluginResultsPath, jobId);
-    await models.pluginJob.findByIdOrFail(jobId);
-    const files = await glob(baseDir + '/**/*');
-    const relatives = files.map(p => path.relative(baseDir, p));
-    return json(relatives);
-  };
-};
 
 export const handleGetAttachment: RouteMiddleware<
   typeof routes.getAttachment

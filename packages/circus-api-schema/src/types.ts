@@ -35,6 +35,7 @@ import type {
   myListWithItems,
   pluginJobCreate,
   pluginJobCreated,
+  pluginJobExportQuery,
   pluginJobPatch,
   progressCreated,
   seriesExportCsVolumeQuery,
@@ -101,6 +102,7 @@ export type PluginJob = z.input<typeof pluginJobView>;
 export type PluginJobSearchItem = z.input<typeof pluginJobSearchResult>;
 export type PluginJobCreate = z.input<typeof pluginJobCreate>;
 export type PluginJobCreated = z.input<typeof pluginJobCreated>;
+export type PluginJobExportQuery = z.input<typeof pluginJobExportQuery>;
 export type PluginJobPatch = z.input<typeof pluginJobPatch>;
 export type PluginJobFeedback = z.input<typeof pluginJobFeedback>;
 export type PluginJobFeedbackCreate = z.input<typeof pluginJobFeedbackCreate>;

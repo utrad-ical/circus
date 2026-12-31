@@ -82,7 +82,7 @@ export const putTags = defineRoute({
   path: '/cases/:caseId/tags',
   responseStatus: 204,
   description:
-    'Replaces the tags on this case without creating a revision. Requires Edit.',
+    'Replaces tags without creating a revision. Requires Edit. Only newly assigned tags must be defined in the project.',
   requiredProjectPrivilege: 'edit',
   request: caseTags
 });
@@ -92,7 +92,7 @@ export const patchTags = defineRoute({
   path: '/cases/tags',
   responseStatus: 204,
   description:
-    'Changes tags on multiple cases. Requires Edit permission on each project.',
+    'Changes tags on multiple cases. Requires Edit on each project. Added tags must be defined in every target project. Removed project tags can still be cleared from cases.',
   request: caseTagsPatch
 });
 

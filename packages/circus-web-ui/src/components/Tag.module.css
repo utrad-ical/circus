@@ -12,6 +12,12 @@
   color: contrast-color(var(--tag-color));
   border-color: oklch(from var(--tag-color) calc(l - 0.06) c h);
 
+  &.neutral {
+    color: var(--text);
+    background-color: var(--surface);
+    border-color: var(--border);
+  }
+
   &.outlined {
     color: light-dark(
       oklch(from var(--tag-color) 44% c h),

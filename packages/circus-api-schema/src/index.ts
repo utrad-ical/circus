@@ -1,5 +1,6 @@
 export * from './apiConflict.ts';
 export * from './autoRun.ts';
+export * from './caseTag.ts';
 export {
   caseDetail,
   caseSearchResult,

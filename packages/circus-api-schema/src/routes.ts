@@ -1,3 +1,4 @@
+import { caseTags } from './caseTag.ts';
 import { z } from 'zod';
 import { dateField, num } from './formats.ts';
 import { globalPrivilege } from './group.ts';
@@ -75,8 +76,6 @@ export const caseExportMhdQuery = z
     path: ['revisionIndex']
   });
 
-const caseTag = z.string().max(32);
-
 export const caseCreated = z.strictObject({
   caseId: z.string().describe('ID of the newly created case.')
 });
@@ -93,17 +92,12 @@ export const globalPrivileges = z.array(
   z.strictObject({ privilege: globalPrivilege, caption: z.string() })
 );
 
-export const caseTags = z
-  .array(caseTag)
-  .describe('New set of tag names. An empty array clears all tags.');
-
 export const caseTagsPatch = z
   .strictObject({
     operation: z
       .enum(['add', 'remove', 'set'])
       .describe('Add tags, remove tags or replace the entire set.'),
-    tags: z
-      .array(caseTag)
+    tags: caseTags
       .max(10)
       .describe('Tag names. Only the set operation accepts an empty list.'),
     caseIds: z

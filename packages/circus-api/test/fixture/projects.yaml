@@ -12,9 +12,9 @@
     enabled: true
     options: [draft, review, approved]
   tags:
-    - caption: happy
+    - name: happy
       color: '#ff0000'
-    - caption: ufo
+    - name: ufo
       color: '#00ff00'
   caseAttributesSchema: {}
   labelAttributesSchema: {}

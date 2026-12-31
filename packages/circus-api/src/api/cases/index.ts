@@ -1,3 +1,4 @@
+import { assertCaseTags } from '../../case/assertCaseTags.ts';
 import { prepareForDeletion } from '../../mylist/prepareForDeletion.ts';
 import { attachMyListIds } from '../../mylist/attachMyListIds.ts';
 import { httpError } from '../../middleware/errorHandler.ts';
@@ -11,6 +12,7 @@ import loadMyList from '../../mylist/loadMyList.ts';
 import type { PreparedExport } from '../../case/createMhdPacker.ts';
 import { ValidationError } from '../../createValidator.ts';
 import {
+  type Project,
   caseExportMhdQuery,
   clinicalCaseDoc,
   sameSeriesConfiguration,
@@ -384,9 +386,10 @@ export const handlePutTags: RouteMiddleware<typeof routes.putTags> = ({
   models
 }) => {
   return async ctx => {
-    await models.clinicalCase.modifyOne(ctx.var.clinicalCase.caseId, {
-      tags: ctx.req.valid('json')
-    });
+    const tags = ctx.req.valid('json');
+    const { clinicalCase, project } = ctx.var;
+    assertCaseTags(project, tags, clinicalCase.tags);
+    await models.clinicalCase.modifyOne(clinicalCase.caseId, { tags });
     return ctx.body(null, 204); // No Content
   };
 };
@@ -398,22 +401,38 @@ export const handlePatchTags: RouteMiddleware<typeof routes.patchTags> = ({
     const { operation, tags, caseIds } = ctx.req.valid('json');
 
     // first, ensure we have edit access to all cases
-    const editableProjectIds = ctx.var.userPrivileges.accessibleProjects
-      .filter(p => p.roles.includes('edit'))
-      .map(p => p.projectId);
+    const projects = new Map<string, Project>(
+      ctx.var.userPrivileges.accessibleProjects
+        .filter(p => p.roles.includes('edit'))
+        .map(p => [p.projectId, p.project])
+    );
     const cases = await models.clinicalCase.aggregate([
       { $match: { caseId: { $in: caseIds } } },
-      { $project: { projectId: 1, domains: 1 } }
+      {
+        $project: {
+          projectId: 1,
+          domains: 1,
+          ...(operation === 'set' && { tags: 1 })
+        }
+      }
     ]);
     if (cases.length !== new Set(caseIds).size)
       throw httpError(status.NOT_FOUND, 'Some case does not exist');
-    if (cases.some(c => !editableProjectIds.includes(c.projectId)))
+    if (cases.some(c => !projects.has(c.projectId)))
       throw httpError(
         status.FORBIDDEN,
         'You do not have edit access to some of the specified cases.'
       );
     for (const c of cases)
       assertCaseDomainAccess(ctx.var.userPrivileges, c.domains);
+    if (operation !== 'remove') {
+      for (const c of cases)
+        assertCaseTags(
+          projects.get(c.projectId)!,
+          tags,
+          operation === 'set' ? c.tags : []
+        );
+    }
     const updateOp =
       operation === 'add'
         ? { $addToSet: { tags: { $each: tags } } }

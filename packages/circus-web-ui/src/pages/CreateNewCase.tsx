@@ -1,4 +1,3 @@
-import { namedProjectTags } from '#utils/projectTags.ts';
 import type { CaseCreate, CaseCreated } from '@utrad-ical/circus-api-schema';
 import u from '#components/utilities.module.css';
 import Alert from '#components/Alert.tsx';
@@ -70,7 +69,6 @@ const CreateNewCase: React.FC<{}> = props => {
         You can no longer create cases in this project.
       </Alert>
     );
-  const tags = namedProjectTags(prj.project.tags);
 
   return (
     <div>
@@ -92,7 +90,7 @@ const CreateNewCase: React.FC<{}> = props => {
         />
         &ensp; Tags:&ensp;
         <MultiTagSelect
-          tags={tags}
+          tags={prj.project.tags}
           value={selectedTags}
           onChange={setSelectedTags}
         />

@@ -93,11 +93,18 @@ const PopoverButton: FC<
     const handleToggle = (ev: Event) => {
       const isOpen = (ev as Event & { newState: string }).newState === 'open';
       setOpen(isOpen);
-      if (!isOpen) onCloseRef.current?.();
-      else if (!lazy) onOpenRef.current?.(popup);
+      if (isOpen && !lazy) onOpenRef.current?.(popup);
     };
+    // A click outside may unmount the editor before the queued toggle event.
+    const handleBeforeToggle = (ev: ToggleEvent) => {
+      if (ev.newState === 'closed') onCloseRef.current?.();
+    };
+    popup.addEventListener('beforetoggle', handleBeforeToggle);
     popup.addEventListener('toggle', handleToggle);
-    return () => popup.removeEventListener('toggle', handleToggle);
+    return () => {
+      popup.removeEventListener('beforetoggle', handleBeforeToggle);
+      popup.removeEventListener('toggle', handleToggle);
+    };
   }, [popupRef, lazy]);
 
   useLayoutEffect(() => {

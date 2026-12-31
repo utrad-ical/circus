@@ -9,7 +9,7 @@ import EditorPage from './EditorPage.tsx';
 import React from 'react';
 import * as et from '#components/editorTypes.tsx';
 import WindowPresetEditor from './WindowPresetEditor.tsx';
-import TagEditor, { newTagItem } from './TagEditor.tsx';
+import ProjectTagEditor from './TagEditor.tsx';
 import {
   RevisionStatusEditor,
   AllowedLabelTypesEditor
@@ -79,7 +79,7 @@ const editorProperties = [
   {
     key: 'tags',
     caption: 'Tags',
-    editor: et.arrayOf(TagEditor, newTagItem)
+    editor: ProjectTagEditor
   },
   {
     key: 'revisionStatus',

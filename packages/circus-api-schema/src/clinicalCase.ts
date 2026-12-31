@@ -1,3 +1,4 @@
+import { storedTagName, caseTags } from './caseTag.ts';
 import { myListIds } from './myList.ts';
 import { z } from 'zod';
 import { dateField } from './formats.ts';
@@ -11,7 +12,7 @@ export const clinicalCaseDoc = z
     caseId: z.string().describe('Randomly-generated case ID.'),
     projectId: z.string().describe('ID of the project that owns the case.'),
     tags: z
-      .array(z.string())
+      .array(storedTagName)
       .describe(
         'Tag names assigned to the case, independent of its revisions.'
       ),
@@ -48,8 +49,5 @@ export const clinicalCaseCreate = z.strictObject({
     .array(seriesEntryWithAutoPvd)
     .min(1)
     .describe('Input series in order, all from the same domain.'),
-  tags: z
-    .array(z.string())
-    .default([])
-    .describe('Tag names assigned to the case, independent of its revisions.')
+  tags: caseTags.default([]).describe('Tag names defined by this project.')
 });

@@ -1,7 +1,7 @@
-import { namedProjectTags } from '#utils/projectTags.ts';
+import { caseTagOptions } from '#utils/projectTags.ts';
 import Icon from '#components/Icon.tsx';
 import PopoverButton from '#components/PopoverButton.tsx';
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import { PhysicalTag } from '#components/Tag.tsx';
 import type { Project } from '@utrad-ical/circus-api-schema';
 import styles from './TagEditor.module.css';
@@ -39,13 +39,14 @@ const TagEditor: React.FC<{
       onClose={handleExited}
     >
       <ul className={styles.tagList}>
-        {namedProjectTags(projectData.tags).map(tag => {
+        {caseTagOptions([projectData], value).map(tag => {
           return (
             <li key={tag.name}>
               <label>
                 <input
                   type="checkbox"
-                  checked={editingValue.indexOf(tag.name) >= 0}
+                  checked={editingValue.includes(tag.name)}
+                  disabled={!tag.canAdd && !editingValue.includes(tag.name)}
                   onChange={(ev: React.ChangeEvent<HTMLInputElement>) =>
                     handleChange(tag.name, ev.target.checked)
                   }

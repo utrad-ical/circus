@@ -1,3 +1,4 @@
+import { caseTags } from '@utrad-ical/circus-api-schema';
 import { InvalidArgumentError, Option } from 'commander';
 
 export const int = (opts: { min?: number; max?: number } = {}) => {
@@ -33,3 +34,9 @@ export const idsFromOption = () =>
       );
     return value;
   });
+
+export const parseCaseTags = (names: string[]) => {
+  const result = caseTags.safeParse(names);
+  if (!result.success) throw new Error(result.error.issues[0].message);
+  return result.data;
+};

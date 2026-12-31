@@ -184,11 +184,15 @@ describe('create', () => {
             }
           }
         ],
-        tags: []
+        tags: [' ufo ']
       }
     });
     assert.equal(res.status, 201);
     assert.equal(res.data.caseId.length, 26);
+    assert.deepEqual(
+      (await ax.bob.get(`api/cases/${res.data.caseId}`)).data.tags,
+      ['ufo']
+    );
   });
 
   test('returns 400 when the series belong to different domains', async () => {
@@ -844,17 +848,17 @@ describe('add revision', () => {
 
 describe('put tags', () => {
   test('changes tags', async () => {
-    const res = await ax.frank.put(`api/cases/${cid}/tags`, [
-      'XXX',
-      'YYY',
-      'ZZZ'
-    ]);
+    const res = await ax.frank.put(`api/cases/${cid}/tags`, [' ufo ']);
     assert.equal(res.status, 204);
     const { data } = await ax.dave.get(`api/cases/${cid}`);
-    assert.deepEqual(data.tags, ['XXX', 'YYY', 'ZZZ']);
+    assert.deepEqual(data.tags, ['ufo']);
   });
 
   test('rejects invalid tags', async () => {
+    assert.equal(
+      (await ax.frank.put(`api/cases/${cid}/tags`, ['unknown'])).status,
+      400
+    );
     const res = await ax.frank.put(`api/cases/${cid}/tags`, [123, 444]);
     assert.equal(res.status, 400);
     const res2 = await ax.dave.put(`api/cases/${cid}/tags`, { some: 'data' });
@@ -940,11 +944,11 @@ describe('patch tags', () => {
     const res = await ax.dave.patch('api/cases/tags', {
       operation: 'add',
       caseIds: [cid],
-      tags: ['ufo', 'party']
+      tags: [' ufo ', 'happy']
     });
     assert.equal(res.status, 204);
     const res2 = await ax.dave.get(`api/cases/${cid}`);
-    assert.deepEqual(res2.data.tags, ['happy', 'ufo', 'party']);
+    assert.deepEqual(res2.data.tags, ['happy', 'ufo']);
   });
 
   test('removes tags', async () => {
@@ -958,15 +962,18 @@ describe('patch tags', () => {
     assert.deepEqual(res2.data.tags, []);
   });
 
-  test('sets tags', async () => {
-    const res = await ax.dave.patch('api/cases/tags', {
-      operation: 'set',
-      caseIds: [cid],
-      tags: ['check']
-    });
-    assert.equal(res.status, 204);
-    const res2 = await ax.dave.get(`api/cases/${cid}`);
-    assert.deepEqual(res2.data.tags, ['check']);
+  test('keeps retired tags when replacing tags, but cannot add them back', async () => {
+    const cases = apiTest.database.db.collection('clinicalCases');
+    await cases.updateOne({ caseId: cid }, { $set: { tags: ['retired'] } });
+    const patch = (operation: string, tags: string[]) =>
+      ax.dave.patch('api/cases/tags', { operation, tags, caseIds: [cid] });
+    assert.equal((await patch('set', ['retired', 'happy'])).status, 204);
+    assert.equal((await patch('remove', [' retired '])).status, 204);
+    assert.equal((await patch('add', ['retired'])).status, 400);
+    assert.equal((await patch('set', ['retired'])).status, 400);
+    assert.deepEqual((await ax.dave.get(`api/cases/${cid}`)).data.tags, [
+      'happy'
+    ]);
   });
 
   test('returns 400 when the tag operation is missing', async () => {

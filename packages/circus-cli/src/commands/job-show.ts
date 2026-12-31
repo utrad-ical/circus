@@ -5,6 +5,7 @@ import {
   type Series
 } from '@utrad-ical/circus-api-schema';
 import { basename } from 'node:path';
+import type { Key } from 'node:readline';
 import { stripVTControlCharacters as plain, styleText } from 'node:util';
 import type { AuthorizedFetch } from '../utils/createAuthorizedFetch.ts';
 import { formatDate } from '../utils/searchCommand.ts';
@@ -71,32 +72,56 @@ const overview = async (fetch: AuthorizedFetch, job: PluginJob) => {
   console.log();
 };
 
+const askSavePath = async (prompts: Prompts, path: string) => {
+  const controller = new AbortController();
+  const onKey = (_: string, key: Key) => {
+    if (key.name === 'escape') controller.abort();
+  };
+  process.stdin.on('keypress', onKey);
+  try {
+    return await prompts.input(
+      { message: 'Save as:', default: plain(basename(path)) },
+      { signal: controller.signal }
+    );
+  } catch (err) {
+    if (!controller.signal.aborted) throw err;
+  } finally {
+    process.stdin.off('keypress', onKey);
+  }
+};
+
 const chooseFile = async (
   fetch: AuthorizedFetch,
   prompts: Prompts,
   id: string,
   files: string[]
 ) => {
-  const path = await prompts.select({
-    message: 'Download attachment',
-    choices: [
-      ...files.map(value => ({ name: plain(value), value })),
-      { name: 'Back', value: '' }
-    ]
-  });
-  if (!path) return;
-  const out = await prompts.input({
-    message: 'Save as:',
-    default: plain(basename(path))
-  });
-  if (!out) return;
-  try {
-    await downloadAttachment(fetch, id, path, out);
-    console.log(styleText('green', 'Saved ' + plain(out)));
-  } catch (err) {
-    console.error(
-      styleText('red', plain(err instanceof Error ? err.message : String(err)))
-    );
+  let selected: string | undefined;
+  while (true) {
+    const path: string = await prompts.select({
+      message: 'Download attachment',
+      default: selected,
+      choices: [
+        ...files.map(value => ({ name: plain(value), value })),
+        { name: 'Back', value: '' }
+      ]
+    });
+    if (!path) return;
+    selected = path;
+    const out = await askSavePath(prompts, path);
+    if (!out) continue;
+    try {
+      await downloadAttachment(fetch, id, path, out);
+      console.log(styleText('green', 'Saved ' + plain(out)));
+      return;
+    } catch (err) {
+      console.error(
+        styleText(
+          'red',
+          plain(err instanceof Error ? err.message : String(err))
+        )
+      );
+    }
   }
 };
 

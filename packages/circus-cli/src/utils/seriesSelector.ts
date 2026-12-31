@@ -41,7 +41,7 @@ export const defaultRange = (images: string): ImageRange => {
 const rangeFormat = /^\s*(\d+)\s*:\s*(\d+)\s*:\s*(-?\d+)\s*$/;
 
 /** Matches the UID format accepted by the API schema. */
-const validateSeriesUid = (seriesUid: string) => {
+export const validateSeriesUid = (seriesUid: string) => {
   if (seriesUid.length > 64 || !/^[0-9]+(?:\.[0-9]+)+$/.test(seriesUid)) {
     throw new Error(
       'Invalid Series UID. Use dot-separated numbers (up to 64 characters).'

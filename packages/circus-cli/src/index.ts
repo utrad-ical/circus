@@ -25,7 +25,6 @@ import caseAddrev from './commands/case-addrev.ts';
 import caseAddrevArgs from './commands/case-addrev.args.ts';
 import caseCreate from './commands/case-create.ts';
 import caseCreateArgs from './commands/case-create.args.ts';
-import caseDelete from './commands/case-delete.ts';
 import caseDeleteArgs from './commands/case-delete.args.ts';
 import caseExport from './commands/case-export.ts';
 import caseExportArgs from './commands/case-export.args.ts';
@@ -33,6 +32,7 @@ import caseSearch from './commands/case-search.ts';
 import caseSearchArgs from './commands/case-search.args.ts';
 import caseShow from './commands/case-show.ts';
 import caseShowArgs from './commands/case-show.args.ts';
+import deleteResource from './commands/delete.ts';
 import get from './commands/get.ts';
 import getArgs from './commands/get.args.ts';
 import jobCreate from './commands/job-create.ts';
@@ -69,6 +69,7 @@ import put from './commands/put.ts';
 import putArgs from './commands/put.args.ts';
 import seriesChangeDomain from './commands/series-change-domain.ts';
 import seriesChangeDomainArgs from './commands/series-change-domain.args.ts';
+import seriesDeleteArgs from './commands/series-delete.args.ts';
 import seriesImport from './commands/series-import.ts';
 import seriesImportArgs from './commands/series-import.args.ts';
 import seriesExport from './commands/series-export.ts';
@@ -113,7 +114,7 @@ const commandGroups: {
       [caseCreateArgs, caseCreate],
       [caseAddrevArgs, caseAddrev],
       [caseExportArgs, caseExport],
-      [caseDeleteArgs, caseDelete]
+      [caseDeleteArgs, deleteResource('case')]
     ]
   },
   {
@@ -140,7 +141,8 @@ const commandGroups: {
       [seriesImportArgs, seriesImport],
       [seriesExportArgs, seriesExport],
       [seriesPackForJobArgs, seriesPackForJob],
-      [seriesChangeDomainArgs, seriesChangeDomain]
+      [seriesChangeDomainArgs, seriesChangeDomain],
+      [seriesDeleteArgs, deleteResource('series')]
     ]
   },
   {

@@ -9,7 +9,7 @@ const formatValue = (value: unknown): string => {
   return typeof value === 'object' ? JSON.stringify(value) : String(value);
 };
 
-export default showSummary<Series>('series', series => {
+export const printSeriesSummary = (series: Series) => {
   const {
     seriesUid,
     studyUid,
@@ -36,7 +36,10 @@ export default showSummary<Series>('series', series => {
   if (series.modelName) field('Model', series.modelName);
   field('Imported', date(series.createdAt));
   field('Updated', date(series.updatedAt));
+};
 
+export default showSummary<Series>('series', series => {
+  printSeriesSummary(series);
   const entries = Object.entries(series.parameters);
   if (entries.length) {
     console.log(styleText('bold', `\nParameters (${entries.length})`));

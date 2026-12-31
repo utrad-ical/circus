@@ -41,7 +41,8 @@ test('shows group, subcommand, and leaf help', async () => {
       'import',
       'export',
       'pack-for-job',
-      'change-domain'
+      'change-domain',
+      'delete'
     ],
     blob: ['get', 'post'],
     mylist: ['list', 'show', 'create', 'add', 'remove']

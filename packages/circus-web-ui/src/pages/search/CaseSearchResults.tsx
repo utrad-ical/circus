@@ -32,7 +32,7 @@ import SearchResultsView, {
   createResultGrid
 } from '#components/SearchResultsView.tsx';
 import { searchPages } from '#utils/searchPresets.ts';
-import { namedProjectTags } from '#utils/projectTags.ts';
+import { caseTagOptions } from '#utils/projectTags.ts';
 import { PhysicalTag } from '#components/Tag.tsx';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -217,19 +217,13 @@ const CaseSearchResultsView: FC<{
     )
   );
   const availableTags = useMemo(() => {
-    const projectIds = Array.from(
-      new Set(selectedItems.map(item => item.projectId)).values()
-    );
-    return Array.from(
-      new Map(
-        namedProjectTags(
-          projectIds.flatMap(
-            pid =>
-              accessibleProjects.find(p => p.projectId === pid)?.project.tags ??
-              []
-          )
-        ).map(tag => [tag.name, tag])
-      ).values()
+    const ids = new Set(selectedItems.map(item => item.projectId));
+    const projects = accessibleProjects
+      .filter(p => ids.has(p.projectId))
+      .map(p => p.project);
+    return caseTagOptions(
+      projects,
+      selectedItems.flatMap(item => item.tags)
     );
   }, [accessibleProjects, selectedItems]);
 
@@ -294,7 +288,7 @@ const CaseSearchResultsView: FC<{
                   key={tag.name}
                   addLabel={`Add tag ${tag.name}`}
                   removeLabel={`Remove tag ${tag.name}`}
-                  disableAdd={count === selected.length}
+                  disableAdd={!tag.canAdd || count === selected.length}
                   disableRemove={count === 0}
                   onChange={operation => handleSetTags(operation, tag.name)}
                 >

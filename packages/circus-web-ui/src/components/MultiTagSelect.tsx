@@ -1,16 +1,16 @@
 import React from 'react';
 import MultiSelect from '#components/MultiSelect.tsx';
-import type { NamedProjectTag } from '#utils/projectTags.ts';
+import type { Project } from '@utrad-ical/circus-api-schema';
 import { PhysicalTag } from './Tag.tsx';
 
 const MultiTagSelect: React.FC<{
-  tags: NamedProjectTag[];
+  tags: Project['tags'];
   value: string[];
   onChange: (value: string[]) => void;
 }> = props => {
   const { value, onChange, tags } = props;
 
-  const options: any = {};
+  const options = Object.create(null);
   tags.forEach(tag => {
     options[tag.name] = {
       caption: <PhysicalTag name={tag.name} color={tag.color} />

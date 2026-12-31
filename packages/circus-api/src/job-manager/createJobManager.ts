@@ -263,8 +263,12 @@ export const createJobManager = (options: unknown, deps: Dependencies) => {
       });
       if (!requested.matchedCount) return 'unavailable';
       const task = active.get(jobId);
-      // Let an in-flight POST resolve. Interrupt only the log subscription.
-      if (task?.execution.phase === 'running') task.interrupt.abort();
+      if (task) {
+        // A checkpoint response already in flight can predate this request.
+        task.execution.cancelRequested = true;
+        // Let an in-flight POST resolve. Interrupt only the log subscription.
+        if (task.execution.phase === 'running') task.interrupt.abort();
+      }
       return 'accepted';
     }
   };

@@ -29,6 +29,8 @@ import caseExport from './commands/case-export.ts';
 import caseExportArgs from './commands/case-export.args.ts';
 import caseSearch from './commands/case-search.ts';
 import caseSearchArgs from './commands/case-search.args.ts';
+import caseShow from './commands/case-show.ts';
+import caseShowArgs from './commands/case-show.args.ts';
 import get from './commands/get.ts';
 import getArgs from './commands/get.args.ts';
 import jobCreate from './commands/job-create.ts';
@@ -73,6 +75,8 @@ import seriesPackForJob from './commands/series-pack-for-job.ts';
 import seriesPackForJobArgs from './commands/series-pack-for-job.args.ts';
 import seriesSearch from './commands/series-search.ts';
 import seriesSearchArgs from './commands/series-search.args.ts';
+import seriesShow from './commands/series-show.ts';
+import seriesShowArgs from './commands/series-show.args.ts';
 
 const commandGroups: {
   name: string;
@@ -103,6 +107,7 @@ const commandGroups: {
     description: 'Search, create, revise, and export cases',
     commands: [
       [caseSearchArgs, caseSearch],
+      [caseShowArgs, caseShow],
       [caseCreateArgs, caseCreate],
       [caseAddrevArgs, caseAddrev],
       [caseExportArgs, caseExport]
@@ -128,6 +133,7 @@ const commandGroups: {
     description: 'Search, import, export and manage DICOM series',
     commands: [
       [seriesSearchArgs, seriesSearch],
+      [seriesShowArgs, seriesShow],
       [seriesImportArgs, seriesImport],
       [seriesExportArgs, seriesExport],
       [seriesPackForJobArgs, seriesPackForJob],

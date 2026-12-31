@@ -219,7 +219,7 @@ const ImageCount = (props: { value: SeriesSearchItem }) => {
 const SeriesSummary = (props: { series: SeriesSearchItem }) => {
   const { series } = props;
   return (
-    <FieldList className={styles.seriesSummary}>
+    <FieldList className={styles.summary}>
       <Field label="Modality">
         <Modality value={series} />
       </Field>
@@ -262,7 +262,7 @@ const ChangeDomainDialog = (props: {
         <strong>{series.domain}</strong> →{' '}
         <Select options={domains} value={domain} onChange={setDomain} />
         {!readableDomains.includes(domain) && (
-          <Alert variant="warning" className={styles.domainWarning}>
+          <Alert variant="warning" className={styles.notice}>
             <Icon icon="material-warning" /> You don&apos;t have Read permission
             for the domain <strong>{domain}</strong>. After this change, you
             will no longer be able to view this series.

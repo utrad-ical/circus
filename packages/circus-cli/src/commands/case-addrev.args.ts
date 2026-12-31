@@ -21,7 +21,7 @@ export default (program: Command) => {
       '-D, --edit-desc',
       'specify revision description directly from editor or filter command'
     )
-    .option('--force', 'skip confirmation prompt')
+    .option('-y, --yes', 'skip the diff and confirmation prompt')
     .option(
       '-f, --ids-from <file...>',
       'read case IDs from files, one ID per line'

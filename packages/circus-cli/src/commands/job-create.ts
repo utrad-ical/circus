@@ -6,7 +6,7 @@ import {
 } from '@utrad-ical/circus-api-schema';
 import getCreationInputs from '../utils/getCreationInputs.ts';
 import { watchJob } from './job-watch.ts';
-import type { CommandAction, Prompts } from './CommandAction.ts';
+import type { CommandAction } from './CommandAction.ts';
 
 interface Options {
   plugin?: string;
@@ -14,22 +14,9 @@ interface Options {
   watch?: boolean;
 }
 
-// Keep stdout usable for job=$(circus-cli job create --watch ...).
-const watchPrompts = (prompts: Prompts): Prompts => {
-  const context = { output: process.stderr };
-  return {
-    ...prompts,
-    input: options => prompts.input(options, context),
-    select: options => prompts.select(options, context),
-    confirm: options => prompts.confirm(options, context),
-    log: console.error
-  };
-};
-
 const action: CommandAction = deps => {
   return async (args: string[], { plugin, priority, watch }: Options) => {
-    const prompts = watch ? watchPrompts(deps.prompts) : deps.prompts;
-    const input = await getCreationInputs({ ...deps, prompts }, args, {
+    const input = await getCreationInputs(deps, args, {
       target: plugin,
       option: '--plugin',
       label: 'Plug-in',
@@ -60,12 +47,12 @@ const action: CommandAction = deps => {
         error.code !== 'DUPLICATE_JOB'
       )
         throw error;
-      const confirmed = await prompts.confirm({
+      const confirmed = await deps.prompts.confirm({
         message: 'A duplicate job already exists. Register this job anyway?',
         default: false
       });
       if (!confirmed) {
-        (prompts.log ?? console.log)('Canceled.');
+        console.error('Canceled.');
         return;
       }
       ({ jobId } = await register({ ...request, force: true }));

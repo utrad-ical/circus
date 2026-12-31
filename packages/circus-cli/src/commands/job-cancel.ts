@@ -12,7 +12,7 @@ const action: CommandAction = ({ getFetch }) => {
           status: 'cancelled',
           kill
         } satisfies PluginJobPatch);
-        console.log(
+        console.error(
           `${id}: ${kill ? 'Cancellation requested.' : 'Cancelled.'}`
         );
       } catch (error) {

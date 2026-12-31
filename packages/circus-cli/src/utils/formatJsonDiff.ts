@@ -1,5 +1,5 @@
 import { structuredPatch } from 'diff';
-import { styleText } from 'node:util';
+import { styleMessage } from './output.ts';
 
 const toText = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
 
@@ -16,21 +16,21 @@ const formatJsonDiff = (
     context
   });
   const out = [
-    styleText('red', `- ${labels.before}`),
-    styleText('green', `+ ${labels.after}`),
+    styleMessage('red', `- ${labels.before}`),
+    styleMessage('green', `+ ${labels.after}`),
     ''
   ];
   for (const hunk of patch.hunks) {
     out.push(
-      styleText(
+      styleMessage(
         'yellow',
         `@@ -${hunk.oldStart},${hunk.oldLines} +${hunk.newStart},${hunk.newLines} @@`
       )
     );
     for (const line of hunk.lines) {
       const [mark, text] = [line[0], line.slice(1)];
-      if (mark === '-') out.push(styleText('red', `- ${text}`));
-      else if (mark === '+') out.push(styleText('green', `+ ${text}`));
+      if (mark === '-') out.push(styleMessage('red', `- ${text}`));
+      else if (mark === '+') out.push(styleMessage('green', `+ ${text}`));
       else if (mark === ' ') out.push(`  ${text}`);
     }
   }

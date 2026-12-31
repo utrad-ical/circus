@@ -186,7 +186,7 @@ export const searchAction =
         if (items.length)
           await write((count ? ',' : '') + JSON.stringify(items).slice(1, -1));
       } else if (ids) {
-        for (const item of items) console.log(idOf(item));
+        if (items.length) await write(items.map(idOf).join('\n') + '\n');
       } else if (items.length) {
         console.log(easyTable.print(items.map(row)));
         if (!all) {

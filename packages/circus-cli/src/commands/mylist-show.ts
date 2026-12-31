@@ -1,13 +1,18 @@
+import { summaryPrinter } from '../utils/show.ts';
 import { getJson } from '../utils/api.ts';
 import type { MyListWithItems } from '@utrad-ical/circus-api-schema';
-import { stripVTControlCharacters, styleText } from 'node:util';
+import { stripVTControlCharacters } from 'node:util';
 import { typeLabel } from '../utils/myLists.ts';
 import type { CommandAction } from './CommandAction.ts';
 
-export const printListSummary = (list: MyListWithItems) => {
-  const name = styleText('bold', stripVTControlCharacters(list.name));
+export const printListSummary = (
+  list: MyListWithItems,
+  stream: NodeJS.WriteStream = process.stdout
+) => {
+  const { log, style } = summaryPrinter(stream);
+  const name = style('bold', stripVTControlCharacters(list.name));
   const count = list.resourceIds.length;
-  console.log(
+  log(
     `${name} · ${typeLabel(list.resourceType)} · ${count} ${count === 1 ? 'item' : 'items'}`
   );
 };

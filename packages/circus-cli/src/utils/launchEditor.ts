@@ -23,7 +23,7 @@ const launchEditor = async (
     await fs.writeFile(tempFile, original, { encoding: 'utf8', mode: 0o600 });
     await new Promise<void>((resolve, reject) => {
       const child = cp.spawn(editor, [tempFile], {
-        stdio: 'inherit',
+        stdio: ['inherit', process.stderr, process.stderr],
         shell: true
       });
       child.on('exit', code => {

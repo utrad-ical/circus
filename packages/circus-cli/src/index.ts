@@ -5,7 +5,7 @@ import { Command } from 'commander';
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { styleText } from 'node:util';
-import type { CommandAction } from './commands/CommandAction.ts';
+import type { CommandAction, Prompts } from './commands/CommandAction.ts';
 import { getConfigPath, loadCliConnection } from './utils/cliConfig.ts';
 import createAuthorizedFetch, {
   type AuthorizedFetch
@@ -207,7 +207,25 @@ const getFetch = (): AuthorizedFetch => {
   return createAuthorizedFetch(token, endpoint);
 };
 
-const prompts = { confirm, input, password, select };
+// A closed pipe can stop a search or a live log, but must not interrupt uploads.
+const stopOnClosedPipe = new Set<CommandAction>([
+  caseSearch,
+  jobSearch,
+  seriesSearch,
+  jobWatch
+]);
+
+const prompts: Prompts = {
+  confirm: (options, context) =>
+    confirm(options, { ...context, output: process.stderr }),
+  input: (options, context) =>
+    input(options, { ...context, output: process.stderr }),
+  password: (options, context) =>
+    password(options, { ...context, output: process.stderr }),
+  select: (options, context) =>
+    select(options, { ...context, output: process.stderr })
+};
+
 const program = new Command();
 program
   .name('circus-cli')
@@ -228,6 +246,16 @@ const registerGroup = (parent: Command, definition: CommandGroup) => {
   const group = parent.command(name).description(description);
   for (const [configureCommand, action] of commands) {
     configureCommand(group).action(async (...args) => {
+      let stdoutError: Error | undefined;
+      process.stdout.on('error', error => {
+        stdoutError = error;
+        if (error.code === 'EPIPE') {
+          if (stopOnClosedPipe.has(action)) process.exit(0);
+          return;
+        }
+        console.error(error.message);
+        process.exitCode = 1;
+      });
       try {
         await action({
           getFetch,
@@ -236,6 +264,12 @@ const registerGroup = (parent: Command, definition: CommandGroup) => {
           isInputTTY: Boolean(process.stdin.isTTY)
         })(...args);
       } catch (err: any) {
+        // A download pipeline also rejects with the same stdout error.
+        if (err === stdoutError) return;
+        if (err.name === 'ExitPromptError') {
+          process.exitCode = 130;
+          return;
+        }
         console.error(styleText('bgRed', 'Error', { stream: process.stderr }));
         console.error(
           styleText('red', err.message, { stream: process.stderr })

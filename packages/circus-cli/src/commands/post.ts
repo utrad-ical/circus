@@ -1,3 +1,4 @@
+import { writeApiResponse } from '../utils/output.ts';
 import * as jsyaml from 'js-yaml';
 import JSON5 from 'json5';
 import { Readable } from 'node:stream';
@@ -52,15 +53,10 @@ const action: CommandAction = ({ getFetch }) => {
       }
     );
 
-    if (res.ok) {
-      console.log(
-        `Request finished successfully. Status: ${res.status} ${res.statusText}`
-      );
-      if (res.headers.get('Content-Type')?.startsWith('application/json')) {
-        const data = await res.json();
-        console.log(JSON.stringify(data, null, 2));
-      }
-    }
+    console.error(
+      `Request finished successfully. Status: ${res.status} ${res.statusText}`
+    );
+    await writeApiResponse(res);
   };
 };
 

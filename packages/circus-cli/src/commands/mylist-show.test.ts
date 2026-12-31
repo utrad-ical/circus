@@ -43,6 +43,7 @@ test('lists owned and shared lists, and prints only IDs with show --ids', async 
 
 test('creates a private list and changes only the specified items', async t => {
   const log = t.mock.method(console, 'log', () => {});
+  t.mock.method(console, 'error', () => {});
   const requests: unknown[] = [];
   const deps = commandDeps({
     getFetch: () => async (path, init) => {
@@ -62,6 +63,7 @@ test('creates a private list and changes only the specified items', async t => {
       ['new', 'abc', 'abc'],
       deps
     );
+  assert.equal(log.mock.callCount(), 1);
   assert.deepEqual(requests, [
     [
       'mylists',

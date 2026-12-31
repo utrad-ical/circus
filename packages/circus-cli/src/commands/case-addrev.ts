@@ -6,7 +6,8 @@ import type {
   RevisionStatus
 } from '@utrad-ical/circus-api-schema';
 import JSON5 from 'json5';
-import { isDeepStrictEqual, styleText } from 'node:util';
+import { isDeepStrictEqual } from 'node:util';
+import { styleMessage } from '../utils/output.ts';
 import { fetchWithSpinner } from '../utils/createAuthorizedFetch.ts';
 import exec from '../utils/exec.ts';
 import formatJsonDiff from '../utils/formatJsonDiff.ts';
@@ -30,7 +31,7 @@ const withoutMetadata = (obj: CaseRevision | CaseRevisionCreate) => {
   return { series, attributes, status, description };
 };
 
-const action: CommandAction = ({ getFetch, prompts }) => {
+const action: CommandAction = ({ getFetch, prompts, isInputTTY }) => {
   return async (args: string[], options: Options) => {
     const { exec: command, desc, editDesc, yes, idsFrom, allRevs } = options;
 
@@ -52,6 +53,10 @@ const action: CommandAction = ({ getFetch, prompts }) => {
     if (!caseIds.length)
       throw new Error('No case IDs found in the input files.');
 
+    if (!isInputTTY && (!command || !yes))
+      throw new Error(
+        'In non-interactive mode, use --exec and --yes with --desc or --edit-desc.'
+      );
     const fetch = getFetch();
     for (const caseId of caseIds) {
       const res = await fetchWithSpinner(
@@ -114,18 +119,18 @@ const action: CommandAction = ({ getFetch, prompts }) => {
 
       if (!yes) {
         if (allRevs) {
-          console.log(styleText('cyan', 'Processed JSON:'));
-          console.log(JSON.stringify(newRev, null, 2));
+          console.error(styleMessage('cyan', 'Processed JSON:'));
+          console.error(JSON.stringify(newRev, null, 2));
         } else {
           const currentRev = withoutMetadata(latestRevision);
           if (isDeepStrictEqual(newRev, currentRev)) {
-            console.log(
-              styleText('bgYellow', 'WARN'),
+            console.error(
+              styleMessage('bgYellow', 'WARN'),
               'No change has been made to the latest revision!'
             );
           } else {
-            console.log(styleText('cyan', 'Diff:'));
-            console.log(
+            console.error(styleMessage('cyan', 'Diff:'));
+            console.error(
               formatJsonDiff(currentRev, newRev, {
                 before: 'Current revision',
                 after: 'New revision'
@@ -136,7 +141,7 @@ const action: CommandAction = ({ getFetch, prompts }) => {
         if (
           !(await prompts.confirm({ message: 'Is this okay?', default: false }))
         ) {
-          console.log('Operation cancelled.');
+          console.error('Operation cancelled.');
           return;
         }
       }

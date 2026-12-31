@@ -13,7 +13,8 @@ const data = Buffer.from([0, 255, 42]);
 const hash = createHash('sha1').update(data).digest('hex');
 
 test('uploads a file as binary data to its content hash', async t => {
-  t.mock.method(console, 'log', () => {});
+  const log = t.mock.method(console, 'log', () => {});
+  t.mock.method(console, 'error', () => {});
   const file = join(await tempDirectory(t), 'fixture.bin');
   await writeFile(file, data);
   const fetch = t.mock.fn(async (resource: string, init?: RequestInit) => {
@@ -36,10 +37,14 @@ test('uploads a file as binary data to its content hash', async t => {
   );
 
   assert.equal(fetch.mock.callCount(), 1);
+  assert.deepEqual(
+    log.mock.calls.map(call => call.arguments),
+    [[hash]]
+  );
 });
 
 test('writes a blob after a successful request and preserves it if another request fails', async t => {
-  t.mock.method(console, 'log', () => {});
+  t.mock.method(console, 'error', () => {});
   const directory = join(await tempDirectory(t), 'blobs');
   const missingHash = '0'.repeat(40);
   const deps = commandDeps({

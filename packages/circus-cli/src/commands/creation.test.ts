@@ -246,6 +246,7 @@ for (const confirmed of [false, true]) {
       : 'cancels an interactive duplicate job by default',
     async t => {
       const answers = ['1.2.3', 'auto'];
+      t.mock.method(console, 'error', () => {});
       const confirm = t.mock.fn(async (options: { default?: boolean }) => {
         assert.equal(options.default, false);
         return confirmed;
@@ -283,9 +284,9 @@ for (const confirmed of [false, true]) {
         posts.map(({ body }) => body),
         [request, ...(confirmed ? [{ ...request, force: true }] : [])]
       );
-      assert.equal(
-        log.mock.calls.at(-1)?.arguments[0],
-        confirmed ? 'new-job' : 'Canceled.'
+      assert.deepEqual(
+        log.mock.calls.map(c => c.arguments[0]),
+        confirmed ? ['new-job'] : []
       );
     }
   );

@@ -197,7 +197,7 @@ const askSeries = async <Default extends Range>(
   selected: SelectedSeries<Default>[],
   { getDefaultRange, prompts, listInfo }: EditSeriesOptions<Default>
 ) => {
-  const { input, confirm, log = console.log } = prompts;
+  const { input, confirm } = prompts;
   const primary = selected[0];
   let series: SelectedSeries<Default> | undefined;
   while (!series) {
@@ -252,7 +252,7 @@ const askSeries = async <Default extends Range>(
     });
     if (!accepted) return undefined;
   }
-  log(`  ${describe(series)}, images ${series.images}`);
+  console.error(`  ${describe(series)}, images ${series.images}`);
   return { ...series, range: await askRange(series, getDefaultRange, input) };
 };
 

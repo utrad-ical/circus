@@ -67,7 +67,7 @@ test('lists all without a condition', async t => {
 });
 
 test('prints IDs', async t => {
-  const log = t.mock.method(console, 'log', () => {});
+  const output = t.mock.method(process.stdout, 'write', () => true);
   await run(
     ['tag:done', '--ids'],
     { items: [{ caseId: 'c1' }, { caseId: 'c2' }], totalItems: 2, page: 1 },
@@ -75,8 +75,8 @@ test('prints IDs', async t => {
     caseSearch
   );
   assert.deepEqual(
-    log.mock.calls.map(c => c.arguments[0]),
-    ['c1', 'c2']
+    output.mock.calls.map(c => c.arguments[0]).join(''),
+    'c1\nc2\n'
   );
 });
 
@@ -107,7 +107,7 @@ test('rejects unknown options and extra arguments', async () => {
 });
 
 test('all pages keep the list, filter and stable sort across tied timestamps', async t => {
-  const log = t.mock.method(console, 'log', () => {});
+  const output = t.mock.method(process.stdout, 'write', () => true);
   const pages: number[] = [];
   const deps = commandDeps({
     getFetch: () => async path => {
@@ -138,7 +138,7 @@ test('all pages keep the list, filter and stable sort across tied timestamps', a
   );
   assert.deepEqual(pages, [1, 2]);
   assert.deepEqual(
-    log.mock.calls.map(c => c.arguments[0]),
-    ['1', '2', '3']
+    output.mock.calls.map(c => c.arguments[0]).join(''),
+    '1\n2\n3\n'
   );
 });

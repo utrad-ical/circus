@@ -1,7 +1,7 @@
 import type { ProgressLogLevel } from '@utrad-ical/circus-api-schema';
-import { styleText } from 'node:util';
+import { styleMessage } from './output.ts';
 
-const isTTY = process.stdout.isTTY && process.stdout.columns > 0;
+const isTTY = process.stderr.isTTY && process.stderr.columns > 0;
 const spinnerGlyphs = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 const eraseLine = '\x1b[2K\r';
 const eraseBelow = '\r\x1b[J';
@@ -48,7 +48,7 @@ const createSpinner = (
   let pane: { line: string; level: ProgressLogLevel }[] = [];
 
   const newProgressGlyph = () =>
-    styleText(
+    styleMessage(
       'cyan',
       isTTY ? spinnerGlyphs[phase++ % spinnerGlyphs.length] : '>>'
     );
@@ -60,17 +60,17 @@ const createSpinner = (
   ) => {
     if (isTTY && paneLines) {
       // Redraw the spinner and the pane, and go back to the spinner line
-      const width = process.stdout.columns - 1;
+      const width = process.stderr.columns - 1;
       let out = eraseBelow + glyph + ' ' + fit(message, width - 2);
       for (const { line, level } of pane)
-        out += '\n' + styleText(logColors[level], fit(line, width));
+        out += '\n' + styleMessage(logColors[level], fit(line, width));
       if (pane.length) out += `\x1b[${pane.length}A\r`;
-      process.stdout.write(out);
+      process.stderr.write(out);
     } else if (isTTY) {
-      process.stdout.write((initial ? '' : eraseLine) + glyph + ' ' + message);
+      process.stderr.write((initial ? '' : eraseLine) + glyph + ' ' + message);
     } else {
       if (!hideInNonTTY) {
-        process.stdout.write((initial ? '' : '\n') + glyph + ' ' + message);
+        process.stderr.write((initial ? '' : '\n') + glyph + ' ' + message);
       }
     }
   };
@@ -87,7 +87,9 @@ const createSpinner = (
     if (isTTY && paneLines) {
       pane = [...pane, { line, level }].slice(-paneLines);
     } else {
-      console.log(level === 'info' ? line : styleText(logColors[level], line));
+      console.error(
+        level === 'info' ? line : styleMessage(logColors[level], line)
+      );
     }
   };
 
@@ -106,11 +108,13 @@ const createSpinner = (
       if (stopped) return;
       stopped = true;
       pane = []; // erased by the redraw below
-      const glyph = isError ? styleText('red', '✖') : styleText('green', '✓');
+      const glyph = isError
+        ? styleMessage('red', '✖')
+        : styleMessage('green', '✓');
       // The result is shown even when the progress is hidden
-      if (!isTTY && hideInNonTTY) console.log(glyph + ' ' + message);
+      if (!isTTY && hideInNonTTY) console.error(glyph + ' ' + message);
       else putLine(message, glyph);
-      if (isTTY) process.stdout.write('\n');
+      if (isTTY) process.stderr.write('\n');
       if (timerId) clearTimeout(timerId);
     }
   };

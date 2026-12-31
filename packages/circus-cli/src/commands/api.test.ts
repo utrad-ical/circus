@@ -119,8 +119,8 @@ test('sends requests from the real CLI and preserves piped input, output, and ex
   for (const method of ['post', 'put', 'patch']) {
     const result = await run(['api', method, 'fixture'], '{"name":"fixture"}');
     assert.equal(result.code, 0, result.stderr);
-    assert.match(result.stdout, /Request finished successfully/);
-    assert.match(result.stdout, /"fixture": true/);
+    assert.match(result.stderr, /Request finished successfully/);
+    assert.equal(result.stdout, rawJson);
   }
 
   const failure = await run(['api', 'get', '--no-pretty', 'unavailable']);
@@ -217,8 +217,8 @@ test('sends requests from the real CLI and preserves piped input, output, and ex
         'Not logged in. Run "circus-cli auth login" to save a connection.\n'
       );
       assert.equal(logout.code, 0, logout.stderr);
-      assert.equal(logout.stderr, '');
-      assert.equal(logout.stdout, 'No saved connection to remove.\n');
+      assert.equal(logout.stdout, '');
+      assert.equal(logout.stderr, 'No saved connection to remove.\n');
       assert.equal(request.code, 1);
       assert.match(
         request.stderr,

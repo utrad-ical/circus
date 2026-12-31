@@ -28,7 +28,7 @@ export default (program: Command) => {
       'after',
       formatHelp`
         This command makes a POST (or PUT/PATCH) request to CIRCUS API Server.
-        The posted data (request body) will be read from stdin.
+        The request body is read from stdin. The response body is written to stdout.
 
         Most endpoints of CIRCUS API expects JSON data as the input.
         The input data can be specified in one of the following formats:

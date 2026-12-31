@@ -205,7 +205,7 @@ export const exportEach = async (
 ) => {
   let failed = 0;
   for (const [index, id] of ids.entries()) {
-    if (ids.length > 1) console.log(`[${index + 1}/${ids.length}] ${id}`);
+    if (ids.length > 1) console.error(`[${index + 1}/${ids.length}] ${id}`);
     try {
       await download(id);
     } catch (err) {
@@ -217,7 +217,7 @@ export const exportEach = async (
   }
   if (skipOnError) {
     const unit = kind === 'series' ? 'series' : kind + '(s)';
-    console.log(`Exported ${ids.length - failed} ${unit}, ${failed} failed.`);
+    console.error(`Exported ${ids.length - failed} ${unit}, ${failed} failed.`);
     if (failed) process.exitCode = 1;
   }
 };

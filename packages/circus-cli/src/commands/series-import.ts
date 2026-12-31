@@ -7,7 +7,7 @@ import {
 import { promises as fs, createReadStream } from 'node:fs';
 import * as path from 'node:path';
 import { Readable } from 'node:stream';
-import { styleText } from 'node:util';
+import { styleMessage } from '../utils/output.ts';
 import { createTarPacker } from 'modern-tar';
 import {
   ApiError,
@@ -60,7 +60,7 @@ const collectFiles = async (
   const stat = await fs.stat(file);
   if (stat.isDirectory()) {
     if (!isArgument && (await fs.lstat(file)).isSymbolicLink()) {
-      console.log(`Skipping ${name} (a symbolic link to a directory)`);
+      console.error(`Skipping ${name} (a symbolic link to a directory)`);
       return;
     }
     for (const entry of (await fs.readdir(file)).sort()) {
@@ -125,7 +125,7 @@ const chooseDomain = async (
   if (!domains.length)
     throw new Error('You cannot import images into any domain.');
   if (domains.length === 1) {
-    console.log(`Domain: ${domains[0]}`);
+    console.error(`Domain: ${domains[0]}`);
     return domains[0];
   }
   if (!isInputTTY) throw new Error('Specify the domain with "-d (--domain)".');
@@ -151,19 +151,19 @@ const action: CommandAction = deps => {
     }
     if (!files.length) throw new Error('No files to upload.');
     const totalBytes = files.reduce((sum, f) => sum + f.size, 0);
-    console.log(
+    console.error(
       `Uploading ${files.length} file(s) (${formatBytes(totalBytes)})...`
     );
 
     const size = batchSize ?? files.length;
     const batches = Math.ceil(files.length / size);
-    if (batches > 1) console.log(`Split into ${batches} batches.`);
+    if (batches > 1) console.error(`Split into ${batches} batches.`);
 
     const total: SeriesImportSummary = { imported: 0, skipped: [], errors: [] };
     for (let batchIdx = 0; batchIdx < batches; batchIdx++) {
       if (batches > 1) {
-        console.log(
-          styleText('cyan', `\nBatch #${batchIdx + 1} of ${batches}`)
+        console.error(
+          styleMessage('cyan', `\nBatch #${batchIdx + 1} of ${batches}`)
         );
       }
       const batch = files.slice(batchIdx * size, (batchIdx + 1) * size);
@@ -235,7 +235,7 @@ const action: CommandAction = deps => {
     }
 
     if (batches > 1) {
-      console.log(
+      console.error(
         `\nTotal: imported ${total.imported} file(s)` +
           (total.skipped.length ? `, skipped ${total.skipped.length}` : '') +
           (total.errors.length ? `, failed ${total.errors.length}` : '') +
@@ -243,14 +243,14 @@ const action: CommandAction = deps => {
       );
     }
     if (total.skipped.length) {
-      console.log(styleText('yellow', '\nSkipped:'));
+      console.error(styleMessage('yellow', '\nSkipped:'));
       for (const { file, reason } of total.skipped)
-        console.log(`  ${unpack(file)}: ${reason}`);
+        console.error(`  ${unpack(file)}: ${reason}`);
     }
     if (total.errors.length) {
-      console.log(styleText('red', '\nFailed:'));
+      console.error(styleMessage('red', '\nFailed:'));
       for (const { file, reason } of total.errors)
-        console.log(`  ${unpack(file)}: ${reason}`);
+        console.error(`  ${unpack(file)}: ${reason}`);
     }
     if (total.errors.length || !total.imported) process.exitCode = 1;
   };

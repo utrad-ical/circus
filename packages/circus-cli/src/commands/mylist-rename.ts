@@ -8,7 +8,7 @@ const action: CommandAction =
     await patch(getFetch(), 'mylists/' + encodeURIComponent(id), {
       name
     } satisfies MyListPatch);
-    console.log('List renamed.');
+    console.error('List renamed.');
   };
 
 export default action;

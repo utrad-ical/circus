@@ -19,7 +19,7 @@ import seriesImportArgs from './series-import.args.ts';
 import seriesImport from './series-import.ts';
 
 test('uploads loose files and archives in batches and reports partial failure', async t => {
-  const log = t.mock.method(console, 'log', () => {});
+  const log = t.mock.method(console, 'error', () => {});
   captureExitCode(t);
   const directory = await tempDirectory(t);
   const loose = join(directory, 'sample.dcm');
@@ -109,7 +109,7 @@ test('uploads loose files and archives in batches and reports partial failure', 
 });
 
 test('downloads the series using the concrete range displayed by the selector', async t => {
-  t.mock.method(console, 'log', () => {});
+  t.mock.method(console, 'error', () => {});
   const outDir = await tempDirectory(t);
   const requests: string[] = [];
   const deps = commandDeps({
@@ -168,7 +168,7 @@ test('downloads the series using the concrete range displayed by the selector', 
 });
 
 test('extracts all requested volumes together under the first series UID', async t => {
-  t.mock.method(console, 'log', () => {});
+  t.mock.method(console, 'error', () => {});
   const outDir = await tempDirectory(t);
   const deps = commandDeps({
     getFetch: () => async resource => {
@@ -201,7 +201,6 @@ test('extracts all requested volumes together under the first series UID', async
 
 test('exports each UID separately and warns only for an implicit partial range', async t => {
   captureExitCode(t);
-  t.mock.method(console, 'log', () => {});
   const warnings = t.mock.method(console, 'warn', () => {});
   const errors = t.mock.method(console, 'error', () => {});
   const outDir = await tempDirectory(t);
@@ -239,6 +238,9 @@ test('exports each UID separately and warns only for an implicit partial range',
   );
   assert.equal(warnings.mock.callCount(), 1);
   assert.match(warnings.mock.calls[0].arguments[0], /1\.3\.1.*1–4/);
-  assert.match(errors.mock.calls[0].arguments[0], /1\.2\.1.*Unavailable/);
+  assert.match(
+    errors.mock.calls.map(c => c.arguments[0]).join('\n'),
+    /1\.2\.1.*Unavailable/
+  );
   assert.equal(process.exitCode, 1);
 });

@@ -9,13 +9,15 @@ import { basename } from 'node:path';
 import type { Key } from 'node:readline';
 import { stripVTControlCharacters as plain, styleText } from 'node:util';
 import type { AuthorizedFetch } from '../utils/createAuthorizedFetch.ts';
-import { date, field, imageRange } from '../utils/show.ts';
+import { styleMessage } from '../utils/output.ts';
+import { date, summaryPrinter, imageRange } from '../utils/show.ts';
 import type { CommandAction, Prompts } from './CommandAction.ts';
 import { downloadAttachment, listAttachments } from './job-attachments.ts';
 import { getJob, printJson } from './job-results.ts';
 import { followJobLog } from './job-watch.ts';
 
 const overview = async (fetch: AuthorizedFetch, job: PluginJob) => {
+  const { field } = summaryPrinter();
   const { jobId, pluginId, series, status, execution, autoRun } = job;
   const plugin = await getJson<Plugin>(
     fetch,
@@ -114,11 +116,11 @@ const chooseFile = async (
     if (!out) continue;
     try {
       await downloadAttachment(fetch, id, path, out);
-      console.log(styleText('green', 'Saved ' + plain(out)));
+      console.error(styleMessage('green', 'Saved ' + plain(out)));
       return;
     } catch (err) {
       console.error(
-        styleText(
+        styleMessage(
           'red',
           plain(err instanceof Error ? err.message : String(err))
         )
@@ -146,7 +148,7 @@ const showLog = async (fetch: AuthorizedFetch, id: string) => {
   const stop = () => controller.abort();
   process.once('SIGINT', stop);
   try {
-    console.log(styleText('gray', 'Ctrl+C to return to the job.'));
+    console.error(styleMessage('gray', 'Ctrl+C to return to the job.'));
     await followJobLog(fetch, id, process.stdout, controller.signal);
   } catch (err) {
     if (!controller.signal.aborted) throw err;

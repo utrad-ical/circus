@@ -18,8 +18,13 @@ const action =
     const fetch = getFetch();
     const path = (isSeries ? 'series/' : 'cases/') + encodeURIComponent(id);
     if (!yes) {
-      if (isSeries) printSeriesSummary(await getJson<Series>(fetch, path));
-      else printCaseSummary(await getJson<CaseDetail>(fetch, path));
+      if (isSeries)
+        printSeriesSummary(await getJson<Series>(fetch, path), process.stderr);
+      else
+        printCaseSummary(
+          await getJson<CaseDetail>(fetch, path),
+          process.stderr
+        );
       const target = isSeries
         ? 'this series and all its DICOM images'
         : 'this case and all its revisions';
@@ -41,7 +46,7 @@ const action =
         );
       throw error;
     }
-    console.log(isSeries ? 'Series deleted.' : 'Case deleted.');
+    console.error(isSeries ? 'Series deleted.' : 'Case deleted.');
   };
 
 export default action;

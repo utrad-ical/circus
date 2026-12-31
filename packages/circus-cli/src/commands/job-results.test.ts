@@ -55,7 +55,7 @@ test('downloads a nested attachment with URL-sensitive characters and protects e
 });
 
 test('job export streams nested output, filters on the server and rejects traversal', async t => {
-  t.mock.method(console, 'log', () => {});
+  t.mock.method(console, 'error', () => {});
   const dir = await tempDirectory(t);
   const deps = commandDeps({
     getFetch: () => async path => {

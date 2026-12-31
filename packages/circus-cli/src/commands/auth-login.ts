@@ -1,4 +1,4 @@
-import { styleText } from 'node:util';
+import { styleMessage } from '../utils/output.ts';
 import { z } from 'zod';
 import { apiEndpoint, saveCliConnection } from '../utils/cliConfig.ts';
 import { fetchAuthInfo } from '../utils/fetchAuthInfo.ts';
@@ -9,11 +9,18 @@ import type { CommandAction } from './CommandAction.ts';
 const status = z.object({ status: z.literal('running') });
 const loginInfo = z.object({ loginId: z.string(), userEmail: z.string() });
 
-const action: CommandAction = ({ configPath, prompts }) => {
+const action: CommandAction = ({ configPath, prompts, isInputTTY }) => {
   return async () => {
+    if (!isInputTTY)
+      throw new Error(
+        'Run "auth login" in a terminal or set CIRCUS_API_ENDPOINT and CIRCUS_API_TOKEN.'
+      );
     if (await fileExists(configPath)) {
-      console.log(
-        styleText('yellow', `The config file already exists at ${configPath}.`)
+      console.error(
+        styleMessage(
+          'yellow',
+          `The config file already exists at ${configPath}.`
+        )
       );
       if (
         !(await prompts.confirm({
@@ -39,7 +46,7 @@ const action: CommandAction = ({ configPath, prompts }) => {
       }
     });
     const endpoint = apiEndpoint.parse(input);
-    console.log(styleText('green', `Connected to ${endpoint}`));
+    console.error(styleMessage('green', `Connected to ${endpoint}`));
     const token = await prompts.password({
       message: 'API token:',
       mask: true,
@@ -57,7 +64,7 @@ const action: CommandAction = ({ configPath, prompts }) => {
     });
 
     await saveCliConnection(configPath, { endpoint, token });
-    console.log(styleText('green', `Token saved to ${configPath}.`));
+    console.error(styleMessage('green', `Token saved to ${configPath}.`));
   };
 };
 

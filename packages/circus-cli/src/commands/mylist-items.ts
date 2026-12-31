@@ -23,7 +23,7 @@ const action =
       }
     );
     const { changedCount } = await readReceipt(response, myListItemsPatched);
-    console.log(
+    console.error(
       `${operation === 'add' ? 'Added' : 'Removed'} ${changedCount} of ${resourceIds.length} items.`
     );
   };

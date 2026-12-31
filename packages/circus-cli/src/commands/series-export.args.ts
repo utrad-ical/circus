@@ -19,7 +19,7 @@ export default (program: Command) => {
       formatHelp`
         Each series is saved in its own directory named after the series UID
         (0.mhd, 0.raw, 0.json). Use --tgz or --zip to save one archive per series.
-        Existing files and directories are never overwritten.
+        Specify only one image range per UID. Existing files and directories are never overwritten.
 
         By default, only the first continuous range of image numbers is exported.
         Use "series pack-for-job" to package multiple inputs for one CAD job.

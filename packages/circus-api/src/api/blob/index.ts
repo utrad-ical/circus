@@ -1,10 +1,9 @@
+import { maxBlobBytes } from '@utrad-ical/circus-api-schema';
 import { httpError } from '../../middleware/errorHandler.ts';
 import status from 'http-status';
 import { createHash } from 'node:crypto';
 import type { RouteMiddleware } from '../../typings/middlewares.ts';
 import type * as routes from './routes.ts';
-
-const maxUploadBytes = 20 * 1024 * 1024;
 
 const sha1 = (buf: Buffer) => {
   const sha1 = createHash('sha1');
@@ -47,7 +46,7 @@ export const handlePut: RouteMiddleware<typeof routes.putBlobHash> = ({
     const limit = new TransformStream<Uint8Array, Uint8Array>({
       transform(chunk, controller) {
         bytes += chunk.byteLength;
-        if (bytes > maxUploadBytes) {
+        if (bytes > maxBlobBytes) {
           throw httpError(
             status.REQUEST_ENTITY_TOO_LARGE,
             'request entity too large'

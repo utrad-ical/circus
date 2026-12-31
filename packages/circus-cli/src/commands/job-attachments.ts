@@ -1,6 +1,5 @@
 import { getJson } from '../utils/api.ts';
-import { promises as fs } from 'node:fs';
-import { pipeline } from 'node:stream/promises';
+import { downloadFile } from '../utils/downloadFile.ts';
 import { stripVTControlCharacters } from 'node:util';
 import type { AuthorizedFetch } from '../utils/createAuthorizedFetch.ts';
 import type { CommandAction } from './CommandAction.ts';
@@ -23,21 +22,7 @@ export const downloadAttachment = async (
   if (parts.some(p => !p || p === '..' || p === '.' || p.includes('\\')))
     throw new Error('Specify a relative attachment path.');
   const url = base(id) + '/' + parts.map(encodeURIComponent).join('/');
-  if (!out) {
-    const res = await fetch(url, { expect: { status: 200 } });
-    if (res.body) await pipeline(res.body, process.stdout, { end: false });
-    return;
-  }
-  const file = await fs.open(out, 'wx');
-  try {
-    const res = await fetch(url, { expect: { status: 200 } });
-    if (!res.body) throw new Error('Empty download response.');
-    await pipeline(res.body, file.createWriteStream());
-  } catch (err) {
-    await file.close();
-    await fs.unlink(out);
-    throw err;
-  }
+  await downloadFile(fetch, url, out);
 };
 
 const action: CommandAction =

@@ -120,7 +120,9 @@ test('downloads the series using the concrete range displayed by the selector', 
         assert.equal(await validate(answer), true);
         return answer;
       },
-      select: async ({ choices, default: selection }) => {
+      select: async ({ message, choices, default: selection }) => {
+        if (message === 'Select a series:')
+          return 'uid' as NonNullable<typeof selection>;
         assert.ok(
           choices.some(
             choice =>

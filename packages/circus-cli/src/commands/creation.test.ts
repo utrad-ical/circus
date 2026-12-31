@@ -206,7 +206,9 @@ test('asks for an image range before submitting an interactively selected series
         assert.equal(await validate(answer), true);
         return answer;
       },
-      select: async ({ default: selection }) => {
+      select: async ({ message, default: selection }) => {
+        if (message === 'Select a series:')
+          return 'uid' as NonNullable<typeof selection>;
         assert.equal(selection, 'submit');
         return selection;
       }
@@ -254,7 +256,9 @@ for (const confirmed of [false, true]) {
             assert.equal(await validate(answer), true);
             return answer;
           },
-          select: async ({ default: selection }) => {
+          select: async ({ message, default: selection }) => {
+            if (message === 'Select a series:')
+              return 'uid' as NonNullable<typeof selection>;
             assert.equal(selection, 'submit');
             return selection;
           },
@@ -281,3 +285,69 @@ for (const confirmed of [false, true]) {
     }
   );
 }
+
+test('selects a shared series and adds a second input from its study', async t => {
+  t.mock.method(console, 'log', () => {});
+  const answers = ['list', 'scans', '1.2.3', 'add', 'study', '1.2.4', 'submit'];
+  const deps = commandDeps({
+    isInputTTY: true,
+    prompts: {
+      select: async ({ choices, default: value }) => {
+        const answer = answers.shift();
+        assert.ok(
+          choices.some(
+            c =>
+              typeof c === 'object' && c && 'value' in c && c.value === answer
+          )
+        );
+        return answer as NonNullable<typeof value>;
+      },
+      input: async () => 'auto'
+    },
+    getFetch: () => async (resource, init) => {
+      if (resource === 'login-info/full')
+        return Response.json({
+          ...user,
+          myLists: [],
+          sharedMyLists: [
+            {
+              owner: 'user@example.com',
+              sharedMyList: {
+                myListId: 'scans',
+                resourceType: 'series',
+                name: 'Scans'
+              }
+            }
+          ]
+        });
+      if (resource === 'plugin-jobs') {
+        const { series } = JSON.parse(String(init?.body));
+        assert.deepEqual(
+          series.map((item: { seriesUid: string }) => item.seriesUid),
+          ['1.2.3', '1.2.4']
+        );
+        return Response.json({ jobId: 'created' });
+      }
+      const url = new URL(resource, 'http://localhost/');
+      const first = url.pathname === '/series/list/scans';
+      if (!first)
+        assert.equal(url.searchParams.get('filter'), '{"studyUid":"1.2"}');
+      const item = {
+        seriesUid: first ? '1.2.3' : '1.2.4',
+        studyUid: '1.2',
+        modality: 'MR',
+        seriesDescription: 'Brain',
+        images: '1-4'
+      };
+      return Response.json({ items: [item], totalItems: 1, page: 1 });
+    }
+  });
+  await runCommand(
+    'job',
+    jobCreateArgs,
+    jobCreate,
+    ['--plugin', 'lung-v2'],
+    deps
+  );
+  assert.deepEqual(answers, []);
+});

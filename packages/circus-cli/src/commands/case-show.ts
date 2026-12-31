@@ -1,0 +1,32 @@
+import type { CaseDetail } from '@utrad-ical/circus-api-schema';
+import { stripVTControlCharacters as plain, styleText } from 'node:util';
+import { date, field, imageRange, showSummary } from '../utils/show.ts';
+
+export default showSummary<CaseDetail>('cases', item => {
+  const { caseId, projectId, domains, tags, revisions } = item;
+  const latest = revisions.at(-1)!;
+  console.log(styleText('bold', '\nCase ' + plain(caseId)) + '\n');
+  field('Project ID', projectId);
+  field('Domains', domains.join(', '));
+  field('Tags', tags.join(', '));
+  field('Created', date(item.createdAt));
+  field('Updated', date(item.updatedAt));
+
+  console.log(styleText('bold', `\nLatest revision #${revisions.length - 1}`));
+  field('Saved', date(latest.date));
+  field('Saved by', latest.creator);
+  if (latest.status) field('Status', latest.status);
+  if (latest.description) field('Message', latest.description);
+  field('Attributes', String(Object.keys(latest.attributes).length));
+
+  console.log(styleText('bold', '\nInput series'));
+  for (const [index, input] of latest.series.entries()) {
+    const n = input.labels.length;
+    const images = imageRange(input.partialVolumeDescriptor);
+    console.log(
+      styleText('cyan', `  #${index}  `) +
+        `Images ${images}  ·  ${n} ${n === 1 ? 'label' : 'labels'}`
+    );
+    console.log(styleText('gray', '      ' + plain(input.seriesUid)));
+  }
+});

@@ -23,7 +23,7 @@ test('shows group, subcommand, and leaf help', async () => {
   const groups = {
     api: ['get', 'post', 'put', 'patch'],
     auth: ['login', 'logout', 'status'],
-    case: ['search', 'create', 'addrev', 'export'],
+    case: ['search', 'show', 'create', 'addrev', 'export'],
     job: [
       'search',
       'create',
@@ -35,7 +35,14 @@ test('shows group, subcommand, and leaf help', async () => {
       'attachments',
       'export'
     ],
-    series: ['search', 'import', 'export', 'pack-for-job', 'change-domain'],
+    series: [
+      'search',
+      'show',
+      'import',
+      'export',
+      'pack-for-job',
+      'change-domain'
+    ],
     blob: ['get', 'post'],
     mylist: ['list', 'show', 'create', 'add', 'remove']
   };

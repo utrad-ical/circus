@@ -8,13 +8,11 @@ import { basename } from 'node:path';
 import type { Key } from 'node:readline';
 import { stripVTControlCharacters as plain, styleText } from 'node:util';
 import type { AuthorizedFetch } from '../utils/createAuthorizedFetch.ts';
-import { formatDate } from '../utils/searchCommand.ts';
+import { date, field, imageRange } from '../utils/show.ts';
 import type { CommandAction, Prompts } from './CommandAction.ts';
 import { downloadAttachment, listAttachments } from './job-attachments.ts';
 import { getJob, printJson } from './job-results.ts';
 import { followJobLog } from './job-watch.ts';
-
-const date = (value: string | null) => formatDate(value, true) || '—';
 
 const overview = async (fetch: AuthorizedFetch, job: PluginJob) => {
   const { jobId, pluginId, series, status, execution, autoRun } = job;
@@ -28,8 +26,6 @@ const overview = async (fetch: AuthorizedFetch, job: PluginJob) => {
     invalidated: 'yellow',
     in_queue: 'yellow'
   } as const;
-  const field = (key: string, value: string) =>
-    console.log('  ' + styleText('cyan', key.padEnd(16)) + plain(value));
   console.log(
     '\n' +
       styleText('bold', plain(`${plugin.pluginName} v${plugin.version}`)) +
@@ -60,10 +56,11 @@ const overview = async (fetch: AuthorizedFetch, job: PluginJob) => {
     const { seriesUid, partialVolumeDescriptor: range } = input;
     const response = await fetch('series/' + encodeURIComponent(seriesUid));
     const info = (await response.json()) as Series;
-    const images =
-      `${range.start}–${range.end}` +
-      (range.delta === 1 ? '' : ` (step ${range.delta})`);
-    const description = [info.modality, info.seriesDescription, images]
+    const description = [
+      info.modality,
+      info.seriesDescription,
+      imageRange(range)
+    ]
       .filter(Boolean)
       .join('  ');
     console.log(styleText('cyan', `  #${i}  `) + plain(description));

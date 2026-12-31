@@ -37,7 +37,7 @@ test('shows group, subcommand, and leaf help', async () => {
     ],
     series: ['search', 'import', 'export', 'pack-for-job', 'change-domain'],
     blob: ['get', 'post'],
-    mylist: ['show']
+    mylist: ['list', 'show', 'create', 'add', 'remove']
   };
   const root = await run('--help');
   assert.equal(root.code, 0);

@@ -33,6 +33,12 @@ import get from './commands/get.ts';
 import getArgs from './commands/get.args.ts';
 import jobCreate from './commands/job-create.ts';
 import jobCreateArgs from './commands/job-create.args.ts';
+import jobCancel from './commands/job-cancel.ts';
+import jobCancelArgs from './commands/job-cancel.args.ts';
+import jobQueue from './commands/job-queue.ts';
+import jobQueueArgs from './commands/job-queue.args.ts';
+import jobWatch from './commands/job-watch.ts';
+import jobWatchArgs from './commands/job-watch.args.ts';
 import jobSearch from './commands/job-search.ts';
 import jobSearchArgs from './commands/job-search.args.ts';
 import mylistShow from './commands/mylist-show.ts';
@@ -88,10 +94,13 @@ const commandGroups: {
   },
   {
     name: 'job',
-    description: 'Search and create plug-in jobs',
+    description: 'Submit, monitor and manage plug-in jobs',
     commands: [
       [jobSearchArgs, jobSearch],
-      [jobCreateArgs, jobCreate]
+      [jobCreateArgs, jobCreate],
+      [jobWatchArgs, jobWatch],
+      [jobQueueArgs, jobQueue],
+      [jobCancelArgs, jobCancel]
     ]
   },
   {

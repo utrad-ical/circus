@@ -89,7 +89,7 @@ const getCreationInputs = async (
       })
     : initial;
   if (!selected) {
-    console.log('Canceled.');
+    (prompts.log ?? console.log)('Canceled.');
     return;
   }
 

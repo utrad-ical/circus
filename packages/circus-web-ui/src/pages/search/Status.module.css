@@ -34,3 +34,23 @@
     animation-duration: 4s;
   }
 }
+
+.queue {
+  --stage-color: #1badd5;
+  color: light-dark(
+    oklch(from var(--stage-color) 44% c h),
+    oklch(from var(--stage-color) 80% c h)
+  );
+  &[data-state='running'] {
+    --stage-color: var(--success);
+  }
+  &[data-state='waiting'] {
+    --stage-color: var(--warning);
+  }
+  &[data-state='blocked'] {
+    --stage-color: var(--danger);
+  }
+  &[data-state='cancelling'] {
+    --stage-color: var(--accent);
+  }
+}

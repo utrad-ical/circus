@@ -1,5 +1,5 @@
 import { httpError } from '../../../middleware/errorHandler.ts';
-import { listQueuedJobs } from '../../plugin-job-queue/index.ts';
+import { cancelJob, listQueuedJobs } from '../../plugin-job-queue/index.ts';
 import type { RouteMiddleware } from '../../../typings/middlewares.ts';
 import type * as routes from './routes.ts';
 
@@ -15,17 +15,12 @@ export const handlePatch: RouteMiddleware<typeof routes.patchQueuedJob> = ({
   return async ctx => {
     const { jobId } = ctx.req.param();
     const patch = ctx.req.valid('json');
-    const changed =
-      'priority' in patch
-        ? await jobManager.changePriority(jobId, patch.priority)
-        : 'abandon' in patch
-          ? await jobManager.abandon(jobId)
-          : await jobManager.cancel(jobId);
-    if (!changed)
-      throw httpError(
-        422,
-        'This operation is not available for the current job state.'
-      );
+    if ('priority' in patch) {
+      if (!(await jobManager.changePriority(jobId, patch.priority)))
+        throw httpError(422, 'Only waiting jobs can be reprioritized.');
+    } else {
+      await cancelJob(jobManager, jobId, patch.kill);
+    }
     return ctx.body(null, 204);
   };
 };

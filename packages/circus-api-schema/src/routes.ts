@@ -196,20 +196,23 @@ const changePriority = z.strictObject({
     .int()
     .describe('New priority for a waiting job. Higher values run first.')
 });
+const cancelJob = z.strictObject({
+  status: z.literal('cancelled'),
+  kill: z
+    .boolean()
+    .optional()
+    .describe(
+      'Also stop a job that has started preparing, sending input or running CAD. Defaults to false.'
+    )
+});
+
 export const pluginJobPatch = z.union([
-  z.strictObject({
-    status: z
-      .enum(['cancelled', 'invalidated'])
-      .describe('Cancel an active job or invalidate a finished result.')
-  }),
+  cancelJob,
+  z.strictObject({ status: z.literal('invalidated') }),
   changePriority
 ]);
 
-export const adminJobQueuePatch = z.union([
-  z.strictObject({ status: z.literal('cancelled') }),
-  changePriority,
-  z.strictObject({ abandon: z.literal(true) })
-]);
+export const adminJobQueuePatch = z.union([cancelJob, changePriority]);
 
 export const pluginJobFeedbacks = z.array(pluginJobFeedback);
 

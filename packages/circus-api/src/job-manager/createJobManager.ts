@@ -15,7 +15,6 @@ import {
 } from './execute.ts';
 import { Unavailable } from './runnerClient.ts';
 import { createRunnerPool } from './runnerPool.ts';
-import { jobFiles } from './jobFiles.ts';
 
 type Dependencies = Pick<
   Context,
@@ -237,62 +236,42 @@ export const createJobManager = (options: unknown, deps: Dependencies) => {
       );
       return result.matchedCount === 1;
     },
-    async cancel(jobId: string) {
+    async cancel(
+      jobId: string,
+      kill = false
+    ): Promise<'accepted' | 'requiresKill' | 'unavailable'> {
       const now = new Date();
-      const queued = await jobs.updateOne(
-        { jobId, status: 'in_queue' },
-        {
-          $set: { status: 'cancelled', finishedAt: now, updatedAt: now }
-        }
-      );
-      if (queued.matchedCount) return true;
-      const requested = await jobs.updateOne(
-        {
-          jobId,
-          status: 'processing',
-          'execution.phase': {
-            $in: ['preparing', 'submitting', 'running', 'cancelling']
-          }
-        },
-        { $set: { 'execution.cancelRequested': true, updatedAt: now } }
-      );
-      const task = active.get(jobId);
-      // Let an in-flight POST resolve. Interrupt only the log subscription.
-      if (requested.matchedCount && task?.execution.phase === 'running')
-        task.interrupt.abort();
-      return !!requested.matchedCount;
-    },
-    async abandon(jobId: string) {
-      const now = new Date();
-      const errorMessage =
-        'Tracking stopped by administrator. CAD may still be running.';
-      const job = await jobs.findOneAndUpdate(
-        {
-          jobId,
-          status: 'processing',
-          'execution.unreachableSince': { $exists: true }
-        },
-        {
-          $set: {
-            status: 'failed',
-            finishedAt: now,
-            updatedAt: now,
-            errorMessage
-          }
-        }
-      );
-      if (!job?.execution) return false;
-      const task = active.get(jobId);
-      task?.interrupt.abort();
-      await task?.done;
-      const files = await jobFiles(
-        deps.pluginResultsPath,
+      const cancelQueued = async (): Promise<'accepted' | 'unavailable'> => {
+        const queued = await jobs.updateOne(
+          { jobId, status: 'in_queue' },
+          { $set: { status: 'cancelled', finishedAt: now, updatedAt: now } }
+        );
+        return queued.matchedCount ? 'accepted' : 'unavailable';
+      };
+      if ((await cancelQueued()) === 'accepted') return 'accepted';
+      const running = {
         jobId,
-        job.execution.requestId
-      );
-      await files.note(errorMessage);
-      await files.clear();
-      return true;
+        status: 'processing' as const,
+        'execution.phase': { $in: ['preparing', 'submitting', 'running'] },
+        'execution.cancelRequested': { $ne: true }
+      };
+      // A busy runner may have returned the job to the queue between checks.
+      if (!kill) {
+        const job = await jobs.findOne(running, { projection: { _id: 1 } });
+        return job ? 'requiresKill' : cancelQueued();
+      }
+      const requested = await jobs.updateOne(running, {
+        $set: { 'execution.cancelRequested': true, updatedAt: now }
+      });
+      if (!requested.matchedCount) return cancelQueued();
+      const task = active.get(jobId);
+      if (task) {
+        // A checkpoint response already in flight can predate this request.
+        task.execution.cancelRequested = true;
+        // Let an in-flight POST resolve. Interrupt only the log subscription.
+        if (task.execution.phase === 'running') task.interrupt.abort();
+      }
+      return 'accepted';
     }
   };
 };

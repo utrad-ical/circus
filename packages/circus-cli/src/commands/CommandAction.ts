@@ -4,7 +4,7 @@ type Inquirer = typeof import('@inquirer/prompts');
 export type Prompts = Pick<
   Inquirer,
   'input' | 'password' | 'select' | 'confirm'
->;
+> & { log?: (message: string) => void };
 
 export interface CommandDeps {
   prompts: Prompts;

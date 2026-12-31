@@ -30,6 +30,18 @@ export function withWaitingReason<
   return reason ? { ...job, waitingReason: reason } : job;
 }
 
+export const cancelJob = async (
+  jobManager: Deps['jobManager'],
+  jobId: string,
+  kill = false
+) => {
+  const result = await jobManager.cancel(jobId, kill);
+  if (result === 'requiresKill')
+    throw httpError(409, 'This job has already started.');
+  if (result === 'unavailable')
+    throw httpError(422, 'This job cannot be cancelled.');
+};
+
 const states = ['wait', 'processing', 'all'];
 
 /**

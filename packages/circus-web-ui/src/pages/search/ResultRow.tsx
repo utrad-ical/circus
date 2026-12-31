@@ -79,13 +79,17 @@ export const ResultActions = (props: {
   ids: Record<string, string>;
   children?: ReactNode;
   afterIds?: ReactNode;
+  editor?: ReactNode;
+  onClose?: () => void;
 }) => {
-  const { ids, children, afterIds } = props;
+  const { ids, children, afterIds, editor, onClose } = props;
   return (
     <DropdownButton
       size="small"
       title={<Icon icon="material-more_horiz" />}
       aria-label="Actions"
+      editor={editor}
+      onClose={onClose}
       align="end"
       noCaret
     >

@@ -43,7 +43,7 @@ export const patchPluginJob = defineRoute({
   path: '/plugin-jobs/:jobId',
   responseStatus: 204,
   description:
-    'Use executePlugin to cancel your own job. Use manageJobs to cancel any job, change the priority of a queued job or invalidate a finished job.',
+    'Use executePlugin to cancel your own job. Use manageJobs to cancel any job, change the priority of a queued job or invalidate a finished job. Cancellation returns 409 if stopping the job requires kill: true.',
   requiredPluginPrivilege: 'readPlugin',
   requiredSeriesDomainCheck: true,
   request: pluginJobPatch

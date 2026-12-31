@@ -1,6 +1,7 @@
 import { MyListRowButton } from '#components/MyListStar.tsx';
 import { useAccessiblePlugin } from '#utils/accessible.ts';
-import { useJobControls } from '../JobControls.tsx';
+import { ConfirmPanel } from '#components/ActionPopover.tsx';
+import { CancelJobPanel, useJobControls } from '../JobControls.tsx';
 import { type ListState, useSelection } from '#utils/searchList.ts';
 import type { PluginJobSearchItem } from '@utrad-ical/circus-api-schema';
 import type {
@@ -14,7 +15,7 @@ import SearchResultsView, {
   createResultGrid
 } from '#components/SearchResultsView.tsx';
 import { searchPages } from '#utils/searchPresets.ts';
-import React, { type FC } from 'react';
+import React, { type FC, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import {
   ResultActions,
@@ -34,6 +35,19 @@ import {
 const Operation: DataGridRenderer<PluginJobSearchItem> = props => {
   const { value: job } = props;
   const actions = useJobControls(job);
+  const [confirm, setConfirm] = useState<'cancel' | 'invalidate'>();
+  const editor =
+    confirm === 'cancel' ? (
+      <CancelJobPanel job={job} onConfirm={actions.cancel} />
+    ) : confirm === 'invalidate' ? (
+      <ConfirmPanel
+        heading="Invalidate this job?"
+        submitLabel="Invalidate"
+        onSubmit={actions.invalidate}
+      >
+        The results will remain available for inspection.
+      </ConfirmPanel>
+    ) : null;
   return (
     <>
       <MyListRowButton
@@ -41,16 +55,22 @@ const Operation: DataGridRenderer<PluginJobSearchItem> = props => {
         resourceId={job.jobId}
         myListIds={job.myListIds}
       />
-      <ResultActions ids={{ 'Job ID': job.jobId }}>
+      <ResultActions
+        ids={{ 'Job ID': job.jobId }}
+        editor={editor}
+        onClose={() => setConfirm(undefined)}
+      >
         <MenuItem
           disabled={actions.isPending || !actions.canCancel}
-          onClick={() => actions.cancel()}
+          keepOpen
+          onClick={() => setConfirm('cancel')}
         >
           Cancel
         </MenuItem>
         <MenuItem
           disabled={actions.isPending || !actions.canInvalidate}
-          onClick={() => actions.invalidate()}
+          keepOpen
+          onClick={() => setConfirm('invalidate')}
         >
           Invalidate
         </MenuItem>

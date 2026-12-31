@@ -1,4 +1,8 @@
-import type { PluginJob } from '@utrad-ical/circus-api-schema';
+import {
+  jobQueueState,
+  jobStage,
+  type PluginJob
+} from '@utrad-ical/circus-api-schema';
 import React from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useSuspenseQuery } from '@tanstack/react-query';
@@ -13,7 +17,8 @@ import { Executer, JobId, PluginRenderer } from './SearchResultRenderer.tsx';
 import { useUrlList } from '#utils/searchList.ts';
 import { listPages } from '#utils/searchPresets.ts';
 import SearchResultsView from '#components/SearchResultsView.tsx';
-import { JobActions, JobPriority, jobStage } from '../JobControls.tsx';
+import styles from './Status.module.css';
+import { JobActions, JobPriority } from '../JobControls.tsx';
 
 const useAnyPlugin = (pluginId: string) =>
   useSuspenseQuery(allPluginsQuery()).data.find(p => p.pluginId === pluginId);
@@ -38,7 +43,14 @@ const createGrid = (admin: boolean) => {
       caption: 'Runner',
       renderer: ({ value }) => <>{value.execution?.runnerId ?? '–'}</>
     },
-    { caption: 'Status', renderer: ({ value }) => <>{jobStage(value)}</> },
+    {
+      caption: 'Status',
+      renderer: ({ value }) => (
+        <span className={styles.queue} data-state={jobQueueState(value)}>
+          {jobStage(value)}
+        </span>
+      )
+    },
     {
       renderer: function QueueActions({ value }) {
         const navigate = useNavigate();

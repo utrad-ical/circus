@@ -4,8 +4,10 @@ import type { PluginJob, PluginJobPatch } from '@utrad-ical/circus-api-schema';
 import Button from '#components/Button.tsx';
 import DropdownButton from '#components/DropdownButton.tsx';
 import MenuItem from '#components/MenuItem.tsx';
-import { confirm } from '#components/dialogs.tsx';
+import { ActionPopover, ConfirmPanel } from '#components/ActionPopover.tsx';
 import { api } from '#utils/api.ts';
+import { ApiHttpError } from '#utils/apiHttpError.ts';
+import { isSessionUserChangedError } from '#utils/sessionUserCheck.ts';
 import { invalidateLists } from '#utils/searchList.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
 import useShowMessage from '#utils/useShowMessage.ts';
@@ -56,44 +58,6 @@ export const PriorityPicker = (props: {
   );
 };
 
-const phases = {
-  preparing: 'Preparing input',
-  submitting: 'Sending input',
-  running: 'Running CAD',
-  cancelling: 'Stopping CAD',
-  collectingLogs: 'Collecting logs',
-  retrieving: 'Receiving results',
-  validating: 'Validating results'
-};
-const reasons = {
-  full: 'Waiting for a runner slot',
-  unavailable: 'Runner unavailable',
-  missing: 'No runner has this plug-in',
-  disabled: 'Disabled on all matching runners',
-  uploadLimit: 'Waiting for an upload slot'
-};
-
-export function jobStage(job: JobSummary) {
-  if (job.status === 'in_queue')
-    return job.waitingReason ? reasons[job.waitingReason] : 'Queued';
-  if (job.status !== 'processing')
-    return {
-      failed: 'Failed',
-      cancelled: 'Cancelled',
-      finished: 'Finished',
-      invalidated: 'Invalidated'
-    }[job.status];
-  const ex = job.execution;
-  if (!ex) return 'Processing';
-  if (ex.unreachableSince)
-    return ex.cancelRequested
-      ? 'Cancellation unconfirmed · Reconnecting'
-      : 'Reconnecting to runner';
-  if (ex.cancelRequested) return 'Cancellation requested';
-  return phases[ex.phase];
-}
-
-type Change = PluginJobPatch | { abandon: true };
 export const useJobControls = (job: JobSummary, admin = false) => {
   const user = useLoginUser();
   const roles = user.accessiblePlugins.find(
@@ -114,16 +78,23 @@ export const useJobControls = (job: JobSummary, admin = false) => {
   const client = useQueryClient();
   const notify = useShowMessage();
   const { mutate, isPending } = useMutation({
-    mutationFn: (change: Change) =>
+    mutationFn: (change: PluginJobPatch) =>
       api((admin ? 'admin/plugin-job-queue/' : 'plugin-jobs/') + job.jobId, {
         method: 'PATCH',
-        data: change
+        data: change,
+        handleErrors: [409, 422]
       }),
+    onError: error => {
+      if (!(error instanceof ApiHttpError) || isSessionUserChangedError(error))
+        return;
+      if (error.response.status === 409)
+        notify('This job has already started.', 'warning');
+      if (error.response.status === 422)
+        notify('This action is no longer available for the job.', 'warning');
+    },
     onSuccess: (_, change) => {
       if ('status' in change && change.status === 'cancelled')
         notify('Cancellation requested.');
-      if ('abandon' in change)
-        notify('Tracking stopped. CAD may still be running.', 'warning');
     },
     onSettled: () =>
       Promise.all(
@@ -132,33 +103,38 @@ export const useJobControls = (job: JobSummary, admin = false) => {
         )
       )
   });
-  const cancel = async () => {
-    if (await confirm('Cancel this job?')) mutate({ status: 'cancelled' });
-  };
-  const abandon = async () => {
-    if (
-      await confirm(
-        'Stop tracking this job and mark it as failed? The CAD container may still be running.'
-      )
-    )
-      mutate({ abandon: true });
-  };
-  const invalidate = async () => {
-    if (await confirm('Invalidate this job?'))
-      mutate({ status: 'invalidated' });
-  };
   return {
     canView: !!roles?.includes('readPlugin'),
     canCancel,
-    canAbandon: admin && processing && !!ex.unreachableSince,
     canInvalidate: !admin && manager && job.status === 'finished',
     canPrioritize: manager && waiting,
     setPriority: (priority: number) => mutate({ priority }),
-    cancel,
-    abandon,
-    invalidate,
+    cancel: (kill: boolean) => mutate({ status: 'cancelled', kill }),
+    invalidate: () => mutate({ status: 'invalidated' }),
     isPending
   };
+};
+
+export const CancelJobPanel = (props: {
+  job: JobSummary;
+  onConfirm: (kill: boolean) => void;
+}) => {
+  const { job, onConfirm } = props;
+  // A queue refresh must never upgrade an open confirmation to a kill.
+  const [kill] = React.useState(job.status === 'processing');
+  return (
+    <ConfirmPanel
+      heading={kill ? 'Cancel this running job?' : 'Cancel this queued job?'}
+      tone={kill ? 'danger' : 'warning'}
+      cancelLabel="Keep job"
+      submitLabel="Cancel job"
+      onSubmit={() => onConfirm(kill)}
+    >
+      {kill
+        ? 'Any progress will be lost.'
+        : 'The job will be removed from the queue.'}
+    </ConfirmPanel>
+  );
 };
 
 export const JobPriority = (props: { job: JobSummary; admin?: boolean }) => {
@@ -191,25 +167,15 @@ export const JobActions = (props: {
         </Button>
       )}
       {a.canCancel && (
-        <>
-          {' '}
-          <Button size="small" onClick={a.cancel} disabled={a.isPending}>
-            Cancel
-          </Button>
-        </>
-      )}
-      {a.canAbandon && (
-        <>
-          {' '}
-          <Button
-            size="small"
-            variant="danger"
-            disabled={a.isPending}
-            onClick={a.abandon}
-          >
-            Stop tracking
-          </Button>
-        </>
+        <ActionPopover
+          size="small"
+          title="Cancel"
+          popupLabel="Cancel job"
+          align="end"
+          disabled={a.isPending}
+        >
+          <CancelJobPanel job={job} onConfirm={a.cancel} />
+        </ActionPopover>
       )}
     </>
   );

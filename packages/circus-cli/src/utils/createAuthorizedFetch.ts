@@ -49,7 +49,8 @@ const createAuthorizedFetch = (
         throw new Error(
           `HTTP error: ${err.message}\n` +
             `URL: ${resource}` +
-            ('cause' in err ? `\nCause: ${err.cause}` : '')
+            ('cause' in err ? `\nCause: ${err.cause}` : ''),
+          { cause: err }
         );
       } else {
         // error with HTTP status code, e.g. 404, 500.

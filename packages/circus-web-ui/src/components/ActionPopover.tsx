@@ -26,6 +26,7 @@ type PanelProps = {
   children: ReactNode;
   className?: string;
   submitLabel?: string;
+  cancelLabel?: string;
   disabled?: boolean;
   confirmation?: { heading: string; message: ReactNode; submitLabel: string };
   onSubmit?: () => void;
@@ -41,6 +42,7 @@ export const PopoverPanel = (props: PanelProps) => {
     children,
     className,
     submitLabel,
+    cancelLabel = 'Cancel',
     disabled,
     onSubmit,
     onCancel,
@@ -107,7 +109,7 @@ export const PopoverPanel = (props: PanelProps) => {
             autoFocus={tone !== 'default'}
             onClick={onCancel ?? hide}
           >
-            Cancel
+            {cancelLabel}
           </Button>
           <Button
             size="small"
@@ -124,7 +126,10 @@ export const PopoverPanel = (props: PanelProps) => {
 };
 
 export const ConfirmPanel = (
-  props: Pick<PanelProps, 'heading' | 'icon' | 'children' | 'onCancel'> & {
+  props: Pick<
+    PanelProps,
+    'heading' | 'icon' | 'children' | 'onCancel' | 'cancelLabel'
+  > & {
     submitLabel: string;
     onSubmit: () => void;
     tone?: 'warning' | 'danger';

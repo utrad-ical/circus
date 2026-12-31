@@ -141,3 +141,60 @@ export const pluginJobSearchResult = pluginJobDoc
     domain: z.string().describe('Domain of the first input series.'),
     patientInfo: patientInfo.optional()
   });
+
+const phases = {
+  preparing: 'Preparing input',
+  submitting: 'Sending input',
+  running: 'Running CAD',
+  cancelling: 'Stopping CAD',
+  collectingLogs: 'Collecting logs',
+  retrieving: 'Receiving results',
+  validating: 'Validating results'
+};
+const reasons = {
+  full: 'Waiting for a runner slot',
+  unavailable: 'Runner unavailable',
+  missing: 'No runner has this plug-in',
+  disabled: 'Disabled on all matching runners',
+  uploadLimit: 'Waiting for an upload slot'
+};
+
+type JobProgress = Pick<
+  z.input<typeof pluginJobView>,
+  'status' | 'execution' | 'waitingReason'
+>;
+
+export const jobQueueState = (job: JobProgress) => {
+  if (job.status === 'in_queue') {
+    const reason = job.waitingReason;
+    return reason === 'missing' ||
+      reason === 'disabled' ||
+      reason === 'unavailable'
+      ? 'blocked'
+      : 'waiting';
+  }
+  const ex = job.execution;
+  if (ex?.unreachableSince) return 'blocked';
+  if (ex?.cancelRequested || ex?.phase === 'cancelling') return 'cancelling';
+  return ex?.phase === 'running' ? 'running' : 'processing';
+};
+
+export const jobStage = (job: JobProgress) => {
+  if (job.status === 'in_queue')
+    return job.waitingReason ? reasons[job.waitingReason] : 'Queued';
+  if (job.status !== 'processing')
+    return {
+      failed: 'Failed',
+      cancelled: 'Cancelled',
+      finished: 'Finished',
+      invalidated: 'Invalidated'
+    }[job.status];
+  const ex = job.execution;
+  if (!ex) return 'Processing';
+  if (ex.unreachableSince)
+    return ex.cancelRequested
+      ? 'Cancellation unconfirmed · Reconnecting'
+      : 'Reconnecting to runner';
+  if (ex.cancelRequested) return 'Cancellation requested';
+  return phases[ex.phase];
+};

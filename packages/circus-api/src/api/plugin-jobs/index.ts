@@ -320,7 +320,8 @@ export const handleSearch: RouteMiddleware<
     } else if (ctx.var.query.sort !== undefined) {
       throw httpError(status.BAD_REQUEST, 'Invalid sort parameter.');
     }
-    if (sortQuery && sortQuery.createdAt) {
+    // Only a search starting from pluginJobs can use its creation time index.
+    if (!myListId && sortQuery?.createdAt) {
       baseStage.unshift({ $sort: sortQuery });
       sortQuery = [];
     }

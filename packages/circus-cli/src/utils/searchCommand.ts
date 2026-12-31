@@ -8,8 +8,10 @@ import {
   type SearchFields,
   SearchQueryError
 } from '@utrad-ical/circus-api-schema/searchQuery';
-import type { Command } from 'commander';
+import { type Command, Option } from 'commander';
+import { once } from 'node:events';
 import easyTable from 'easy-table';
+import type { AuthorizedFetch } from './createAuthorizedFetch.ts';
 import type { CommandAction } from '../commands/CommandAction.ts';
 import { int } from './commander-utils.ts';
 import formatHelp from './formatHelp.ts';
@@ -25,7 +27,13 @@ export const searchArgs =
       .description(`Search ${what} by a search condition`)
       .argument('[condition]', 'search condition (quote it as one argument)')
       .option('--sort <field>', 'sort by this field; "-" first to reverse')
-      .option('--limit <n>', 'number of results', int({ min: 1, max: 200 }))
+      .option('--mylist <id>', 'search within this My List')
+      .addOption(new Option('--all', 'fetch every page').conflicts('page'))
+      .option(
+        '--limit <n>',
+        'results per page (max 200)',
+        int({ min: 1, max: 200 })
+      )
       .option('--page <n>', 'page of results', int({ min: 1 }))
       .option('--ids', 'print only the IDs, one per line')
       .option('--json', 'print the response as JSON')
@@ -36,7 +44,7 @@ export const searchArgs =
         'after',
         formatHelp`
           This command searches ${what} and prints them as a table.
-          Without a condition, all ${what} are listed, newest first.
+          By default, only the first 20 matches are shown. Use --all for every match.
 
           Fields: ${Object.keys(fields).join(', ')}
 
@@ -76,69 +84,124 @@ export const formatDate = (value: unknown, withTime = false) => {
     : date;
 };
 
-/**
- * Creates the action of a `search` command.
- * @param resource The API path, e.g. `series`.
- * @param fields The fields that can be used in conditions.
- * @param idOf Returns the ID of an item, for `--ids`.
- * @param row Returns the columns of the table for an item.
- */
+const idFields = {
+  series: 'seriesUid',
+  cases: 'caseId',
+  'plugin-jobs': 'jobId'
+};
+type Resource = keyof typeof idFields;
+interface SearchOptions {
+  sort?: string;
+  limit?: number;
+  mylist?: string;
+  all?: boolean;
+  page?: number;
+  ids?: boolean;
+  json?: boolean;
+}
+
+/** Compile once so that relative dates keep the same bounds across pages. */
+export const createSearch = <T>(
+  resource: Resource,
+  fields: SearchFields,
+  condition: string,
+  {
+    sort,
+    limit,
+    mylist,
+    stable
+  }: Pick<SearchOptions, 'sort' | 'limit' | 'mylist'> & { stable?: boolean }
+) => {
+  if (mylist !== undefined && !mylist.trim())
+    throw new Error('Specify a My List ID.');
+  const params = new URLSearchParams();
+  try {
+    const filter = compileSearchQuery(parseSearchQuery(condition), fields);
+    if (Object.keys(filter).length)
+      params.set('filter', JSON.stringify(filter));
+  } catch (err) {
+    if (err instanceof SearchQueryError) throw conditionError(condition, err);
+    throw err;
+  }
+  if (sort || stable || mylist) {
+    const order = sort ?? (mylist ? '-addedToListAt' : '-createdAt');
+    const desc = order.startsWith('-');
+    const key = desc ? order.slice(1) : order;
+    const field = Object.hasOwn(fields, key) ? fields[key].path : key;
+    const keys: Record<string, number> = { [field]: desc ? -1 : 1 };
+    // A whole list can have the same addedToListAt timestamp.
+    if (stable || mylist) keys[idFields[resource]] ??= 1;
+    params.set('sort', JSON.stringify(keys));
+  }
+  if (limit) params.set('limit', String(limit));
+  const path = mylist
+    ? resource + '/list/' + encodeURIComponent(mylist)
+    : resource;
+  return async (fetch: AuthorizedFetch, page?: number) => {
+    const query = new URLSearchParams(params);
+    if (page) query.set('page', String(page));
+    const res = await fetch(path + (query.size ? '?' + query : ''));
+    return (await res.json()) as SearchResponse<T>;
+  };
+};
+
+const write = async (text: string) => {
+  if (!process.stdout.write(text)) await once(process.stdout, 'drain');
+};
+
 export const searchAction =
   <T>(
-    resource: string,
+    resource: Resource,
     fields: SearchFields,
     idOf: (item: T) => string,
     row: (item: T) => Record<string, unknown>
   ): CommandAction =>
   ({ getFetch }) =>
-  async (
-    condition: string | undefined,
-    options: {
-      sort?: string;
-      limit?: number;
-      page?: number;
-      ids?: boolean;
-      json?: boolean;
-    }
-  ) => {
+  async (condition: string | undefined, options: SearchOptions) => {
     if (condition?.startsWith('--'))
       throw new Error(`Unknown option: ${condition}`);
-    const text = condition ?? '';
-    let filter: object;
-    try {
-      filter = compileSearchQuery(parseSearchQuery(text), fields);
-    } catch (err) {
-      if (err instanceof SearchQueryError) throw conditionError(text, err);
-      throw err;
+    const { all, json, ids } = options;
+    const limit = options.limit ?? (all ? 200 : undefined);
+    const search = createSearch<T>(resource, fields, condition ?? '', {
+      ...options,
+      limit,
+      stable: all
+    });
+    const fetch = getFetch();
+    let count = 0;
+    for (let page = 1; ; page++) {
+      const result = await search(fetch, all ? page : options.page);
+      const { items, totalItems } = result;
+      if (all && result.page !== page)
+        throw new Error(`Expected search page ${page}, got ${result.page}.`);
+      if (json && !all) {
+        console.log(JSON.stringify(result, null, 2));
+        return;
+      }
+      if (json) {
+        if (!count) await write('{"items":[');
+        if (items.length)
+          await write((count ? ',' : '') + JSON.stringify(items).slice(1, -1));
+      } else if (ids) {
+        for (const item of items) console.log(idOf(item));
+      } else if (items.length) {
+        console.log(easyTable.print(items.map(row)));
+        if (!all) {
+          const first = (result.page - 1) * (limit ?? 20) + 1;
+          console.log(`${first}-${first + items.length - 1} of ${totalItems}`);
+        }
+      }
+      count += items.length;
+      // Job search caps totalItems at 10,000, but later pages remain accessible.
+      if (
+        !all ||
+        items.length < (limit ?? 200) ||
+        (count >= totalItems &&
+          (resource !== 'plugin-jobs' || totalItems < 10000))
+      )
+        break;
     }
-
-    const params = new URLSearchParams();
-    if (Object.keys(filter).length)
-      params.set('filter', JSON.stringify(filter));
-    if (options.sort) {
-      const desc = options.sort.startsWith('-');
-      const key = desc ? options.sort.slice(1) : options.sort;
-      const field = Object.hasOwn(fields, key) ? fields[key].path : key;
-      params.set('sort', JSON.stringify({ [field]: desc ? -1 : 1 }));
-    }
-    if (options.limit) params.set('limit', String(options.limit));
-    if (options.page) params.set('page', String(options.page));
-    const url = resource + (params.size ? '?' + params : '');
-
-    // No spinner, which would mix with the IDs or JSON in stdout
-    const res = await getFetch()(url);
-    const result = (await res.json()) as SearchResponse<T>;
-
-    if (options.json) {
-      console.log(JSON.stringify(result, null, 2));
-    } else if (options.ids) {
-      for (const item of result.items) console.log(idOf(item));
-    } else if (result.items.length === 0) {
-      console.log('No results.');
-    } else {
-      console.log(easyTable.print(result.items.map(row)));
-      const first = (result.page - 1) * (options.limit ?? 20) + 1;
-      const last = first + result.items.length - 1;
-      console.log(`${first}-${last} of ${result.totalItems}`);
-    }
+    if (json) await write(`],"totalItems":${count},"page":1}\n`);
+    else if (!ids && !count) console.log('No results.');
+    else if (!ids && all) console.log(`${count} results.`);
   };

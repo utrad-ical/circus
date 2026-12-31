@@ -32,6 +32,8 @@ import caseSearch from './commands/case-search.ts';
 import caseSearchArgs from './commands/case-search.args.ts';
 import caseShow from './commands/case-show.ts';
 import caseShowArgs from './commands/case-show.args.ts';
+import caseTag from './commands/case-tag.ts';
+import caseTagArgs from './commands/case-tag.args.ts';
 import deleteResource from './commands/delete.ts';
 import get from './commands/get.ts';
 import getArgs from './commands/get.args.ts';
@@ -55,10 +57,14 @@ import jobSearch from './commands/job-search.ts';
 import jobSearchArgs from './commands/job-search.args.ts';
 import mylistCreate from './commands/mylist-create.ts';
 import mylistCreateArgs from './commands/mylist-create.args.ts';
+import mylistDelete from './commands/mylist-delete.ts';
+import mylistDeleteArgs from './commands/mylist-delete.args.ts';
 import mylistItems from './commands/mylist-items.ts';
 import mylistItemsArgs from './commands/mylist-items.args.ts';
 import mylistList from './commands/mylist-list.ts';
 import mylistListArgs from './commands/mylist-list.args.ts';
+import mylistRename from './commands/mylist-rename.ts';
+import mylistRenameArgs from './commands/mylist-rename.args.ts';
 import mylistShow from './commands/mylist-show.ts';
 import mylistShowArgs from './commands/mylist-show.args.ts';
 import patch from './commands/patch.ts';
@@ -81,11 +87,14 @@ import seriesSearchArgs from './commands/series-search.args.ts';
 import seriesShow from './commands/series-show.ts';
 import seriesShowArgs from './commands/series-show.args.ts';
 
-const commandGroups: {
+interface CommandGroup {
   name: string;
   description: string;
   commands: [(parent: Command) => Command, CommandAction][];
-}[] = [
+  groups?: CommandGroup[];
+}
+
+const commandGroups: CommandGroup[] = [
   {
     name: 'api',
     description: 'Send requests to CIRCUS API',
@@ -107,7 +116,7 @@ const commandGroups: {
   },
   {
     name: 'case',
-    description: 'Search, create, revise, export and delete cases',
+    description: 'Search, create, revise, tag, export and delete cases',
     commands: [
       [caseSearchArgs, caseSearch],
       [caseShowArgs, caseShow],
@@ -115,6 +124,18 @@ const commandGroups: {
       [caseAddrevArgs, caseAddrev],
       [caseExportArgs, caseExport],
       [caseDeleteArgs, deleteResource('case')]
+    ],
+    groups: [
+      {
+        name: 'tag',
+        description:
+          'Change tags on up to 1000 cases without creating revisions',
+        commands: [
+          [caseTagArgs('add'), caseTag('add')],
+          [caseTagArgs('remove'), caseTag('remove')],
+          [caseTagArgs('clear'), caseTag('clear')]
+        ]
+      }
     ]
   },
   {
@@ -160,6 +181,8 @@ const commandGroups: {
       [mylistListArgs, mylistList],
       [mylistShowArgs, mylistShow],
       [mylistCreateArgs, mylistCreate],
+      [mylistRenameArgs, mylistRename],
+      [mylistDeleteArgs, mylistDelete],
       [mylistItemsArgs('add'), mylistItems('add')],
       [mylistItemsArgs('remove'), mylistItems('remove')]
     ]
@@ -200,8 +223,9 @@ program
     `(Use ${styleText('yellow', '--help', { stream: process.stderr })} for additional information)`
   );
 
-for (const { name, description, commands } of commandGroups) {
-  const group = program.command(name).description(description);
+const registerGroup = (parent: Command, definition: CommandGroup) => {
+  const { name, description, commands, groups } = definition;
+  const group = parent.command(name).description(description);
   for (const [configureCommand, action] of commands) {
     configureCommand(group).action(async (...args) => {
       try {
@@ -220,6 +244,8 @@ for (const { name, description, commands } of commandGroups) {
       }
     });
   }
-}
+  for (const child of groups ?? []) registerGroup(group, child);
+};
 
+for (const group of commandGroups) registerGroup(program, group);
 await program.parseAsync();

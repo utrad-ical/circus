@@ -1,19 +1,42 @@
 import { jobStage, type PluginJob } from '@utrad-ical/circus-api-schema';
 import type { JobLogEntry } from '@utrad-ical/circus-api-schema/job-manager';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { stripVTControlCharacters } from 'node:util';
+import { stripVTControlCharacters, styleText } from 'node:util';
 import type { AuthorizedFetch } from '../utils/createAuthorizedFetch.ts';
 import { readSse } from '../utils/readSse.ts';
 import type { CommandAction } from './CommandAction.ts';
 
-const formatLine = (entry: JobLogEntry) => {
+const colors = {
+  manager: 'cyan',
+  stdout: 'gray',
+  stderr: 'red',
+  finished: 'green',
+  failed: 'red',
+  cancelled: 'magenta'
+} as const;
+
+const formatLine = (entry: JobLogEntry, output: NodeJS.WriteStream) => {
   const time = new Date(entry.timestamp).toTimeString().slice(0, 8);
-  const message =
-    entry.message?.replace(/\r?\n$/, '') ??
-    ('exitCode' in entry && entry.exitCode !== null
-      ? `Exit code ${entry.exitCode}`
-      : '');
-  return `[${time}] ${entry.type} ${message}`.trimEnd();
+  const source = entry.type.padEnd(9);
+  const header = `${time}  ${source} `;
+  const message = stripVTControlCharacters(
+    entry.message ??
+      ('exitCode' in entry && entry.exitCode !== null
+        ? `Exit code ${entry.exitCode}`
+        : '')
+  )
+    .replace(/\r?\n$/, '')
+    .replaceAll(/\r?\n/g, '\n' + ' '.repeat(header.length));
+  if (!output.isTTY) return (header + message).trimEnd();
+
+  const options = { stream: output };
+  const timestamp = styleText('gray', time, options);
+  const label = styleText(colors[entry.type], source, options);
+  const body =
+    entry.type === 'stderr' || entry.type === 'failed'
+      ? styleText('red', message, options)
+      : message;
+  return `${timestamp}  ${label} ${body}`.trimEnd();
 };
 
 export const watchJob = async (
@@ -55,7 +78,7 @@ export const watchJob = async (
           if (type === 'legacy') print(JSON.parse(data));
           if (type === 'message')
             for (const line of data.split('\n'))
-              print(formatLine(JSON.parse(line)));
+              output.write(formatLine(JSON.parse(line), output) + '\n');
         }
         cursor = id;
         retries = 0;

@@ -1,4 +1,5 @@
 import {
+  jobQueueState,
   jobStage,
   type Plugin,
   type PluginJob,
@@ -6,9 +7,24 @@ import {
 } from '@utrad-ical/circus-api-schema';
 import easyTable from 'easy-table';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { stripVTControlCharacters } from 'node:util';
+import { stripVTControlCharacters, styleText } from 'node:util';
 import { fit } from '../utils/createSpinner.ts';
 import type { CommandAction } from './CommandAction.ts';
+
+const colors = {
+  running: 'green',
+  processing: 'cyan',
+  waiting: 'yellow',
+  blocked: 'red',
+  cancelling: 'magenta'
+} as const;
+
+const statusText = (job: PluginJob) => {
+  const label = jobStage(job);
+  return process.stdout.isTTY
+    ? styleText(colors[jobQueueState(job)], label)
+    : label;
+};
 
 interface Options {
   once?: boolean;
@@ -56,7 +72,7 @@ const action: CommandAction = ({ getFetch, isInputTTY }) => {
         'plug-in': plugins.get(job.pluginId),
         priority: job.priority,
         runner: job.execution?.runnerId ?? '-',
-        status: jobStage(job)
+        status: statusText(job)
       }));
       const table = rows.length
         ? easyTable.print(rows).trimEnd()
@@ -69,23 +85,30 @@ const action: CommandAction = ({ getFetch, isInputTTY }) => {
       let lines = table.split('\n').map(line => line.trimEnd());
       if (
         rows.length &&
-        lines.some(line => fit(line, stdout.columns) !== line)
+        lines
+          .map(stripVTControlCharacters)
+          .some(line => fit(line, stdout.columns) !== line)
       ) {
         visible = Math.min(
           rows.length,
           Math.max(1, Math.floor((stdout.rows - 2) / 2))
         );
-        lines = rows
-          .slice(0, visible)
-          .flatMap(row => [
-            `${row['job ID']}  ${row['plug-in']}`,
-            `  ${row.status} · priority ${row.priority} · ${row.runner}`
-          ]);
+        lines = rows.slice(0, visible).flatMap((row, i) => {
+          const label = jobStage(jobs[i]);
+          const detail = fit(
+            `  ${label} · priority ${row.priority} · ${row.runner}`,
+            stdout.columns
+          );
+          return [
+            fit(`${row['job ID']}  ${row['plug-in']}`, stdout.columns),
+            detail.replace(label, row.status)
+          ];
+        });
       }
-      lines.unshift(`Job queue · ${visible} of ${total} · q to quit`);
-      stdout.write(
-        '\x1b[H\x1b[J' + lines.map(line => fit(line, stdout.columns)).join('\n')
+      lines.unshift(
+        fit(`Job queue · ${visible} of ${total} · q to quit`, stdout.columns)
       );
+      stdout.write('\x1b[H\x1b[J' + lines.join('\n'));
     };
     if (!watch) return show();
 

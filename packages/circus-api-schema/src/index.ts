@@ -35,6 +35,7 @@ export { patientInfo } from './patientInfo.ts';
 export { permanentToken } from './permanentToken.ts';
 export { plugin, pluginCreate, pluginDoc, pluginPatch } from './plugin.ts';
 export {
+  jobQueueState,
   jobStage,
   pluginJobDoc,
   pluginJobView,

@@ -159,12 +159,27 @@ const reasons = {
   uploadLimit: 'Waiting for an upload slot'
 };
 
-export const jobStage = (
-  job: Pick<
-    z.input<typeof pluginJobView>,
-    'status' | 'execution' | 'waitingReason'
-  >
-) => {
+type JobProgress = Pick<
+  z.input<typeof pluginJobView>,
+  'status' | 'execution' | 'waitingReason'
+>;
+
+export const jobQueueState = (job: JobProgress) => {
+  if (job.status === 'in_queue') {
+    const reason = job.waitingReason;
+    return reason === 'missing' ||
+      reason === 'disabled' ||
+      reason === 'unavailable'
+      ? 'blocked'
+      : 'waiting';
+  }
+  const ex = job.execution;
+  if (ex?.unreachableSince) return 'blocked';
+  if (ex?.cancelRequested || ex?.phase === 'cancelling') return 'cancelling';
+  return ex?.phase === 'running' ? 'running' : 'processing';
+};
+
+export const jobStage = (job: JobProgress) => {
   if (job.status === 'in_queue')
     return job.waitingReason ? reasons[job.waitingReason] : 'Queued';
   if (job.status !== 'processing')

@@ -1,18 +1,20 @@
 import type { Command } from 'commander';
+import { addExportOptions } from '../utils/exportVolume.ts';
 import formatHelp from '../utils/formatHelp.ts';
 
 export default (program: Command) => {
-  return program
-    .command('export')
-    .description('Download series as the input volumes of CIRCUS CS plug-ins')
-    .option('-o, --out <file>', 'output file (default: <series UID>.tar.gz)')
-    .option('-z, --zip', 'use zip compression instead of tgz')
+  return addExportOptions(
+    program
+      .command('export')
+      .description('Download series as the input volumes of CIRCUS CS plug-ins')
+  )
     .argument('[series...]', 'series UID, optionally with :start:end:delta')
     .addHelpText(
       'after',
       formatHelp`
-        This command downloads series in the format given to CIRCUS CS plug-ins
-        (0.mhd, 0.raw, 0.json, 1.mhd, ...) as a tar.gz or zip archive.
+        The input volumes (0.mhd, 0.raw, 0.json, 1.mhd, ...) are saved together
+        in a directory named after the first series UID. Use --tgz or --zip
+        to save an archive. Existing files and directories are never overwritten.
 
         Each series can have the range of images to use, as "uid:start:end:delta".
         Without it, the first range of the series is used. Up to 10 series.

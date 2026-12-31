@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { gunzipSync } from 'node:zlib';
-import { unpackTar } from 'modern-tar';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { packTar, unpackTar } from 'modern-tar';
 import {
   captureExitCode,
   commandDeps,
@@ -106,7 +106,7 @@ test('uploads loose files and archives in batches and reports partial failure', 
 
 test('downloads the series using the concrete range displayed by the selector', async t => {
   t.mock.method(console, 'log', () => {});
-  const file = join(await tempDirectory(t), 'volumes.zip');
+  const outDir = await tempDirectory(t);
   const requests: string[] = [];
   const deps = commandDeps({
     isInputTTY: true,
@@ -150,10 +150,45 @@ test('downloads the series using the concrete range displayed by the selector', 
     'series',
     seriesExportArgs,
     seriesExport,
-    ['--zip', '-o', file],
+    ['--zip', '-o', outDir],
     deps
   );
 
   assert.equal(requests.length, 1);
-  assert.equal(await readFile(file, 'utf8'), 'Archive fixture');
+  assert.equal(
+    await readFile(join(outDir, '1.2.3.zip'), 'utf8'),
+    'Archive fixture'
+  );
+});
+
+test('extracts all requested volumes together under the first series UID', async t => {
+  t.mock.method(console, 'log', () => {});
+  const outDir = await tempDirectory(t);
+  const deps = commandDeps({
+    getFetch: () => async resource => {
+      if (resource.startsWith('series/1.'))
+        return Response.json({ images: '1-3', studyUid: '1.2' });
+      if (resource === 'progress') throw new Error('Progress unavailable');
+      const url = new URL(resource, 'https://example.test/');
+      assert.equal(url.searchParams.get('series'), '1.2.3:1:3:1,1.2.4:1:3:1');
+      assert.equal(url.searchParams.get('compressionFormat'), 'tgz');
+      return new Response(
+        gzipSync(
+          await packTar([
+            { header: { name: '0.raw', size: 1 }, body: 'a' },
+            { header: { name: '1.raw', size: 1 }, body: 'b' }
+          ])
+        )
+      );
+    }
+  });
+  await runCommand(
+    'series',
+    seriesExportArgs,
+    seriesExport,
+    ['-o', outDir, '1.2.3', '1.2.4'],
+    deps
+  );
+  assert.equal(await readFile(join(outDir, '1.2.3', '0.raw'), 'utf8'), 'a');
+  assert.equal(await readFile(join(outDir, '1.2.3', '1.raw'), 'utf8'), 'b');
 });

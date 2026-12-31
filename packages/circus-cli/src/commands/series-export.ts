@@ -1,7 +1,4 @@
-import type { SeriesExportCsVolumeQuery } from '@utrad-ical/circus-api-schema';
-import * as path from 'node:path';
-import createSpinner from '../utils/createSpinner.ts';
-import downloadToFile from '../utils/downloadToFile.ts';
+import { exportVolume } from '../utils/exportVolume.ts';
 import {
   defaultRange,
   editSeriesList,
@@ -10,7 +7,6 @@ import {
   parseSeriesSpec,
   type SelectedSeries
 } from '../utils/seriesSelector.ts';
-import watchProgress from '../utils/watchProgress.ts';
 import type { CommandAction } from './CommandAction.ts';
 
 const maxSeries = 10;
@@ -40,33 +36,11 @@ const action: CommandAction = ({ getFetch, prompts, isInputTTY }) => {
       }
     }
 
-    const ext = options.zip ? '.zip' : '.tar.gz';
-    const file = options.out ?? path.resolve(series[0].seriesUid + ext);
-    const spinner = createSpinner('Downloading...');
-    let detail = '';
-    const watcher = await watchProgress(fetch, event => {
-      if (event.type === 'progress') detail = event.message;
+    await exportVolume(fetch, options, {
+      series: series
+        .map(({ seriesUid, range }) => `${seriesUid}:${formatRange(range)}`)
+        .join(',')
     });
-    try {
-      const params = new URLSearchParams({
-        series: series
-          .map(({ seriesUid, range }) => `${seriesUid}:${formatRange(range)}`)
-          .join(','),
-        compressionFormat: options.zip ? 'zip' : 'tgz',
-        ...(watcher.progressId ? { progressId: watcher.progressId } : {})
-      } satisfies SeriesExportCsVolumeQuery);
-      const res = await fetch(`series/export-cs-volume?${params}`);
-      await downloadToFile(res, file, {
-        spinner,
-        label: size => `Received: ${size}` + (detail ? ` | ${detail}` : '')
-      });
-    } catch (err: any) {
-      spinner.stop('Download failed.', true);
-      throw err;
-    } finally {
-      watcher.stop();
-    }
-    spinner.stop(`Saved ${file}`);
   };
 };
 

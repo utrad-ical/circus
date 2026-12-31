@@ -19,8 +19,7 @@ const setup = async (
 ) => {
   const outDir = await tempDirectory(t);
   captureExitCode(t);
-  const log = t.mock.method(console, 'log', () => {});
-  const errors = t.mock.method(console, 'error', () => {});
+  const log = t.mock.method(console, 'error', () => {});
   const requests: string[] = [];
   const deps = commandDeps({
     getFetch: () => async resource => {
@@ -41,7 +40,7 @@ const setup = async (
       ['-o', outDir, ...args],
       deps
     );
-  return { outDir, log, errors, requests, run };
+  return { outDir, log, requests, run };
 };
 
 const archive = async (id: string, name = 'vol00.raw') =>
@@ -60,7 +59,7 @@ async function* interruptedDownload() {
 }
 
 test('skips a failed case and continues with one case per request', async t => {
-  const { outDir, log, errors, requests, run } = await setup(t, ids => {
+  const { outDir, log, requests, run } = await setup(t, ids => {
     if (ids === 'B') throw new Error('Case is unavailable');
     return archive(ids);
   });
@@ -72,7 +71,9 @@ test('skips a failed case and continues with one case per request', async t => {
   assert.equal(await fs.readFile(join(outDir, 'A', 'vol00.raw'), 'utf8'), 'A');
   assert.equal(await fs.readFile(join(outDir, 'C', 'vol00.raw'), 'utf8'), 'C');
   assert.equal(
-    errors.mock.calls[0].arguments[0],
+    log.mock.calls.find(c =>
+      String(c.arguments[0]).startsWith('Failed to export case')
+    )?.arguments[0],
     'Failed to export case B: Case is unavailable'
   );
   assert.equal(
@@ -83,7 +84,7 @@ test('skips a failed case and continues with one case per request', async t => {
 });
 
 test('continues after cleaning up an interrupted download', async t => {
-  const { outDir, errors, requests, run } = await setup(t, ids =>
+  const { outDir, log, requests, run } = await setup(t, ids =>
     ids === 'A'
       ? new Response(ReadableStream.from(interruptedDownload()))
       : new Response(ids)
@@ -94,7 +95,9 @@ test('continues after cleaning up an interrupted download', async t => {
   assert.deepEqual(await fs.readdir(outDir), ['B.zip']);
   assert.equal(await fs.readFile(join(outDir, 'B.zip'), 'utf8'), 'B');
   assert.equal(
-    errors.mock.calls[0].arguments[0],
+    log.mock.calls.find(c =>
+      String(c.arguments[0]).startsWith('Failed to export case')
+    )?.arguments[0],
     'Failed to export case A: Connection lost'
   );
   assert.equal(process.exitCode, 1);

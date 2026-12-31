@@ -11,7 +11,7 @@ export default (program: Command) => {
       formatHelp`
         This command uploads one or more blobs to CIRCUS API Server.
         If no files are specified as arguments, the data is read from stdin.
-        The SHA-1 hash of each blob is calculated automatically. Each blob can be up to 20 MiB.
+        Each blob can be up to 20 MiB. Its SHA-1 hash is written to stdout after upload.
 
         Examples:
           # Upload one file via stdin

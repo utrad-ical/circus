@@ -1,7 +1,7 @@
 import type { Series } from '@utrad-ical/circus-api-schema';
 import * as mr from 'multi-integer-range';
-import { stripVTControlCharacters as plain, styleText } from 'node:util';
-import { date, field, showSummary } from '../utils/show.ts';
+import { stripVTControlCharacters as plain } from 'node:util';
+import { date, summaryPrinter, showSummary } from '../utils/show.ts';
 
 const formatValue = (value: unknown): string => {
   if (value == null || value === '') return '—';
@@ -9,7 +9,11 @@ const formatValue = (value: unknown): string => {
   return typeof value === 'object' ? JSON.stringify(value) : String(value);
 };
 
-export const printSeriesSummary = (series: Series) => {
+export const printSeriesSummary = (
+  series: Series,
+  stream: NodeJS.WriteStream = process.stdout
+) => {
+  const { log, style, field } = summaryPrinter(stream);
   const {
     seriesUid,
     studyUid,
@@ -20,7 +24,7 @@ export const printSeriesSummary = (series: Series) => {
   } = series;
   const title =
     [modality, seriesDescription].filter(Boolean).join('  ') || 'Series';
-  console.log(styleText('bold', '\n' + plain(title)) + '\n');
+  log(style('bold', '\n' + plain(title)) + '\n');
   field('Series UID', seriesUid);
   field('Study UID', studyUid);
   field('Domain', series.domain);
@@ -42,7 +46,8 @@ export default showSummary<Series>('series', series => {
   printSeriesSummary(series);
   const entries = Object.entries(series.parameters);
   if (entries.length) {
-    console.log(styleText('bold', `\nParameters (${entries.length})`));
+    const { log, style, field } = summaryPrinter();
+    log(style('bold', `\nParameters (${entries.length})`));
     const width = Math.max(...entries.map(([name]) => name.length)) + 2;
     for (const [name, value] of entries) field(name, formatValue(value), width);
   }

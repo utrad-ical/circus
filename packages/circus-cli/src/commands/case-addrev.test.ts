@@ -22,7 +22,7 @@ for (const confirmed of [false, true]) {
       ? 'posts the filtered revision after confirmation'
       : 'cancels revision creation before posting',
     async t => {
-      t.mock.method(console, 'log', () => {});
+      t.mock.method(console, 'error', () => {});
       const filter = join(await tempDirectory(t), 'filter.mjs');
       await writeFile(
         filter,
@@ -38,6 +38,7 @@ for (const confirmed of [false, true]) {
       );
       const submitted: unknown[] = [];
       const deps = commandDeps({
+        isInputTTY: true,
         prompts: {
           confirm: async ({ default: answer }) => {
             assert.equal(answer, false);

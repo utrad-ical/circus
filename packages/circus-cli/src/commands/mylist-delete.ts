@@ -12,7 +12,10 @@ const action: CommandAction =
     const fetch = getFetch();
     const path = 'mylists/' + encodeURIComponent(id);
     if (!yes) {
-      printListSummary(await getJson<MyListWithItems>(fetch, path));
+      printListSummary(
+        await getJson<MyListWithItems>(fetch, path),
+        process.stderr
+      );
       const confirmed = await prompts.confirm({
         message: 'Delete this list? The items in it will remain in CIRCUS.',
         default: false
@@ -21,7 +24,7 @@ const action: CommandAction =
     }
 
     await remove(fetch, path);
-    console.log('List deleted.');
+    console.error('List deleted.');
   };
 
 export default action;

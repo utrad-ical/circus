@@ -22,7 +22,7 @@ const action: CommandAction = ({ getFetch }) => {
     }
     if (out) {
       await mkdir(out, { recursive: true });
-      console.log(`Downloading ${hashes.size} blobs to ${out}...`);
+      console.error(`Downloading ${hashes.size} blobs to ${out}...`);
     }
     for (const hash of hashes) {
       const spinner = out

@@ -33,6 +33,7 @@ const action: CommandAction = ({ getFetch }) => {
           body: data
         }
       );
+      console.log(hash);
     };
 
     if (files.length === 0) {

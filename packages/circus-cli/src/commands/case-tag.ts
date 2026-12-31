@@ -42,7 +42,7 @@ const action =
         tags,
         caseIds
       } satisfies CaseTagsPatch);
-      console.log(`Updated tags for ${count}.`);
+      console.error(`Updated tags for ${count}.`);
     };
 
     return operation === 'clear'

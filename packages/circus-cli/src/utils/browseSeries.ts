@@ -17,7 +17,7 @@ export const chooseSeriesList = async (
     list => list.resourceType === 'series'
   );
   if (!lists.length) {
-    (prompts.log ?? console.log)('No series lists.');
+    console.error('No series lists.');
     return;
   }
   return prompts.select({

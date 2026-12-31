@@ -27,7 +27,7 @@ const action: CommandAction = ({ getFetch, prompts, isInputTTY }) => {
         getDefaultRange: defaultRange
       });
       if (!series) {
-        console.log('Canceled.');
+        console.error('Canceled.');
         return;
       }
     }

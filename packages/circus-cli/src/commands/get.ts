@@ -1,6 +1,4 @@
-import stringify from 'json-stringify-pretty-compact';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
+import { writeApiResponse } from '../utils/output.ts';
 import { fetchWithSpinner } from '../utils/createAuthorizedFetch.ts';
 import type { CommandAction } from './CommandAction.ts';
 
@@ -32,21 +30,7 @@ const action: CommandAction = ({ getFetch }) => {
           expect: 'any'
         })
       : await fetch(resource, { expect: 'any' });
-    if (res.body === null) return;
-
-    if (
-      pretty &&
-      res.headers.get('content-type')?.startsWith('application/json')
-    ) {
-      const json = await res.json();
-      process.stdout.write(stringify(json) + '\n');
-    } else {
-      await pipeline(Readable.fromWeb(res.body), process.stdout, {
-        end: false
-      });
-      // Keep piped or redirected output byte-for-byte
-      if (process.stdout.isTTY) process.stdout.write('\n');
-    }
+    await writeApiResponse(res, pretty);
   };
 };
 

@@ -17,7 +17,7 @@ const existingConfig =
   }) + '\n';
 
 test('validates the endpoint and key before replacing saved settings', async t => {
-  t.mock.method(console, 'log', () => {});
+  t.mock.method(console, 'error', () => {});
   const configPath = join(await tempDirectory(t), 'config.json');
   await writeFile(configPath, existingConfig);
   const requests = t.mock.method(
@@ -49,6 +49,7 @@ test('validates the endpoint and key before replacing saved settings', async t =
   );
   const deps = commandDeps({
     configPath,
+    isInputTTY: true,
     prompts: {
       confirm: async ({ default: answer }) => {
         assert.equal(answer, false);
@@ -99,7 +100,7 @@ test('validates the endpoint and key before replacing saved settings', async t =
 });
 
 test('keeps saved settings when login is canceled after a failed endpoint check', async t => {
-  t.mock.method(console, 'log', () => {});
+  t.mock.method(console, 'error', () => {});
   const configPath = join(await tempDirectory(t), 'config.json');
   await writeFile(configPath, existingConfig);
   t.mock.method(globalThis, 'fetch', async () => {
@@ -108,6 +109,7 @@ test('keeps saved settings when login is canceled after a failed endpoint check'
   const canceled = new Error('Prompt canceled');
   const deps = commandDeps({
     configPath,
+    isInputTTY: true,
     prompts: {
       confirm: async () => true,
       input: async ({ validate }) => {
@@ -129,7 +131,7 @@ test('keeps saved settings when login is canceled after a failed endpoint check'
 });
 
 test('removes saved settings only after logout is confirmed', async t => {
-  t.mock.method(console, 'log', () => {});
+  t.mock.method(console, 'error', () => {});
   const configPath = join(await tempDirectory(t), 'config.json');
   await writeFile(configPath, existingConfig);
   const run = (confirmed: boolean) =>
@@ -140,6 +142,7 @@ test('removes saved settings only after logout is confirmed', async t => {
       [],
       commandDeps({
         configPath,
+        isInputTTY: true,
         prompts: { confirm: async () => confirmed }
       })
     );

@@ -94,7 +94,7 @@ export const followJobLog = async (
     }
     if (++retries > 3)
       throw new Error(`Lost connection while watching job ${jobId}.`);
-    print('Reconnecting to job log…');
+    if (output) console.error('Reconnecting to job log…');
     await sleep(1000, undefined, { signal });
   }
 };

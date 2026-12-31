@@ -55,6 +55,8 @@ import seriesImport from './commands/series-import.ts';
 import seriesImportArgs from './commands/series-import.args.ts';
 import seriesExport from './commands/series-export.ts';
 import seriesExportArgs from './commands/series-export.args.ts';
+import seriesPackForJob from './commands/series-pack-for-job.ts';
+import seriesPackForJobArgs from './commands/series-pack-for-job.args.ts';
 import seriesSearch from './commands/series-search.ts';
 import seriesSearchArgs from './commands/series-search.args.ts';
 
@@ -110,6 +112,7 @@ const commandGroups: {
       [seriesSearchArgs, seriesSearch],
       [seriesImportArgs, seriesImport],
       [seriesExportArgs, seriesExport],
+      [seriesPackForJobArgs, seriesPackForJob],
       [seriesChangeDomainArgs, seriesChangeDomain]
     ]
   },

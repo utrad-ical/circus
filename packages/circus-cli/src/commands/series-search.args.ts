@@ -16,6 +16,7 @@ export default searchArgs(
           circus-cli series search '-modality:CR'
 
           # Download the volumes of the found series, one by one
-          circus-cli series search 'patientId:00123' --ids | xargs -n 1 circus-cli series export
+          circus-cli series search 'patientId:00123' --ids --limit 200 > series.txt
+          circus-cli series export --ids-from series.txt
   `
 );

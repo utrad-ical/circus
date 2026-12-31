@@ -158,3 +158,28 @@ export const exportVolume = async (
     }
   }
 };
+
+export const exportEach = async (
+  kind: 'case' | 'series',
+  ids: string[],
+  skipOnError: boolean,
+  download: (id: string) => Promise<void>
+) => {
+  let failed = 0;
+  for (const [index, id] of ids.entries()) {
+    if (ids.length > 1) console.log(`[${index + 1}/${ids.length}] ${id}`);
+    try {
+      await download(id);
+    } catch (err) {
+      if (!skipOnError) throw err;
+      failed++;
+      const reason = err instanceof Error ? err.message : String(err);
+      console.error(`Failed to export ${kind} ${id}: ${reason}`);
+    }
+  }
+  if (skipOnError) {
+    const unit = kind === 'case' ? 'case(s)' : 'series';
+    console.log(`Exported ${ids.length - failed} ${unit}, ${failed} failed.`);
+    if (failed) process.exitCode = 1;
+  }
+};

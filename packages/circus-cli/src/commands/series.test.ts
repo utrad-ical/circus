@@ -12,6 +12,8 @@ import {
 } from '../test/command.ts';
 import seriesExportArgs from './series-export.args.ts';
 import seriesExport from './series-export.ts';
+import seriesPackForJobArgs from './series-pack-for-job.args.ts';
+import seriesPackForJob from './series-pack-for-job.ts';
 import seriesImportArgs from './series-import.args.ts';
 import seriesImport from './series-import.ts';
 
@@ -148,8 +150,8 @@ test('downloads the series using the concrete range displayed by the selector', 
 
   await runCommand(
     'series',
-    seriesExportArgs,
-    seriesExport,
+    seriesPackForJobArgs,
+    seriesPackForJob,
     ['--zip', '-o', outDir],
     deps
   );
@@ -184,11 +186,55 @@ test('extracts all requested volumes together under the first series UID', async
   });
   await runCommand(
     'series',
-    seriesExportArgs,
-    seriesExport,
+    seriesPackForJobArgs,
+    seriesPackForJob,
     ['-o', outDir, '1.2.3', '1.2.4'],
     deps
   );
   assert.equal(await readFile(join(outDir, '1.2.3', '0.raw'), 'utf8'), 'a');
   assert.equal(await readFile(join(outDir, '1.2.3', '1.raw'), 'utf8'), 'b');
+});
+
+test('exports each UID separately and warns only for an implicit partial range', async t => {
+  captureExitCode(t);
+  t.mock.method(console, 'log', () => {});
+  const warnings = t.mock.method(console, 'warn', () => {});
+  const errors = t.mock.method(console, 'error', () => {});
+  const outDir = await tempDirectory(t);
+  const list = join(outDir, 'uids.txt');
+  const ids = Array.from({ length: 11 }, (_, i) => '1.2.' + i);
+  await writeFile(list, [...ids, '1.3.1', '1.3.2:8:9:1'].join('\n'));
+  const downloads: string[] = [];
+  const deps = commandDeps({
+    getFetch: () => async resource => {
+      if (resource === 'progress') throw new Error('Progress unavailable');
+      if (resource === 'series/1.2.1') throw new Error('Unavailable');
+      if (resource.startsWith('series/1.')) {
+        const images = resource.startsWith('series/1.3.') ? '1-4,8-9' : '1-4';
+        return Response.json({ images, studyUid: '1.2' });
+      }
+      const spec = new URL(resource, 'https://example.test/').searchParams.get(
+        'series'
+      )!;
+      downloads.push(spec);
+      return new Response(spec);
+    }
+  });
+  await runCommand(
+    'series',
+    seriesExportArgs,
+    seriesExport,
+    ['-o', outDir, '--tgz', '--ids-from', list, '--skip-on-error'],
+    deps
+  );
+  assert.equal(downloads.length, 12);
+  assert.deepEqual(downloads.slice(-2), ['1.3.1:1:4:1', '1.3.2:8:9:1']);
+  assert.equal(
+    await readFile(join(outDir, '1.3.1.tar.gz'), 'utf8'),
+    '1.3.1:1:4:1'
+  );
+  assert.equal(warnings.mock.callCount(), 1);
+  assert.match(warnings.mock.calls[0].arguments[0], /1\.3\.1.*1–4/);
+  assert.match(errors.mock.calls[0].arguments[0], /1\.2\.1.*Unavailable/);
+  assert.equal(process.exitCode, 1);
 });

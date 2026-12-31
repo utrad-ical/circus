@@ -2,7 +2,7 @@ import { prepareForDeletion } from '../../mylist/prepareForDeletion.ts';
 import { attachMyListIds } from '../../mylist/attachMyListIds.ts';
 import { changeSeriesDomain } from '../../changeSeriesDomain.ts';
 import { assertVolumeDownload } from '../../privilegeUtils.ts';
-import { httpError } from '../../middleware/errorHandler.ts';
+import { conflict, httpError } from '../../middleware/errorHandler.ts';
 import * as mr from 'multi-integer-range';
 import {
   type PartialVolumeDescriptor,
@@ -301,8 +301,8 @@ export const handleDelete: RouteMiddleware<typeof routes.deleteSeries> = ({
         'series.seriesUid': uid
       });
       if (await pluginJob.hasNext())
-        throw httpError(
-          status.BAD_REQUEST,
+        throw conflict(
+          'SERIES_IN_JOB',
           'There is a plug-in job associated with this series.'
         );
 
@@ -310,8 +310,8 @@ export const handleDelete: RouteMiddleware<typeof routes.deleteSeries> = ({
         'revisions.series.seriesUid': uid
       });
       if (await clinicalCase.hasNext())
-        throw httpError(
-          status.BAD_REQUEST,
+        throw conflict(
+          'SERIES_IN_CASE',
           'There is a case associated with this series.'
         );
 

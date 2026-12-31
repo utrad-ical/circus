@@ -76,7 +76,9 @@ test('stopping an active job requires explicit confirmation', async () => {
     status: 'processing',
     execution: { phase: 'running' }
   });
-  assert.equal((await client.patch(url, { status: 'cancelled' })).status, 409);
+  const conflict = await client.patch(url, { status: 'cancelled' });
+  assert.equal(conflict.status, 409);
+  assert.equal(conflict.data.code, 'JOB_ALREADY_STARTED');
   assert.equal(
     (await client.patch(url, { status: 'cancelled', kill: true })).status,
     204

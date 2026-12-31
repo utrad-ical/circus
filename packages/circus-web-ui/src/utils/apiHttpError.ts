@@ -1,3 +1,5 @@
+import { getConflictCode } from '@utrad-ical/circus-api-schema';
+
 export interface ApiResponse {
   status: number;
   headers: Headers;
@@ -11,6 +13,10 @@ export class ApiHttpError extends Error {
     super(`Request failed with status code ${response.status}`);
     this.name = 'ApiHttpError';
     this.response = response;
+  }
+
+  get code() {
+    return getConflictCode(this.response.status, this.response.data);
   }
 }
 

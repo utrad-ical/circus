@@ -4,7 +4,7 @@ import {
   matchesInput,
   seriesCountError
 } from '@utrad-ical/circus-api-schema';
-import { httpError } from '../../middleware/errorHandler.ts';
+import { conflict, httpError } from '../../middleware/errorHandler.ts';
 import { fetchAndLockAccessibleSeries } from '../../privilegeUtils.ts';
 import type { ModelEntries, Models } from '../../interface.ts';
 import type { AutoPvdSeriesEntry } from '../../utils/resolveAutoPvdOfSeries.ts';
@@ -123,8 +123,8 @@ const createPluginJob: RouteMiddleware<typeof postPluginJob> = ({
       );
       const request = { pluginId, series: resolvedSeries };
       if ((await duplicateJobExists(models, request)) && !force) {
-        throw httpError(
-          status.BAD_REQUEST,
+        throw conflict(
+          'DUPLICATE_JOB',
           'There is a duplicate job that is already registered.'
         );
       }

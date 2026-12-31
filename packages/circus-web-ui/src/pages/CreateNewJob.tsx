@@ -27,6 +27,7 @@ import { pluginQuery } from '../queries.ts';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from '@tanstack/react-router';
 import { api } from '#utils/api.ts';
+import { ApiHttpError } from '#utils/apiHttpError.ts';
 import useLocalPreference from '#utils/useLocalPreference.ts';
 import useLoginUser from '#utils/useLoginUser.ts';
 import useShowMessage from '#utils/useShowMessage.ts';
@@ -114,7 +115,7 @@ const CreateNewJob = () => {
           priority,
           ...(force ? { force: true } : {})
         },
-        handleErrors: [400, 422]
+        handleErrors: [400, 409, 422]
       });
     };
 
@@ -122,8 +123,8 @@ const CreateNewJob = () => {
     try {
       try {
         job = await callApi(false);
-      } catch (err: any) {
-        if (/duplicate job/i.test(err?.response?.data?.error)) {
+      } catch (err) {
+        if (err instanceof ApiHttpError && err.code === 'DUPLICATE_JOB') {
           const res = await confirm(
             'There is a duplicate job similar to this one. ' +
               'Do you want to register this job anyway?'

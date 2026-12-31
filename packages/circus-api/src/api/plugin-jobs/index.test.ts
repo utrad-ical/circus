@@ -452,8 +452,8 @@ describe('plugin-job registration', () => {
     };
     test('rejects a duplicate job', async () => {
       const res = await bob.post('api/plugin-jobs', job);
-      assert.equal(res.status, 400);
-      assert.ok(res.data.error.includes('duplicate'));
+      assert.equal(res.status, 409);
+      assert.equal(res.data.code, 'DUPLICATE_JOB');
     });
 
     test('accepts a duplicate job when force is enabled', async () => {

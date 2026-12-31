@@ -102,7 +102,7 @@ export const deleteCase = defineRoute({
   query: deleteQuery,
   responseStatus: 204,
   description:
-    'Deletes the case and all its revisions. Requires Moderate. By default, deletion fails if the case is in a list.',
+    'Deletes the case and all its revisions. Requires Moderate. Returns 409 (IN_MY_LIST) if the case is in a list and force=1 is omitted.',
   requiredProjectPrivilege: 'moderate'
 });
 

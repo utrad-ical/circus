@@ -1,4 +1,4 @@
-import { httpError } from '../../middleware/errorHandler.ts';
+import { conflict, httpError } from '../../middleware/errorHandler.ts';
 import status from 'http-status';
 import type {
   CircusContext,
@@ -37,7 +37,7 @@ export const cancelJob = async (
 ) => {
   const result = await jobManager.cancel(jobId, kill);
   if (result === 'requiresKill')
-    throw httpError(409, 'This job has already started.');
+    throw conflict('JOB_ALREADY_STARTED', 'This job has already started.');
   if (result === 'unavailable')
     throw httpError(422, 'This job cannot be cancelled.');
 };

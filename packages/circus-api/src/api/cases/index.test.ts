@@ -1032,12 +1032,13 @@ describe('delete', () => {
     );
   });
 
-  test('returns 403 when a my list contains the case', async () => {
+  test('returns 409 when a my list contains the case', async () => {
     const res = await ax.bob.request({
       url: `api/cases/${caseId}`,
       method: 'delete'
     });
-    assert.equal(res.status, 403);
+    assert.equal(res.status, 409);
+    assert.equal(res.data.code, 'IN_MY_LIST');
     assert.equal(res.data.error, "This case is in someone's my list.");
   });
 

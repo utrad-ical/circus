@@ -6,8 +6,7 @@ import type { CommandAction } from './CommandAction.ts';
 const action: CommandAction = ({ getFetch }) => {
   return async (args: string[], options) => {
     const ids = await readIds(args, options.idsFrom);
-    if (!ids.length)
-      throw new Error('No series UIDs found in the input files.');
+    if (!ids.length) throw new Error('No series UIDs found in the input file.');
 
     // Output names use the UID without the image range.
     const seen = new Set<string>();

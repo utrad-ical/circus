@@ -4,7 +4,7 @@ import type { CommandAction } from './CommandAction.ts';
 
 interface Options {
   pretty: boolean;
-  query: string[];
+  query?: string[];
 }
 
 const action: CommandAction = ({ getFetch }) => {

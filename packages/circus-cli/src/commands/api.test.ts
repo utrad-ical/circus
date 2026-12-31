@@ -108,7 +108,15 @@ test('sends requests from the real CLI and preserves piped input, output, and ex
     envOverrides?: NodeJS.ProcessEnv
   ) => runCli(entry, args, { env: { ...env, ...envOverrides }, stdin });
 
-  const read = await run(['api', 'get', 'fixture', '--query', 'page=2']);
+  const read = await run([
+    'api',
+    'get',
+    '--query',
+    'page=2',
+    '-q',
+    'name=two words',
+    'fixture'
+  ]);
   assert.equal(read.code, 0, read.stderr);
   assert.equal(read.stdout, rawJson);
 
@@ -136,7 +144,7 @@ test('sends requests from the real CLI and preserves piped input, output, and ex
       body
     ]),
     [
-      ['GET', '/api/fixture?page=2', 'Bearer test-token', ''],
+      ['GET', '/api/fixture?page=2&name=two%20words', 'Bearer test-token', ''],
       ['GET', '/api/no-content', 'Bearer test-token', ''],
       ['POST', '/api/fixture', 'Bearer test-token', '{"name":"fixture"}'],
       ['PUT', '/api/fixture', 'Bearer test-token', '{"name":"fixture"}'],

@@ -1,3 +1,4 @@
+import { idsFromOption } from '../utils/commander-utils.ts';
 import { type Command, Option } from 'commander';
 import { revisionStatus } from '@utrad-ical/circus-api-schema';
 import formatHelp from '../utils/formatHelp.ts';
@@ -22,10 +23,7 @@ export default (program: Command) => {
       'specify revision description directly from editor or filter command'
     )
     .option('-y, --yes', 'skip the diff and confirmation prompt')
-    .option(
-      '-f, --ids-from <file...>',
-      'read case IDs from files, one ID per line'
-    )
+    .addOption(idsFromOption())
     .option('-a, --all-revs', 'pass all revisions instead of only the latest')
     .argument('[case-id...]', 'case IDs to use unless --ids-from is specified')
     .addHelpText(

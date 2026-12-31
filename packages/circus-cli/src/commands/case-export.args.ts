@@ -1,3 +1,4 @@
+import { idsFromOption } from '../utils/commander-utils.ts';
 import type { Command } from 'commander';
 import { addExportOptions } from '../utils/exportVolume.ts';
 import formatHelp from '../utils/formatHelp.ts';
@@ -8,10 +9,7 @@ export default (program: Command) => {
       .command('export')
       .description('Download CIRCUS DB cases in MHD format')
   )
-    .option(
-      '-f, --ids-from <file...>',
-      'read case IDs from files, one ID per line'
-    )
+    .addOption(idsFromOption())
     .option(
       '--full-original-volume',
       'export all the images of the original series as they are'

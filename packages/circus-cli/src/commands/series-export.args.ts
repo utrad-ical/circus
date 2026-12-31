@@ -1,3 +1,4 @@
+import { idsFromOption } from '../utils/commander-utils.ts';
 import type { Command } from 'commander';
 import { addExportOptions } from '../utils/exportVolume.ts';
 import formatHelp from '../utils/formatHelp.ts';
@@ -8,10 +9,7 @@ export default (program: Command) => {
       .command('export')
       .description('Download each series as a separate MHD volume')
   )
-    .option(
-      '-f, --ids-from <file...>',
-      'read series UIDs from files, one UID per line'
-    )
+    .addOption(idsFromOption())
     .option('--skip-on-error', 'continue with the next series after a failure')
     .argument('[series...]', 'series UIDs, optionally with :start:end:delta')
     .addHelpText(

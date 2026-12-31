@@ -1,3 +1,4 @@
+import { collect, idsFromOption } from '../utils/commander-utils.ts';
 import { type Command, Option } from 'commander';
 import { addExportOptions } from '../utils/exportVolume.ts';
 import formatHelp from '../utils/formatHelp.ts';
@@ -9,17 +10,16 @@ export default (program: Command) =>
       .description('Download finished jobs with results and feedback')
   )
     .argument('[job-id...]', 'job IDs to use unless --ids-from is specified')
-    .option(
-      '-f, --ids-from <file...>',
-      'read job IDs from files, one ID per line'
-    )
+    .addOption(idsFromOption())
     .option('--skip-on-error', 'continue with the next job after a failure')
     .option('-n, --no-attachments', 'save job.json only')
     .addOption(
       new Option(
-        '--include <glob...>',
-        'include only matching files under output/'
-      ).conflicts('attachments')
+        '--include <glob>',
+        'include matching files under output/ (repeat for more patterns)'
+      )
+        .argParser(collect)
+        .conflicts('attachments')
     )
     .addHelpText(
       'after',
@@ -32,7 +32,7 @@ export default (program: Command) =>
       continues after a failure and exits with status 1 if any job failed.
 
       Examples:
-        circus-cli job export <job-id> --include '*.raw' '*.mhd'
+        circus-cli job export <job-id> --include '*.raw' --include '*.mhd'
         circus-cli job export --ids-from jobs.txt -n -o ./results
     `
     );

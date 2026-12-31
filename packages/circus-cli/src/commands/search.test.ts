@@ -81,6 +81,15 @@ test('prints IDs', async t => {
 });
 
 test('checks fields and values before sending', async () => {
+  await assert.rejects(
+    () => run(['--sort', 'cretaedAt']),
+    /Unknown sort field/
+  );
+  await assert.rejects(() => run(['--sort', '--ids']), /Unknown sort field/);
+  await assert.rejects(
+    () => run(['--sort', 'addedToListAt']),
+    /requires --mylist/
+  );
   await assert.rejects(() => run(['foo:1']), /"foo" cannot be searched/);
   await assert.rejects(() => run(['age:abc']), /is not a number/);
 });

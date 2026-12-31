@@ -32,12 +32,14 @@ export const searchArgs =
       .addOption(new Option('--all', 'fetch every page').conflicts('page'))
       .option(
         '--limit <n>',
-        'results per page (max 200)',
+        'results per page, including with --all (max 200)',
         int({ min: 1, max: 200 })
       )
       .option('--page <n>', 'page of results', int({ min: 1 }))
       .option('--ids', 'print only the IDs, one per line')
-      .option('--json', 'print the response as JSON')
+      .addOption(
+        new Option('--json', 'print the response as JSON').conflicts('ids')
+      )
       // Conditions can start with "-" (e.g. "-modality:CT"),
       // so there are no short options
       .allowUnknownOption()
@@ -48,6 +50,7 @@ export const searchArgs =
           By default, only the first 20 matches are shown. Use --all for every match.
 
           Fields: ${Object.keys(fields).join(', ')}
+          Sort by any of these fields, or by addedToListAt with --mylist.
 
           How to write search conditions:
             field:value         exact match (case-sensitive)
@@ -124,11 +127,19 @@ export const createSearch = <T>(
     if (err instanceof SearchQueryError) throw conditionError(condition, err);
     throw err;
   }
-  if (sort || stable || mylist) {
+  if (sort !== undefined || stable || mylist) {
     const order = sort ?? (mylist ? '-addedToListAt' : '-createdAt');
     const desc = order.startsWith('-');
     const key = desc ? order.slice(1) : order;
     const field = Object.hasOwn(fields, key) ? fields[key].path : key;
+    if (key === 'addedToListAt') {
+      if (!mylist)
+        throw new Error('Sorting by addedToListAt requires --mylist.');
+    } else if (!Object.values(fields).some(f => f.path === field)) {
+      throw new Error(
+        `Unknown sort field "${order}". Use --help to see available fields.`
+      );
+    }
     const keys: Record<string, number> = { [field]: desc ? -1 : 1 };
     // A whole list can have the same addedToListAt timestamp.
     if (stable || mylist) keys[idFields[resource]] ??= 1;

@@ -21,7 +21,7 @@ interface Options {
   editDesc?: boolean;
   status?: RevisionStatus;
   yes?: boolean;
-  idsFrom?: string[];
+  idsFrom?: string;
   allRevs?: boolean;
 }
 
@@ -92,7 +92,7 @@ const action: CommandAction = ({ getFetch, prompts, isInputTTY }) => {
 
     const caseIds = await readIds(args, idsFrom);
     if (!caseIds.length)
-      throw new Error('No case IDs found in the input files.');
+      throw new Error('No case IDs found in the input file.');
 
     if (!isInputTTY && (!command || !yes))
       throw new Error(

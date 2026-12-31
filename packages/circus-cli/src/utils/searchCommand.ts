@@ -66,11 +66,14 @@ const conditionError = (condition: string, err: SearchQueryError) => {
 };
 
 /** The date of an ISO date string in the local time, for tables */
-export const formatDate = (value: unknown) => {
+export const formatDate = (value: unknown, withTime = false) => {
   if (typeof value !== 'string') return '';
   const d = new Date(value);
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return withTime
+    ? `${date} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+    : date;
 };
 
 /**

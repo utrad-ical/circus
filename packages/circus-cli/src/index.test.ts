@@ -24,7 +24,17 @@ test('shows group, subcommand, and leaf help', async () => {
     api: ['get', 'post', 'put', 'patch'],
     auth: ['login', 'logout', 'status'],
     case: ['search', 'create', 'addrev', 'export'],
-    job: ['search', 'create', 'watch', 'queue', 'cancel'],
+    job: [
+      'search',
+      'create',
+      'watch',
+      'queue',
+      'cancel',
+      'show',
+      'results',
+      'attachments',
+      'export'
+    ],
     series: ['search', 'import', 'export', 'pack-for-job', 'change-domain'],
     blob: ['get', 'post'],
     mylist: ['show']

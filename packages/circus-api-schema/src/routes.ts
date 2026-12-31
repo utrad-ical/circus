@@ -15,6 +15,8 @@ import { userMyList } from './userMyList.ts';
 
 const atLeastOneKey = (obj: object) => Object.keys(obj).length > 0;
 
+export const maxBlobBytes = 20 * 1024 * 1024;
+
 export const onetimeUrlCreate = z.strictObject({
   user: z.string().describe('Email address or login ID of the user to sign in.')
 });

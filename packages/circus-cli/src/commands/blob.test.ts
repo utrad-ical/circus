@@ -24,7 +24,7 @@ test('uploads a file as binary data to its content hash', async t => {
       'application/octet-stream'
     );
     assert.deepEqual(init?.body, data);
-    return new Response(null, { status: 204 });
+    return new Response(null, { status: 201 });
   });
 
   await runCommand(
@@ -40,7 +40,7 @@ test('uploads a file as binary data to its content hash', async t => {
 
 test('writes a blob after a successful request and preserves it if another request fails', async t => {
   t.mock.method(console, 'log', () => {});
-  const directory = await tempDirectory(t);
+  const directory = join(await tempDirectory(t), 'blobs');
   const missingHash = '0'.repeat(40);
   const deps = commandDeps({
     getFetch: () => async resource => {
@@ -56,7 +56,7 @@ test('writes a blob after a successful request and preserves it if another reque
       'blob',
       getArgs,
       get,
-      ['--out', directory, hash, missingHash],
+      ['--out', directory, hash, hash, missingHash],
       deps
     ),
     /Blob not found/

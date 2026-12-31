@@ -1,5 +1,6 @@
-import { promises as fs } from 'node:fs';
-import { buffer } from 'node:stream/consumers';
+import { maxBlobBytes } from '@utrad-ical/circus-api-schema';
+import { createReadStream } from 'node:fs';
+import type { Readable } from 'node:stream';
 import { fetchWithSpinner } from '../utils/createAuthorizedFetch.ts';
 import sha1 from '../utils/sha1.ts';
 import type { CommandAction } from './CommandAction.ts';
@@ -8,7 +9,18 @@ const action: CommandAction = ({ getFetch }) => {
   return async (files: string[]) => {
     const fetch = getFetch();
 
-    const upload = async (data: Buffer, src: string) => {
+    const upload = async (input: Readable, src: string) => {
+      const chunks: Buffer[] = [];
+      let bytes = 0;
+      for await (const chunk of input) {
+        bytes += chunk.length;
+        if (bytes > maxBlobBytes)
+          throw new Error(
+            `${src} exceeds the BLOB size limit of ${maxBlobBytes / 1024 / 1024} MiB.`
+          );
+        chunks.push(chunk);
+      }
+      const data = Buffer.concat(chunks, bytes);
       const hash = sha1(data);
       await fetchWithSpinner(
         fetch,
@@ -24,13 +36,9 @@ const action: CommandAction = ({ getFetch }) => {
     };
 
     if (files.length === 0) {
-      const data = await buffer(process.stdin);
-      await upload(data, 'stdin');
+      await upload(process.stdin, 'stdin');
     } else {
-      for (const file of files) {
-        const data = await fs.readFile(file);
-        await upload(data, file);
-      }
+      for (const file of files) await upload(createReadStream(file), file);
     }
   };
 };

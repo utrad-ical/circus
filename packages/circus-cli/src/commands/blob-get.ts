@@ -1,48 +1,45 @@
-import * as fs from 'node:fs';
-import * as path from 'node:path';
-import { Readable, type Writable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
+import { sha1hex } from '@utrad-ical/circus-api-schema/formats';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
 import createSpinner from '../utils/createSpinner.ts';
+import { downloadFile } from '../utils/downloadFile.ts';
 import type { CommandAction } from './CommandAction.ts';
 
 const action: CommandAction = ({ getFetch }) => {
-  return async (hashes: string[], options: { out?: string }) => {
+  return async (args: string[], options: { out?: string }) => {
     const fetch = getFetch();
     const { out } = options;
 
-    if (!out && hashes.length > 1) {
+    if (!out && args.length > 1) {
       throw new Error('Must specify --out when downloading multiple blobs');
     }
 
-    // The destination is opened only after the request succeeds
-    const download = async (hash: string, openDest: () => Writable) => {
+    const hashes = new Set(args);
+    const schema = sha1hex();
+    for (const hash of hashes) {
+      if (!schema.safeParse(hash).success)
+        throw new Error('Use a 40-character lowercase hexadecimal SHA-1 hash.');
+    }
+    if (out) {
+      await mkdir(out, { recursive: true });
+      console.log(`Downloading ${hashes.size} blobs to ${out}...`);
+    }
+    for (const hash of hashes) {
       const spinner = out
         ? createSpinner(`Downloading blob ${hash} to ${out}`)
         : null;
       try {
-        const res = await fetch(`blob/${hash}`, {
-          expect: { status: 200, type: 'application/octet-stream' }
-        });
-        const dest = openDest();
-        await pipeline(Readable.fromWeb(res.body!), dest, {
-          end: dest !== process.stdout
-        });
+        await downloadFile(
+          fetch,
+          `blob/${hash}`,
+          out ? join(out, hash) : undefined,
+          'application/octet-stream'
+        );
         spinner?.stop(`Downloaded blob ${hash} to ${out}`);
-      } catch (err: any) {
-        spinner?.stop('error', true);
+      } catch (err) {
+        spinner?.stop(`Failed to download blob ${hash}.`, true);
         throw err;
       }
-    };
-
-    if (out) {
-      console.log(`Downloading ${hashes.length} blobs to ${out}...`);
-      for (const hash of hashes) {
-        await download(hash, () =>
-          fs.createWriteStream(path.resolve(out, hash))
-        );
-      }
-    } else {
-      await download(hashes[0], () => process.stdout);
     }
   };
 };

@@ -48,7 +48,9 @@ export default (program: Command) => {
 
         You can specify the new values for the first four fields. The "date" and "creator" fields output from the filter will always be ignored.
 
-        The default status is draft when the project uses revision statuses, or null otherwise. If a filter returns a status from any input revision, the default applies. Use --status to set the status explicitly.
+        The editor starts with the latest status. The CLI keeps the status in the edited JSON or filter output, including approved. Use --status to override it, or omit the status field to use the project default.
+
+        When processing multiple cases, choose Save, Skip this case, or Abort. Aborting leaves previously saved revisions intact.
 
         Within the filter command, the environment variable "CIRCUS_CASE_ID" is available.
 

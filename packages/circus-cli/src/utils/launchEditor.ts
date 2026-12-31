@@ -1,7 +1,9 @@
-import * as cp from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { promises as fs } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { waitForExit } from './exec.ts';
+import fileExists from './fileExists.ts';
 
 /**
  * Launch an editor for the given text.
@@ -21,16 +23,20 @@ const launchEditor = async (
   const tempFile = path.join(tempDir, `edit.${ext}`);
   try {
     await fs.writeFile(tempFile, original, { encoding: 'utf8', mode: 0o600 });
-    await new Promise<void>((resolve, reject) => {
-      const child = cp.spawn(editor, [tempFile], {
-        stdio: ['inherit', process.stderr, process.stderr],
-        shell: true
-      });
-      child.on('exit', code => {
-        if (code === 0) resolve();
-        else reject(new Error(`Editor exited with code ${code}`));
-      });
+    // Keep commands like "code --wait" and Windows .cmd launchers working.
+    // Pass literal paths through the environment so the shell treats each as one argument.
+    const arg = (name: string) =>
+      process.platform === 'win32' ? `"%${name}%"` : `"$${name}"`;
+    const command =
+      path.isAbsolute(editor) && (await fileExists(editor))
+        ? arg('CIRCUS_EDITOR')
+        : editor;
+    const child = spawn(`${command} ${arg('CIRCUS_EDIT_FILE')}`, {
+      stdio: ['inherit', process.stderr, process.stderr],
+      shell: true,
+      env: { ...process.env, CIRCUS_EDITOR: editor, CIRCUS_EDIT_FILE: tempFile }
     });
+    await waitForExit(child, 'Editor');
     const result = await fs.readFile(tempFile, 'utf8');
     return result;
   } finally {

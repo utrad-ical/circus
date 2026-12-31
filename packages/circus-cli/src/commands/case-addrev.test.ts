@@ -6,6 +6,14 @@ import { commandDeps, runCommand, tempDirectory } from '../test/command.ts';
 import addrevArgs from './case-addrev.args.ts';
 import addrev from './case-addrev.ts';
 
+const series = [
+  {
+    seriesUid: '1.2.3',
+    partialVolumeDescriptor: { start: 1, end: 10, delta: 1 },
+    labels: []
+  }
+];
+
 test('rejects input files without case IDs before creating the API client', async t => {
   const list = join(await tempDirectory(t), 'case-ids.txt');
   await writeFile(list, '\n  # No case IDs\n\n');
@@ -52,7 +60,7 @@ for (const confirmed of [false, true]) {
                 {
                   creator: 'fixture@example.test',
                   date: '2026-11-19T00:00:00.000Z',
-                  series: [],
+                  series,
                   status: 'approved',
                   description: 'Original revision',
                   attributes: { score: 1 }
@@ -87,7 +95,8 @@ for (const confirmed of [false, true]) {
         confirmed
           ? [
               {
-                series: [],
+                series,
+                status: 'approved',
                 attributes: { score: 2 },
                 description: 'Updated revision'
               }

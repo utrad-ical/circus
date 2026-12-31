@@ -11,8 +11,7 @@ const action =
   ({ getFetch }) =>
   async (listId: string, args: string[], { idsFrom }) => {
     const resourceIds = await readIds(args, idsFrom);
-    if (!resourceIds.length)
-      throw new Error('No IDs found in the input files.');
+    if (!resourceIds.length) throw new Error('No IDs found in the input file.');
     if (resourceIds.length > 1000)
       throw new Error('Specify up to 1000 IDs at a time.');
     const response = await getFetch()(

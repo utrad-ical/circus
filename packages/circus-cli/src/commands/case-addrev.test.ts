@@ -14,13 +14,13 @@ const series = [
   }
 ];
 
-test('rejects input files without case IDs before creating the API client', async t => {
+test('rejects input file without case IDs before creating the API client', async t => {
   const list = join(await tempDirectory(t), 'case-ids.txt');
   await writeFile(list, '\n  # No case IDs\n\n');
 
   await assert.rejects(
     runCommand('case', addrevArgs, addrev, ['--ids-from', list], commandDeps()),
-    /No case IDs found in the input files/
+    /No case IDs found in the input file/
   );
 });
 

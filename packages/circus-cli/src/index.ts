@@ -11,6 +11,8 @@ import createAuthorizedFetch, {
   type AuthorizedFetch
 } from './utils/createAuthorizedFetch.ts';
 
+import write from './commands/api-write.ts';
+import writeArgs from './commands/api-write.args.ts';
 import authLogin from './commands/auth-login.ts';
 import authLoginArgs from './commands/auth-login.args.ts';
 import authLogout from './commands/auth-logout.ts';
@@ -67,12 +69,6 @@ import mylistRename from './commands/mylist-rename.ts';
 import mylistRenameArgs from './commands/mylist-rename.args.ts';
 import mylistShow from './commands/mylist-show.ts';
 import mylistShowArgs from './commands/mylist-show.args.ts';
-import patch from './commands/patch.ts';
-import patchArgs from './commands/patch.args.ts';
-import post from './commands/post.ts';
-import postArgs from './commands/post.args.ts';
-import put from './commands/put.ts';
-import putArgs from './commands/put.args.ts';
 import seriesChangeDomain from './commands/series-change-domain.ts';
 import seriesChangeDomainArgs from './commands/series-change-domain.args.ts';
 import seriesDeleteArgs from './commands/series-delete.args.ts';
@@ -100,9 +96,9 @@ const commandGroups: CommandGroup[] = [
     description: 'Send requests to CIRCUS API',
     commands: [
       [getArgs, get],
-      [postArgs, post],
-      [putArgs, put],
-      [patchArgs, patch]
+      [writeArgs('POST'), write('POST')],
+      [writeArgs('PUT'), write('PUT')],
+      [writeArgs('PATCH'), write('PATCH')]
     ]
   },
   {

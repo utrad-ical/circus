@@ -1,3 +1,4 @@
+import { idsFromOption } from '../utils/commander-utils.ts';
 import type { Command } from 'commander';
 
 const descriptions = {
@@ -17,10 +18,7 @@ export default (operation: TagOperation) => (program: Command) => {
   else command.argument('<tag>', 'tag name');
   return command
     .argument('[case-id...]', 'case IDs to update')
-    .option(
-      '-f, --ids-from <file...>',
-      'read case IDs from files, one ID per line'
-    )
+    .addOption(idsFromOption())
     .addHelpText(
       'after',
       '\nSpecify up to 1000 cases, directly or with --ids-from.'

@@ -61,7 +61,7 @@ test('writes a blob after a successful request and preserves it if another reque
       'blob',
       getArgs,
       get,
-      ['--out', directory, hash, hash, missingHash],
+      ['--outdir', directory, hash, hash, missingHash],
       deps
     ),
     /Blob not found/

@@ -1,4 +1,4 @@
-import { InvalidArgumentError } from 'commander';
+import { InvalidArgumentError, Option } from 'commander';
 
 export const int = (opts: { min?: number; max?: number } = {}) => {
   return (value: string) => {
@@ -14,3 +14,22 @@ export const int = (opts: { min?: number; max?: number } = {}) => {
     return i;
   };
 };
+
+export const collect = (value: string, previous: string[] = []) => [
+  ...previous,
+  value
+];
+
+export const idsFromOption = () =>
+  new Option(
+    '-f, --ids-from <file>',
+    'read one ID per line from a single file (blank lines, # comments and duplicates are ignored)'
+  ).argParser((value: string, previous?: string) => {
+    if (previous !== undefined)
+      throw new InvalidArgumentError('Specify --ids-from only once.');
+    if (!value || value === '-')
+      throw new InvalidArgumentError(
+        'Specify an ID file. Standard input is not supported.'
+      );
+    return value;
+  });

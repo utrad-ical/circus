@@ -77,7 +77,7 @@ test('job export streams nested output, filters on the server and rejects traver
     'job',
     exportArgs,
     exportJobs,
-    ['abc', '-o', dir, '--include', '**/*.raw', '*.json'],
+    ['-o', dir, '--include', '**/*.raw', '--include', '*.json', 'abc'],
     deps
   );
   assert.equal(

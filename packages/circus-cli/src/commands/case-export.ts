@@ -5,7 +5,7 @@ import type { CommandAction } from './CommandAction.ts';
 const action: CommandAction = ({ getFetch }) => {
   return async (args: string[], options) => {
     const ids = await readIds(args, options.idsFrom);
-    if (!ids.length) throw new Error('No case IDs found in the input files.');
+    if (!ids.length) throw new Error('No case IDs found in the input file.');
 
     const fetch = getFetch();
     await exportEach('case', ids, options.skipOnError, id =>

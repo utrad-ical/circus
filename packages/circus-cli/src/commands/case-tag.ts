@@ -5,7 +5,7 @@ import type { CommandAction } from './CommandAction.ts';
 import type { TagOperation } from './case-tag.args.ts';
 
 interface Options {
-  idsFrom?: string[];
+  idsFrom?: string;
   yes?: boolean;
 }
 
@@ -20,7 +20,7 @@ const action =
       if (tags.some(tag => !tag.trim())) throw new Error('Specify a tag name.');
       const caseIds = await readIds(args, idsFrom);
       if (!caseIds.length)
-        throw new Error('No case IDs found in the input files.');
+        throw new Error('No case IDs found in the input file.');
       if (caseIds.length > 1000)
         throw new Error('Specify up to 1000 case IDs at a time.');
 

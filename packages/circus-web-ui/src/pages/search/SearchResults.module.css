@@ -31,11 +31,11 @@
 .images {
   font-variant-numeric: tabular-nums;
 }
-dl.seriesSummary {
+dl.summary {
   --field-label-width: max-content;
   margin: 12px 0;
 }
-.domainWarning {
+.notice {
   margin-top: 12px;
   overflow-wrap: anywhere;
 }

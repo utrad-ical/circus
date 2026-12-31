@@ -1,23 +1,33 @@
-import * as cp from 'node:child_process';
+import { type ChildProcess, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { text } from 'node:stream/consumers';
+import { finished } from 'node:stream/promises';
 
-/**
- * Promise-based exec.
- * @param command - command to execute
- * @param stdin - passed to stdin of the child process
- * @param env - passed to options.env
- * @returns captured stdout of the child process
- */
-const exec = async (
-  command: string,
-  stdin?: string,
-  env: typeof process.env = process.env
-): Promise<string> => {
-  return new Promise<string>((resolve, reject) => {
-    const child = cp.exec(command, { env }, (err, stdout) =>
-      err ? reject(err) : resolve(stdout)
-    );
-    if (stdin) child.stdin!.end(stdin);
-  });
+export const waitForExit = async (child: ChildProcess, name: string) => {
+  const [code, signal] = await once(child, 'close');
+  if (signal) throw new Error(`${name} terminated by ${signal}.`);
+  if (code !== 0) throw new Error(`${name} exited with code ${code}.`);
 };
 
-export default exec;
+export const runFilter = async (
+  command: string,
+  input: string,
+  caseId: string
+) => {
+  const child = spawn(command, {
+    shell: true,
+    env: { ...process.env, CIRCUS_CASE_ID: caseId },
+    stdio: ['pipe', 'pipe', 'inherit']
+  });
+  // A filter may finish without reading all of stdin. Check its exit status and output.
+  const sent = finished(child.stdin, { readable: false }).catch(err => {
+    if (err.code !== 'EPIPE') throw err;
+  });
+  child.stdin.end(input);
+  const [output] = await Promise.all([
+    text(child.stdout),
+    waitForExit(child, 'Filter'),
+    sent
+  ]);
+  return output;
+};

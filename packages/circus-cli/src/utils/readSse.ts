@@ -1,6 +1,9 @@
 // Both CIRCUS streams use one or more data lines per event. Keep the last
 // partial event out of the consumer until its terminating blank line arrives.
-export const readSse = async function* (response: Response) {
+export const readSse = async function* (
+  response: Response,
+  onHeartbeat?: () => void
+) {
   if (
     !response.body ||
     !response.headers.get('content-type')?.startsWith('text/event-stream')
@@ -21,7 +24,8 @@ export const readSse = async function* (response: Response) {
         if (data.length) yield { type, id, data: data.join('\n') };
         type = 'message';
         data = [];
-      } else if (line.startsWith('event:')) type = line.slice(6).trim();
+      } else if (line === ': keep-alive') onHeartbeat?.();
+      else if (line.startsWith('event:')) type = line.slice(6).trim();
       else if (line.startsWith('id:')) id = line.slice(3).trim();
       else if (line.startsWith('data:'))
         data.push(line.slice(5).replace(/^ /, ''));

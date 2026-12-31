@@ -61,12 +61,16 @@ export const watchJob = async (
 
   let cursor = '';
   let retries = 0;
+  // A queued job can send only heartbeats for a long time.
+  const resetRetries = () => {
+    retries = 0;
+  };
   while (true) {
     try {
       const res = await fetch(path + '/log', {
         headers: cursor ? { 'Last-Event-ID': cursor } : {}
       });
-      for await (const { type, data, id } of readSse(res)) {
+      for await (const { type, data, id } of readSse(res, resetRetries)) {
         if (type === 'finish') {
           // A runner exit alone does not mean that CIRCUS saved valid results.
           print(`${jobId}: ${data}`);
@@ -81,15 +85,17 @@ export const watchJob = async (
               output.write(formatLine(JSON.parse(line), output) + '\n');
         }
         cursor = id;
-        retries = 0;
+        resetRetries();
       }
     } catch (err) {
-      // fetch streams throw TypeError on a broken connection.
-      if (
-        !(err instanceof TypeError) &&
-        !(err instanceof Error && err.cause instanceof TypeError)
-      )
-        throw err;
+      const networkError =
+        err instanceof TypeError ||
+        (err instanceof Error && err.cause instanceof TypeError);
+      const gatewayError =
+        err instanceof Error &&
+        'status' in err &&
+        (err.status === 502 || err.status === 503 || err.status === 504);
+      if (!networkError && !gatewayError) throw err;
     }
     if (++retries > 3)
       throw new Error(`Lost connection while watching job ${jobId}.`);

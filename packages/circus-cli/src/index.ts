@@ -37,6 +37,14 @@ import jobCancel from './commands/job-cancel.ts';
 import jobCancelArgs from './commands/job-cancel.args.ts';
 import jobQueue from './commands/job-queue.ts';
 import jobQueueArgs from './commands/job-queue.args.ts';
+import jobShow from './commands/job-show.ts';
+import jobShowArgs from './commands/job-show.args.ts';
+import jobResults from './commands/job-results.ts';
+import jobResultsArgs from './commands/job-results.args.ts';
+import jobAttachments from './commands/job-attachments.ts';
+import jobAttachmentsArgs from './commands/job-attachments.args.ts';
+import jobExport from './commands/job-export.ts';
+import jobExportArgs from './commands/job-export.args.ts';
 import jobWatch from './commands/job-watch.ts';
 import jobWatchArgs from './commands/job-watch.args.ts';
 import jobSearch from './commands/job-search.ts';
@@ -100,6 +108,10 @@ const commandGroups: {
     commands: [
       [jobSearchArgs, jobSearch],
       [jobCreateArgs, jobCreate],
+      [jobShowArgs, jobShow],
+      [jobResultsArgs, jobResults],
+      [jobAttachmentsArgs, jobAttachments],
+      [jobExportArgs, jobExport],
       [jobWatchArgs, jobWatch],
       [jobQueueArgs, jobQueue],
       [jobCancelArgs, jobCancel]

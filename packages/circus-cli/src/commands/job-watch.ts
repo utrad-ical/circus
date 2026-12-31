@@ -1,8 +1,9 @@
-import { jobStage, type PluginJob } from '@utrad-ical/circus-api-schema';
+import { jobStage } from '@utrad-ical/circus-api-schema';
 import type { JobLogEntry } from '@utrad-ical/circus-api-schema/job-manager';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { stripVTControlCharacters, styleText } from 'node:util';
 import type { AuthorizedFetch } from '../utils/createAuthorizedFetch.ts';
+import { getJob } from './job-results.ts';
 import { readSse } from '../utils/readSse.ts';
 import type { CommandAction } from './CommandAction.ts';
 
@@ -39,10 +40,11 @@ const formatLine = (entry: JobLogEntry, output: NodeJS.WriteStream) => {
   return `${timestamp}  ${label} ${body}`.trimEnd();
 };
 
-export const watchJob = async (
+export const followJobLog = async (
   fetch: AuthorizedFetch,
   jobId: string,
-  output: NodeJS.WriteStream | undefined
+  output: NodeJS.WriteStream | undefined,
+  signal?: AbortSignal
 ) => {
   const path = 'plugin-jobs/' + encodeURIComponent(jobId);
   const print = (text: string) => {
@@ -51,14 +53,6 @@ export const watchJob = async (
         (output.isTTY ? stripVTControlCharacters(text) : text) + '\n'
       );
   };
-  if (output) {
-    const res = await fetch(path);
-    const job = (await res.json()) as PluginJob;
-    print(
-      `${jobId}: ${jobStage(job)}${job.execution ? ' · ' + job.execution.runnerId : ''}`
-    );
-  }
-
   let cursor = '';
   let retries = 0;
   // A queued job can send only heartbeats for a long time.
@@ -68,14 +62,14 @@ export const watchJob = async (
   while (true) {
     try {
       const res = await fetch(path + '/log', {
+        signal,
         headers: cursor ? { 'Last-Event-ID': cursor } : {}
       });
       for await (const { type, data, id } of readSse(res, resetRetries)) {
         if (type === 'finish') {
           // A runner exit alone does not mean that CIRCUS saved valid results.
           print(`${jobId}: ${data}`);
-          if (data !== 'finished') process.exitCode = 1;
-          return;
+          return data;
         }
         if (type === 'failure') throw new Error(data);
         if (output) {
@@ -100,8 +94,26 @@ export const watchJob = async (
     if (++retries > 3)
       throw new Error(`Lost connection while watching job ${jobId}.`);
     print('Reconnecting to job log…');
-    await sleep(1000);
+    await sleep(1000, undefined, { signal });
   }
+};
+
+export const watchJob = async (
+  fetch: AuthorizedFetch,
+  jobId: string,
+  output: NodeJS.WriteStream | undefined
+) => {
+  if (output) {
+    const job = await getJob(fetch, jobId);
+    output.write(
+      stripVTControlCharacters(
+        `${jobId}: ${jobStage(job)}${job.execution ? ' · ' + job.execution.runnerId : ''}`
+      ) + '\n'
+    );
+  }
+
+  const status = await followJobLog(fetch, jobId, output);
+  if (status !== 'finished') process.exitCode = 1;
 };
 
 const action: CommandAction =

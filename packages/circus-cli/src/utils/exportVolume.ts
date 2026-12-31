@@ -5,7 +5,7 @@ import type {
 import { type Command, Option } from 'commander';
 import { createTarDecoder } from 'modern-tar';
 import { createWriteStream, promises as fs } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import type { AuthorizedFetch } from './createAuthorizedFetch.ts';
 import createSpinner from './createSpinner.ts';
@@ -27,8 +27,14 @@ interface ExportOptions {
   zip?: boolean;
 }
 
-const checkName = (name: string) => {
-  if (!name || name === '.' || name === '..' || /[/\\:,\0]/.test(name))
+const checkName = (name: string, allowColon = false) => {
+  if (
+    !name ||
+    name === '.' ||
+    name === '..' ||
+    /[/\\\0]/.test(name) ||
+    (!allowColon && name.includes(':'))
+  )
     throw new Error(`Invalid export name: ${name}`);
 };
 
@@ -56,22 +62,25 @@ const saveArchive = async (source: string, output: string) => {
 const extract = async (
   stream: ReadableStream<Uint8Array>,
   directory: string,
-  prefix: string
+  prefix: string,
+  nested: boolean
 ) => {
   const entries = stream
     .pipeThrough(new DecompressionStream('gzip'))
     .pipeThrough(createTarDecoder({ strict: true }));
   let hasFiles = false;
   for await (const { header, body } of entries) {
-    // Both exports contain flat files. Only case archives include the ID directory.
     if (header.type !== 'file' || !header.name.startsWith(prefix))
       throw new Error(`Unexpected archive entry: ${header.name}`);
     const name = header.name.slice(prefix.length);
-    checkName(name);
-    await pipeline(
-      body,
-      createWriteStream(join(directory, name), { flags: 'wx' })
-    );
+    const parts = name.split('/');
+    if (!nested && parts.length !== 1)
+      throw new Error(`Invalid export name: ${name}`);
+    for (const part of parts)
+      checkName(part, nested && process.platform !== 'win32');
+    const dest = join(directory, ...parts);
+    if (parts.length > 1) await fs.mkdir(dirname(dest), { recursive: true });
+    await pipeline(body, createWriteStream(dest, { flags: 'wx' }));
     hasFiles = true;
   }
   if (!hasFiles) throw new Error('Empty export archive.');
@@ -84,6 +93,26 @@ export const exportVolume = async (
 ) => {
   const isCase = 'caseIds' in query;
   const id = isCase ? query.caseIds : query.series.split(':')[0];
+  if (id.includes(',')) throw new Error(`Invalid export name: ${id}`);
+  return exportArchive(fetch, options, {
+    id,
+    kind: isCase ? 'case' : 'series',
+    endpoint: isCase ? 'cases/export-mhd' : 'series/export-cs-volume',
+    params: new URLSearchParams(query)
+  });
+};
+
+export const exportArchive = async (
+  fetch: AuthorizedFetch,
+  options: ExportOptions,
+  source: {
+    id: string;
+    kind: 'job' | 'case' | 'series';
+    endpoint: string;
+    params: URLSearchParams;
+  }
+) => {
+  const { id, kind, endpoint, params } = source;
   checkName(id);
   const outDir = options.outdir ?? process.cwd();
   const extension = options.zip ? '.zip' : options.tgz ? '.tar.gz' : '';
@@ -94,20 +123,19 @@ export const exportVolume = async (
   const staging = await fs.mkdtemp(join(outDir, '.export-'));
   const spinner = createSpinner(`Downloading ${id}...`, { hideInNonTTY: true });
   let detail = '';
-  const watcher = await watchProgress(fetch, event => {
-    if (event.type !== 'progress') return;
-    const percent = event.total
-      ? Math.floor(((event.finished ?? 0) / event.total) * 100) + '% '
-      : '';
-    detail = ` | ${percent}${event.message}`;
-  });
+  const watcher =
+    kind === 'job'
+      ? undefined
+      : await watchProgress(fetch, event => {
+          if (event.type !== 'progress') return;
+          const percent = event.total
+            ? Math.floor(((event.finished ?? 0) / event.total) * 100) + '% '
+            : '';
+          detail = ` | ${percent}${event.message}`;
+        });
   try {
-    const params = new URLSearchParams({
-      ...query,
-      compressionFormat: options.zip ? 'zip' : 'tgz'
-    });
-    if (watcher.progressId) params.set('progressId', watcher.progressId);
-    const endpoint = isCase ? 'cases/export-mhd' : 'series/export-cs-volume';
+    params.set('compressionFormat', options.zip ? 'zip' : 'tgz');
+    if (watcher?.progressId) params.set('progressId', watcher.progressId);
     const res = await fetch(`${endpoint}?${params}`);
     if (!res.body) throw new Error('Empty download response.');
     let received = 0;
@@ -138,7 +166,12 @@ export const exportVolume = async (
       });
     } else {
       await fs.mkdir(payload);
-      await extract(stream, payload, isCase ? id + '/' : '');
+      await extract(
+        stream,
+        payload,
+        kind === 'series' ? '' : id + '/',
+        kind === 'job'
+      );
       await checkDestination(output);
       await fs.rename(payload, output);
     }
@@ -147,7 +180,7 @@ export const exportVolume = async (
     spinner.stop(`Failed to download ${id}.`, true);
     throw err;
   } finally {
-    watcher.stop();
+    watcher?.stop();
     try {
       await fs.rm(staging, { recursive: true, force: true });
     } catch (err) {
@@ -160,7 +193,7 @@ export const exportVolume = async (
 };
 
 export const exportEach = async (
-  kind: 'case' | 'series',
+  kind: 'case' | 'series' | 'job',
   ids: string[],
   skipOnError: boolean,
   download: (id: string) => Promise<void>
@@ -178,7 +211,7 @@ export const exportEach = async (
     }
   }
   if (skipOnError) {
-    const unit = kind === 'case' ? 'case(s)' : 'series';
+    const unit = kind === 'series' ? 'series' : kind + '(s)';
     console.log(`Exported ${ids.length - failed} ${unit}, ${failed} failed.`);
     if (failed) process.exitCode = 1;
   }

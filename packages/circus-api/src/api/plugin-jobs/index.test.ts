@@ -7,6 +7,7 @@ import {
   beforeEach,
   afterEach
 } from 'node:test';
+import { readArchive } from '../../test/util-archive.ts';
 import type { ApiTest } from '../../test/util-routes.ts';
 import { setUpAppForRoutesTest } from '../../test/util-routes.ts';
 import type { TestHttpClient } from '../../test/util-http.ts';
@@ -606,6 +607,58 @@ describe('delete feedback', () => {
       `api/plugin-jobs/${jobId}/feedback/01grtppgk4kvgx8q5htj5530rp`
     );
     assert.equal(res.status, status.BAD_REQUEST);
+  });
+});
+
+describe('export a plug-in job', () => {
+  const id = '01dxgwv3k0medrvhdag4mpw9wa';
+  const url = `api/plugin-jobs/${id}`;
+  const download = async (query = '', format: 'zip' | 'tgz' = 'tgz') => {
+    const res = await alice.get(
+      `${url}/export?compressionFormat=${format}${query}`,
+      { responseType: 'arraybuffer' }
+    );
+    assert.equal(res.status, 200);
+    return readArchive(format, new Blob([res.data]).stream());
+  };
+
+  test('includes the same results and feedback as the detail API, plus nested files', async () => {
+    const files = await download();
+    assert.deepEqual(
+      JSON.parse(new TextDecoder().decode(files.get(`${id}/job.json`))),
+      (await alice.get(url)).data
+    );
+    assert.equal(
+      new TextDecoder().decode(files.get(`${id}/output/test.txt`)),
+      'This is a test file'
+    );
+    assert.ok(files.has(`${id}/output/sub/test2.txt`));
+  });
+
+  test('filters relative paths on the server and always keeps job.json', async () => {
+    const files = await download('&include=*.raw&include=sub/*.txt', 'zip');
+    assert.deepEqual(
+      [...files.keys()],
+      [`${id}/job.json`, `${id}/output/sub/test2.txt`]
+    );
+    assert.deepEqual(
+      [...(await download('&noAttachments=1')).keys()],
+      [`${id}/job.json`]
+    );
+    assert.equal(
+      (await alice.get(url + '/export?include=*&noAttachments=1')).status,
+      400
+    );
+  });
+
+  test('requires read access and finished status even without attachments', async () => {
+    for (const user of [guest, bob])
+      assert.equal((await user.get(url + '/export')).status, 403);
+    const res = await alice.get(
+      'api/plugin-jobs/01dxgwvhwhyjt8hd4srsf9z4te/export?noAttachments=1'
+    );
+    assert.equal(res.status, 422);
+    assert.match(res.data.error, /failed/);
   });
 });
 

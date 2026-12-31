@@ -85,7 +85,7 @@ test('creates a case with tags and explicit and automatic series ranges', async 
     '--project',
     'Study A',
     '--tags',
-    'baseline, follow-up',
+    ' baseline, follow-up ',
     '1.2.3:4:10:2',
     '1.2.4'
   );

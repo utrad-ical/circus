@@ -1,3 +1,4 @@
+import { projectTags, storedProjectTags } from './caseTag.ts';
 import { z } from 'zod';
 import { color, dateField, kebab, num } from './formats.ts';
 import { jsonSchemaSubset } from './jsonSchemaSubset.ts';
@@ -60,16 +61,7 @@ export const projectDoc = z
       .describe(
         'Label types allowed when saving a revision. Null allows all types.'
       ),
-    tags: z
-      .array(
-        z.looseObject({
-          caption: z.string().optional().describe('Display text of the tag.'),
-          color: color().optional().describe('Display color of the tag.')
-        })
-      )
-      .describe(
-        'Available case tags. Use the name of a tag when assigning it to a case.'
-      ),
+    tags: storedProjectTags,
     caseAttributesSchema: jsonSchemaSubset.describe(
       'The schema of case attributes (a subset of JSON Schema).'
     ),
@@ -101,11 +93,13 @@ export const projectDoc = z
   })
   .describe('Represents a project.');
 
-const projectFields = projectDoc.omit({
-  projectId: true,
-  createdAt: true,
-  updatedAt: true
-});
+const projectFields = projectDoc
+  .omit({
+    projectId: true,
+    createdAt: true,
+    updatedAt: true
+  })
+  .extend({ tags: projectTags });
 
 export const projectCreate = projectFields.extend({
   allowedLabelTypes: projectFields.shape.allowedLabelTypes.default(null),

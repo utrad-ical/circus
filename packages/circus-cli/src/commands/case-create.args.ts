@@ -5,7 +5,7 @@ export default (program: Command) =>
     .command('create')
     .description('Create a case from one or more series')
     .option('--project <id-or-name>', 'project ID or name')
-    .option('--tags <tags>', 'comma-separated case tags')
+    .option('--tags <tags>', 'comma-separated tag names defined in the project')
     .argument('[series...]', 'series UID, optionally with :start:end:delta')
     .addHelpText(
       'after',

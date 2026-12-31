@@ -2,7 +2,7 @@ import { idsFromOption } from '../utils/commander-utils.ts';
 import type { Command } from 'commander';
 
 const descriptions = {
-  add: 'Add a tag to the specified cases',
+  add: 'Add a tag defined in every target project',
   remove: 'Remove a tag from the specified cases',
   clear: 'Remove all tags from the specified cases'
 };

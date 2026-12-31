@@ -1,3 +1,4 @@
+import { parseCaseTags } from '../utils/commander-utils.ts';
 import { patch } from '../utils/api.ts';
 import type { CaseTagsPatch } from '@utrad-ical/circus-api-schema';
 import readIds from '../utils/readIds.ts';
@@ -17,7 +18,6 @@ const action =
       args: string[],
       { idsFrom, yes }: Options
     ) => {
-      if (tags.some(tag => !tag.trim())) throw new Error('Specify a tag name.');
       const caseIds = await readIds(args, idsFrom);
       if (!caseIds.length)
         throw new Error('No case IDs found in the input file.');
@@ -48,7 +48,7 @@ const action =
     return operation === 'clear'
       ? (args: string[], options: Options) => update([], args, options)
       : (tag: string, args: string[], options: Options) =>
-          update([tag], args, options);
+          update(parseCaseTags([tag]), args, options);
   };
 
 export default action;

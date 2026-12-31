@@ -1,3 +1,4 @@
+import { parseCaseTags } from '../utils/commander-utils.ts';
 import { create } from '../utils/api.ts';
 import { type CaseCreate, caseCreated } from '@utrad-ical/circus-api-schema';
 import getCreationInputs from '../utils/getCreationInputs.ts';
@@ -10,6 +11,8 @@ interface Options {
 
 const action: CommandAction = deps => {
   return async (args: string[], { project, tags }: Options) => {
+    const tagNames =
+      tags === undefined ? undefined : parseCaseTags(tags.split(','));
     const input = await getCreationInputs(deps, args, {
       target: project,
       option: '--project',
@@ -30,10 +33,7 @@ const action: CommandAction = deps => {
     const request: CaseCreate = {
       projectId: targetId,
       series,
-      tags: tags
-        ?.split(',')
-        .map(tag => tag.trim())
-        .filter(Boolean)
+      tags: tagNames
     };
     const { caseId } = await create(fetch, 'cases', request, caseCreated);
     console.log(caseId);

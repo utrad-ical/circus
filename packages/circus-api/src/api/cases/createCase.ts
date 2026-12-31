@@ -1,3 +1,4 @@
+import { assertCaseTags } from '../../case/assertCaseTags.ts';
 import status from 'http-status';
 import { httpError } from '../../middleware/errorHandler.ts';
 import { fetchAndLockAccessibleSeries } from '../../privilegeUtils.ts';
@@ -25,6 +26,7 @@ const createCase: RouteMiddleware<typeof postCase> = ({
         );
       }
 
+      assertCaseTags(project, body.tags);
       const series = await resolveAutoPvdOfSeries(
         body.series,
         models,

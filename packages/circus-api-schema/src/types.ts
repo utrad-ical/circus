@@ -1,3 +1,4 @@
+import type { caseTags } from './caseTag.ts';
 import type { z } from 'zod';
 import type {
   caseDetail,
@@ -25,7 +26,6 @@ import type { revision, revisionCreate } from './revision.ts';
 import type {
   caseCreated,
   caseExportMhdQuery,
-  caseTags,
   caseTagsPatch,
   globalPrivileges,
   myListCreate,

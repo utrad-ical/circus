@@ -22,12 +22,12 @@ export default (program: Command) => {
       'specify revision description directly from editor or filter command'
     )
     .option('--force', 'skip confirmation prompt')
-    .option('-f, --file', 'read list of case IDs from file')
-    .option('-a, --all-revs', 'pass all revisions instead of only the latest')
-    .argument(
-      '<case-id...>',
-      'case ID, or file containing IDs when --file is used'
+    .option(
+      '-f, --ids-from <file...>',
+      'read case IDs from files, one ID per line'
     )
+    .option('-a, --all-revs', 'pass all revisions instead of only the latest')
+    .argument('[case-id...]', 'case IDs to use unless --ids-from is specified')
     .addHelpText(
       'after',
       formatHelp`
@@ -65,7 +65,7 @@ export default (program: Command) => {
           # Change case attributes for cases specified in file
           circus-cli case addrev \
             -e "jq '.attributes.smoker = true'" \
-            -f ./case-ids.txt
+            --ids-from ./case-ids.txt
 
           # Use VSCode to edit a revision, also setting the description in the editor
           EDITOR="code --wait" circus-cli case addrev -D a2b4c6e8f

@@ -100,22 +100,28 @@ test('continues after cleaning up an interrupted download', async t => {
   assert.equal(process.exitCode, 1);
 });
 
-test('reads IDs from a file and stops at the first failed case by default', async t => {
+test('reads IDs from files and stops at the first failed case by default', async t => {
   const { outDir, requests, run } = await setup(t, ids =>
     ids === 'C'
       ? new Response(ReadableStream.from(interruptedDownload()))
       : new Response(ids)
   );
   const list = join(outDir, 'cases.txt');
-  await fs.writeFile(list, 'A\nB\nB\nC\nD\nE\n');
+  const more = join(outDir, 'more.txt');
+  await fs.writeFile(list, 'A\nB\n');
+  await fs.writeFile(more, 'B\nC\nD\nE\n');
 
-  await assert.rejects(run('--tgz', '--file', list), /Connection lost/);
+  await assert.rejects(
+    run('--tgz', '--ids-from', list, more),
+    /Connection lost/
+  );
 
   assert.deepEqual(requests, ['A', 'B', 'C']);
   assert.deepEqual((await fs.readdir(outDir)).sort(), [
     'A.tar.gz',
     'B.tar.gz',
-    'cases.txt'
+    'cases.txt',
+    'more.txt'
   ]);
 });
 
@@ -130,7 +136,7 @@ test('rejects input files without case IDs before creating the output directory'
       'case',
       caseExportArgs,
       caseExport,
-      ['--file', list, '--outdir', outDir],
+      ['-f', list, '--outdir', outDir],
       commandDeps()
     ),
     /No case IDs found in the input files/

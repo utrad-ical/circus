@@ -14,6 +14,6 @@ export default searchArgs(
 
           # Export the found cases
           circus-cli case search 'tag:done' --ids --limit 200 > ids.txt
-          circus-cli case export -f ids.txt
+          circus-cli case export --ids-from ids.txt
   `
 );
